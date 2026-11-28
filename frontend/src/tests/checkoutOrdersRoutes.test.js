@@ -69,6 +69,28 @@ test("created orders open checkout and share funding and completed status across
         ),
       );
     const openCheckout = render(`/checkout/${id}`);
+    const anonymous = { status: "anonymous", user: null };
+    const checkoutPreview = render("/Checkout", anonymous);
+    for (const html of [openCheckout, checkoutPreview]) {
+      assert.equal([...html.matchAll(/<header class="(?:public-header|application-navigation) scroll-header/g)].length, 1);
+      assert.doesNotMatch(html, /class="ec-header"/);
+      assert.match(html, /<a(?=[^>]*class="ec-workspace-link")(?=[^>]*href="\/client\/payments\/overview")/);
+    }
+    for (const [path, session, destination] of [
+      ["/client/projects/new", client, "/client/projects"],
+      ["/client/projects", client, "/client/projects/new"],
+      ["/client/orders", client, "/client/dashboard"],
+      ["/student/orders", student, "/student/dashboard"],
+      ["/student/proposals", student, "/student/dashboard"],
+      ["/student/services", student, "/services"],
+      ["/student/services/new", student, "/student/services"],
+      [`/orders/${id}`, client, "/client/orders"],
+    ]) {
+      const html = render(path, session);
+      const actions = html.match(/class="project-create__hero-links">([^]*?)<\/div>/)?.[1];
+      assert.ok(actions?.includes(`href="${destination}"`), path);
+      assert.doesNotMatch(html, /class="project-create__header"/, path);
+    }
     assert.match(openCheckout, /Review escrow payment/);
     assert.match(openCheckout, /2,200/);
     assert.match(render(`/orders/${id}`), new RegExp(`href="/checkout/${id}"`));
