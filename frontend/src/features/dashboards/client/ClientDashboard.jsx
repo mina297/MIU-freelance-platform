@@ -3,6 +3,7 @@ import { useDashboardSection } from "../shared/useDashboardSection.js";
 import { DashboardStat } from "../shared/DashboardUi.jsx";
 import { useLanguage } from "../../../i18n/LanguageContext.js";
 import { useEffect, useState } from "react";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { formatEGP } from "../../../utils/formatEGP.js";
 import { formatDate } from "../../../utils/formatDate.js";
 import {
@@ -22,6 +23,8 @@ import { clientDashboardNavigation as navigation } from "./clientDashboardNaviga
 
 export default function ClientDashboard() {
   const { t, locale } = useLanguage();
+  const { session } = useAuth();
+  const organization = session.user?.displayName ?? t("MIU Robotics Club");
 
   const { activeSection: section, navigate } = useDashboardSection(
     navigation.map(([id, label]) => ({ id, label })),
@@ -179,7 +182,7 @@ export default function ClientDashboard() {
     >
       <div className="sd-welcome">
         <div>
-          <h1>{section === "overview" ? t("MIU Robotics Club") : t(label)}</h1>
+          <h1>{section === "overview" ? organization : t(label)}</h1>
           <p>{t("Your talent, applications, and projects in one place.")}</p>
         </div>
         <button
@@ -516,7 +519,7 @@ export default function ClientDashboard() {
           )}
           {section === "profile" && (
             <section className="sd-panel sd-summary">
-              <h2>{t("MIU Robotics Club")}</h2>
+              <h2>{organization}</h2>
               <p>{t("Fictional organization profile • MIU community")}</p>
               <p>
                 {t(

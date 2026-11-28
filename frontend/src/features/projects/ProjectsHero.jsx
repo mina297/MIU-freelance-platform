@@ -32,7 +32,7 @@ export default function ProjectsHero({ project }) {
           <h1 className="mt-5 max-w-3xl text-5xl font-bold leading-[1.07] tracking-[-0.055em] sm:text-6xl lg:text-[68px]">
             {t("Your skills.")}
             <br />
-            <span className="font-display italic font-bold text-[var(--brand-red-soft,#ffd7de)]">
+            <span className="font-bold text-[var(--brand-red-soft,#ffd7de)]">
               {t("Their next big idea.")}
             </span>
           </h1>

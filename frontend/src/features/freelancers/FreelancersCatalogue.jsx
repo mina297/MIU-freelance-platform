@@ -249,6 +249,9 @@ export default function FreelancersCatalogue({
         </section>
         <p className="freelancers-catalogue__footer-note">
           {t(
+            "Review the linked profile for declared details. Service skills are not verified qualifications, and package starting prices are not hourly rates.",
+          )}{" "}
+          {t(
             "Alphabetical and service-count sorts are browsing tools, not reputation rankings or AI recommendations.",
           )}
         </p>

@@ -256,7 +256,7 @@ export default function ProposalForm({ project }) {
         aria-label={t("Project brief summary")}
         className="overflow-hidden rounded-2xl border-2 border-[color:var(--theme-border,#b5869a)] bg-[color:var(--theme-accent-surface,#f5edf1)]"
       >
-        <div className="bg-[#351923] p-6 text-white">
+        <div className="bg-[#141414] p-6 text-white">
           <p className="text-xs font-bold uppercase tracking-widest text-[#ffd7de]">
             {t("The opportunity")}
           </p>

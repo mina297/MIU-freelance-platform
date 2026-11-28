@@ -1,23 +1,23 @@
 /* Preview-only visual direction requested by the team lead. */
 body:has(.marketplace-preview) {
-  background: var(--theme-subtle-surface, #eee9ed);
+  background: var(--theme-subtle-surface, #eeeef0);
 }
 
 .marketplace-preview {
-  color: var(--theme-text, #30252c);
+  color: var(--theme-text, #222222);
   font-family: var(--font-sans, Inter, sans-serif);
-  background: var(--theme-subtle-surface, #eee9ed);
+  background: var(--theme-subtle-surface, #eeeef0);
 }
 
 .marketplace-preview :is(.miu-card, .miu-field, .miu-button) {
-  --ui-border: var(--theme-border, #cbbbc6);
+  --ui-border: var(--theme-border, #d1d1d6);
   --ui-muted-surface: var(--theme-surface, #f4edf1);
-  --ui-secondary-text: var(--theme-muted-text, #685963);
+  --ui-secondary-text: var(--theme-muted-text, #5c5c61);
 }
 
 .marketplace-preview .miu-card,
 .marketplace-preview .m4-how-it-works__card {
-  border: 1.5px solid var(--theme-border, #cbbbc6);
+  border: 1.5px solid var(--theme-border, #d1d1d6);
   border-radius: 20px;
   background: var(--theme-surface, #fff);
   box-shadow: 0 12px 30px #4023330b;
@@ -45,14 +45,14 @@ body:has(.marketplace-preview) {
 }
 
 .marketplace-preview .miu-public-header {
-  border-bottom-color: var(--theme-border, #cbbbc6);
+  border-bottom-color: var(--theme-border, #d1d1d6);
 }
 .marketplace-preview .miu-public-brand {
   width: 108px;
   height: 62px;
 }
 .marketplace-preview .miu-public-footer {
-  background: var(--theme-hero-base, #351923);
+  background: var(--theme-hero-base, #141414);
   --public-footer-muted: var(--brand-red-border, #d6c1cb);
 }
 .marketplace-preview .miu-public-footer__meta {
@@ -61,7 +61,7 @@ body:has(.marketplace-preview) {
 
 .marketplace-preview .m4-public-info,
 .marketplace-preview .miu-public-layout {
-  background: var(--theme-subtle-surface, #eee9ed);
+  background: var(--theme-subtle-surface, #eeeef0);
 }
 
 .marketplace-preview .m4-public-info__header,
@@ -80,7 +80,7 @@ body:has(.marketplace-preview) {
     ),
     linear-gradient(
       120deg,
-      var(--theme-hero-base, #351923),
+      var(--theme-hero-base, #141414),
       var(--brand-red-hover, #572333)
     );
   color: #fff;
@@ -127,7 +127,7 @@ body:has(.marketplace-preview) {
 .marketplace-preview .m4-public-info__links {
   padding: 22px;
   background: var(--theme-surface, #fff);
-  border: 1px solid var(--theme-border, #cbbbc6);
+  border: 1px solid var(--theme-border, #d1d1d6);
   border-radius: 16px;
 }
 
@@ -157,7 +157,7 @@ body:has(.marketplace-preview) {
   gap: 20px 32px;
   padding: 20px max(24px, calc((100% - 1200px) / 2));
   background: var(--theme-surface, #fff);
-  border-bottom: 1px solid var(--theme-border, #cbbbc6);
+  border-bottom: 1px solid var(--theme-border, #d1d1d6);
 }
 .marketplace-preview__toolbar > div {
   flex: 1 1 320px;
@@ -167,7 +167,7 @@ body:has(.marketplace-preview) {
 }
 .marketplace-preview__toolbar p {
   font-size: 13px;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
   margin-top: 5px;
 }
 .marketplace-preview__toolbar a {

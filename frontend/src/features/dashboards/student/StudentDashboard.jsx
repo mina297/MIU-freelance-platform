@@ -1,5 +1,6 @@
 import { useLanguage } from "../../../i18n/LanguageContext.js";
 import { useEffect, useState } from "react";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { Link } from "react-router-dom";
 import { selectStudentRecords } from "./studentDashboardModel.js";
 import "../dashboard.css";
@@ -14,6 +15,8 @@ import { studentDashboardNavigation as navigation } from "./studentDashboardNavi
 
 export default function StudentDashboard() {
   const { t } = useLanguage();
+  const { session } = useAuth();
+  const firstName = session.user?.displayName?.split(" ")[0] ?? "";
 
   const { activeSection: section, navigate } = useDashboardSection(
     navigation.map(([id, label]) => ({ id, label })),
@@ -59,7 +62,7 @@ export default function StudentDashboard() {
     >
       <div className="sd-welcome">
         <div>
-          <h1>{section === "overview" ? t("Welcome back, Nour") : t(label)}</h1>
+          <h1>{section === "overview" ? t("Welcome back, {name}", { name: firstName }) : t(label)}</h1>
           <p>
             {t("Keep your applications and current projects moving forward.")}
           </p>

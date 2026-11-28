@@ -3,15 +3,16 @@
 :root {
   color-scheme: light;
   --public-action-background: var(--brand-red, #b71935);
+  --theme-field: #ffffff;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --theme-canvas: #141518;
-  --theme-surface: #25262c;
-  --theme-subtle-surface: #1b1c21;
-  --theme-field: #191a1f;
-  --theme-hover: #303139;
-  --theme-overlay: #2b2c33;
+  --theme-canvas: #0e0e0f; /* MIU logo black */
+  --theme-surface: #1c1c1e;
+  --theme-subtle-surface: #151516;
+  --theme-field: #18181a;
+  --theme-hover: #2a2a2d;
+  --theme-overlay: #232326;
   --theme-accent-surface: color-mix(
     in srgb,
     var(--brand-red) 18%,
@@ -29,12 +30,12 @@
   );
   --theme-accent-canvas: color-mix(
     in srgb,
-    var(--brand-red) 8%,
+    var(--brand-red) 5%,
     var(--theme-canvas)
   );
   --theme-text: #f4f1f3;
   --theme-muted-text: #bfbac3;
-  --theme-accent: var(--brand-red-border);
+  --theme-accent: #ff4d55; /* MIU red, lifted for dark backgrounds */
   --theme-border: #89838f;
   --theme-divider: #48454f;
   --theme-focus: var(--brand-red-soft);
@@ -44,7 +45,7 @@
   --theme-info-surface: #25334c;
   --theme-warning-text: #f4cd8b;
   --theme-warning-surface: #42321e;
-  --theme-danger-text: var(--brand-red-border);
+  --theme-danger-text: var(--theme-accent);
   --theme-danger-surface: var(--theme-accent-raised);
   --theme-destructive: var(--brand-red);
   --surface-page: var(--theme-canvas);
@@ -172,7 +173,7 @@ html[data-theme="dark"] body {
   height: 28px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 5px #35212c25;
+  box-shadow: 0 2px 5px #11111125;
   transition: transform 180ms ease;
 }
 .theme-toggle[aria-pressed="true"] .theme-toggle-track::before {

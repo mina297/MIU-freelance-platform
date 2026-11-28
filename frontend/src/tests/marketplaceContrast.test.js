@@ -104,7 +104,7 @@ test("freelancer disclosure text and marketplace hero link focus retain sufficie
     "utf8",
   );
   const note = freelancerCSS.match(
-    /\.freelancer-card__note,[\s\S]*?color:\s*var\(--theme-muted-text,\s*#([\da-f]{6})/i,
+    /\.freelancers-catalogue__footer-note \{[\s\S]*?color:\s*var\(--theme-muted-text,\s*#([\da-f]{6})/i,
   )?.[1];
   assert.ok(note, "Disclosure text needs an explicit color");
   for (const background of ["ffffff", "eee9ed"])

@@ -20,7 +20,7 @@
   padding: 12px 20px;
   border-radius: 12px;
   background: #fff;
-  color: #35212c;
+  color: #111111;
 }
 .homepage-skip-link:focus {
   top: 12px;
@@ -46,21 +46,14 @@
 :root[data-theme="dark"] .landing-hero h1 {
   text-shadow: 0 2px 22px #0008;
 }
-:root[data-theme="dark"] .landing-community {
-  color: var(--theme-accent);
-  background: color-mix(in srgb, var(--theme-accent-surface) 91%, transparent);
-  border-color: var(--theme-accent-border);
-  backdrop-filter: blur(12px);
-}
+
 :root[data-theme="dark"] .landing-mode-toggle {
   background: var(--theme-field);
   color: var(--home-text);
   border-color: var(--theme-accent-border);
   box-shadow: 0 16px 48px #0004;
 }
-:root[data-theme="dark"] :is(.landing-search-hint, .landing-category-heading) {
-  color: var(--home-secondary);
-}
+
 :root[data-theme="dark"] .landing-search-input:focus-within input::placeholder {
   color: var(--home-secondary);
 }
@@ -77,36 +70,7 @@
   color: var(--home-accent);
   background: var(--home-wine);
 }
-:root[data-theme="dark"] .landing-pathway-projects {
-  background:
-    radial-gradient(
-      ellipse at 100% 0%,
-      var(--theme-accent-raised),
-      transparent 80%
-    ),
-    var(--theme-accent-canvas);
-  border-color: var(--theme-accent-border);
-}
-:root[data-theme="dark"] .landing-pathway-services {
-  color: var(--home-text);
-  background: linear-gradient(
-    120deg,
-    var(--theme-surface),
-    var(--theme-accent-raised)
-  );
-  border-color: var(--theme-accent-border);
-}
-:root[data-theme="dark"] .landing-pathway-services .landing-pathway-icon {
-  color: var(--home-accent);
-  background: var(--theme-accent-surface);
-  border-color: var(--theme-accent-border);
-}
-:root[data-theme="dark"]
-  .landing-pathway-services
-  .landing-pathway-copy
-  > span {
-  color: var(--home-secondary);
-}
+
 /* Alternating charcoal panels keep the overlapping section edges legible. */
 :root[data-theme="dark"]
   :is(.landing-category-backdrop, .landing-overlap-backdrop) {

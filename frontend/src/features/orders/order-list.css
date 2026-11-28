@@ -4,7 +4,7 @@
   padding-block: 28px 64px;
 }
 .order-list__disclosure {
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
   font-size: 13px;
   line-height: 1.85;
 }
@@ -14,7 +14,7 @@
   gap: 20px;
 }
 .order-list .miu-stat-card {
-  border: 1.5px solid var(--theme-border, #c9b4c1);
+  border: 1.5px solid var(--theme-border, #cfcfd4);
   border-radius: 16px;
   background: var(--theme-surface, #fff);
 }
@@ -43,7 +43,7 @@
   margin-block: 6px;
 }
 .order-list__results-heading p[role] {
-  color: var(--theme-muted-text, #796572);
+  color: var(--theme-muted-text, #6b6b70);
   font-size: 13px;
 }
 .order-list__results-heading > .miu-field {
@@ -57,7 +57,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 245px;
   padding: 0;
-  border: 1.5px solid var(--theme-border, #c9b4c1);
+  border: 1.5px solid var(--theme-border, #cfcfd4);
   border-radius: 18px;
   background: var(--theme-surface, #fff);
   overflow: hidden;
@@ -105,7 +105,7 @@
 .order-list__card-main > p {
   margin-top: 12px;
   font-size: 13px;
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -126,7 +126,7 @@
   gap: 18px;
 }
 .order-list__card-terms dt {
-  color: var(--theme-muted-text, #796572);
+  color: var(--theme-muted-text, #6b6b70);
   font-size: 11px;
   margin-bottom: 6px;
 }

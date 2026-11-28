@@ -115,7 +115,7 @@
   border: 1px solid var(--theme-accent, #b91c2b);
   color: var(--theme-accent, #b91c2b);
   background: var(--theme-surface, #fff);
-  border-radius: 999px;
+  border-radius: var(--radius-control, 8px);
   min-height: 44px;
   padding: 9px 14px;
   font-size: 0.875rem;
@@ -360,7 +360,7 @@
 }
 
 .student-profile-page .miu-button {
-  border-radius: 999px;
+  border-radius: var(--radius-control, 8px);
 }
 :root[data-theme="dark"] .student-profile-shell {
   background: color-mix(in srgb, var(--profile-surface) 78%, transparent);

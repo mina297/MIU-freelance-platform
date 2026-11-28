@@ -3,6 +3,7 @@ import { Code2, Palette, PenLine, Clock3, ArrowDownRight } from "lucide-react";
 import { formatEGP } from "../../utils/formatEGP.js";
 import Card from "../../components/ui/Card.jsx";
 import { Link } from "react-router-dom";
+import VerifiedBadge from "../../components/ui/VerifiedBadge.jsx";
 
 const categoryIcons = {
   web_development: Code2,
@@ -61,6 +62,7 @@ export default function ServiceCard({ service, starting, data }) {
               .join("") ?? "?"}
           </span>
           {student?.displayName ?? "Student information unavailable"}
+          {student && <VerifiedBadge kind="student" compact />}
         </p>
         <dl className="service-card__terms">
           <div>

@@ -213,7 +213,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-soft);
-  border-radius: 9999px;
+  border-radius: var(--radius-control, 8px);
   min-height: 44px;
   padding: 10px 16px;
   font-size: 14px;

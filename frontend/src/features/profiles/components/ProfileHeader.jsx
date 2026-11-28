@@ -96,7 +96,13 @@ export default function ProfileHeader({
         >
           <span>
             <Star size={15} className="profile-accent" aria-hidden="true" />
-            <b>{t(label)}</b> ({profile.ratingSummary.count} {t("reviews)")}
+            {profile.ratingSummary.count > 0 ? (
+              <>
+                <b>{t(label)}</b> ({profile.ratingSummary.count} {t("reviews)")}
+              </>
+            ) : (
+              t("No reviews yet")
+            )}
           </span>
           <span>
             <BriefcaseBusiness size={15} aria-hidden="true" />

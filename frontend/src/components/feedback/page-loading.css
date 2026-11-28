@@ -1,7 +1,7 @@
 .miu-page-loading {
   --loader-bg: #faf7f9;
   --loader-surface: #fff;
-  --loader-ink: #35212c;
+  --loader-ink: #111111;
   --loader-muted: #6a5864;
   --loader-line: var(--brand-red-border, #dfcdd6);
   --loader-accent: var(--brand-red, #b91c35);

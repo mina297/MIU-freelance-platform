@@ -149,7 +149,7 @@ function contrast(a, b) {
 test("global dark palette keeps body, supporting, semantic text and focus readable", () => {
   const brand = getDarkThemeColor;
   const token = (name) => getDarkThemeColor(`theme-${name}`);
-  assert.equal(brand("brand-red"), "a00018");
+  assert.equal(brand("brand-red"), "be000b");
   for (const action of ["brand-red", "brand-red-hover"])
     assert.ok(
       contrast("ffffff", brand(action)) >= 4.5,

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BriefcaseBusiness, GraduationCap, Pause, Play, Search } from "lucide-react";
 import CategoryCarousel from "./CategoryCarousel.jsx";
+import VerifiedBadge from "../../components/ui/VerifiedBadge.jsx";
 import HowItWorks from "./HowItWorks.jsx";
 import OverlapSection from "./OverlapSection.jsx";
-import RotatingSearchHint from "./RotatingSearchHint.jsx";
 import HeroScene from "./HeroScene.jsx";
 import HeroHeadline from "./HeroHeadline.jsx";
 import { useHeroStory } from "./useHeroStory.js";
@@ -181,14 +181,10 @@ export default function LandingPage() {
         <section className="landing-hero" aria-labelledby="landing-title">
           <HeroScene />
           <HeroTypingProvider enabled={motionEnabled}>
-            <div className="landing-community">
-              <Icon name="accent" />
-              {t("Built for the MIU community")}
-            </div>
             <HeroHeadline />
             <p className="landing-intro">
               {t(
-                "Find student talent, discover projects, and bring your ideas to life.",
+                "Connecting MIU students with companies that need verified talent.",
               )}
             </p>
             <div
@@ -208,7 +204,7 @@ export default function LandingPage() {
                   aria-pressed={mode === value}
                   onClick={() => changeMode(value)}
                 >
-                  {value === "hire" ? t("Hire") : t("Work")}
+                  {value === "hire" ? t("Hire talent") : t("Find work")}
                 </button>
               ))}
             </div>
@@ -226,14 +222,17 @@ export default function LandingPage() {
               <div
                 className={`landing-search-input ${query ? "has-value" : ""}`}
               >
-                <RotatingSearchHint />
                 <input
                   id="landing-query"
                   enterKeyHint="search"
                   value={query}
                   maxLength={120}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("Search")}
+                  placeholder={
+                    mode === "hire"
+                      ? t("Search students by name or skill")
+                      : t("Search by title, skill, or keyword")
+                  }
                 />
               </div>
               <button
@@ -244,6 +243,17 @@ export default function LandingPage() {
                 <Search size={19} aria-hidden="true" />
               </button>
             </form>
+            <nav
+              className="landing-pathways"
+              aria-label={t("Choose your marketplace")}
+            >
+              <Link className="landing-button primary button-text-only" to="/register?role=student">
+                {t("Join as an MIU Student")}
+              </Link>
+              <Link className="landing-button" to="/register?role=client">
+                {t("Hire as a Company")}
+              </Link>
+            </nav>
             {!reducedMotion && (
               <button
                 type="button"
@@ -259,18 +269,6 @@ export default function LandingPage() {
                 {motionPaused ? t("Resume motion") : t("Pause motion")}
               </button>
             )}
-            <nav
-              className="landing-pathways"
-              aria-label={t("Choose your marketplace")}
-            >
-              <Link className="landing-button primary button-text-only" to="/projects">
-                {t("Explore Projects")}
-
-              </Link>
-              <Link className="landing-button" to="/register?role=student">
-                {t("Join as Freelancer")}
-              </Link>
-            </nav>
           </HeroTypingProvider>
         </section>
       </div>
@@ -343,7 +341,7 @@ export default function LandingPage() {
                   <div className="landing-client">
                     <Icon name="client" />
                     <strong>{job.client}</strong>
-                    <Icon name="verified" />
+                    <VerifiedBadge kind="company" />
                     <span>★ {job.rating}</span>
                   </div>
                 </div>
@@ -442,6 +440,7 @@ export default function LandingPage() {
                     </span>
                   )}
                   <h3>{student.name}</h3>
+                  <VerifiedBadge kind="student" />
                   <p>{student.study}</p>
                 </div>
                 <p className="landing-rating">

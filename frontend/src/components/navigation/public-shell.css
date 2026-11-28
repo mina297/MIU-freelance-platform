@@ -115,7 +115,7 @@ a.miu-public-link:hover {
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--color-miu-red, var(--brand-red, #b91c2b));
-  border-radius: 9999px;
+  border-radius: var(--radius-control, 8px);
   background: var(--color-miu-red, var(--brand-red, #b91c2b));
   color: var(--public-white);
   font-size: 14px;

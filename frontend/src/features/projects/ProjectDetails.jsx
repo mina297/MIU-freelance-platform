@@ -77,7 +77,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
   return (
     <div className="min-h-screen bg-[color:var(--theme-subtle-surface,#eee9ed)] font-sans text-[color:var(--theme-text,#292127)]">
       <main>
-        <section className="relative overflow-hidden bg-[#351923] text-white">
+        <section className="relative overflow-hidden bg-[#141414] text-white">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -end-28 -top-40 size-[450px] rounded-full border-[80px] border-white/[0.06]"

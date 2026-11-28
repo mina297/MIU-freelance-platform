@@ -1,6 +1,6 @@
 .chatbot-widget {
-  --chatbot-launcher-width: 120px;
-  --chatbot-launcher-height: 104px;
+  --chatbot-launcher-width: 84px;
+  --chatbot-launcher-height: 73px;
   --chatbot-accent: var(--theme-accent, var(--brand-red-hover, #800020));
   position: fixed;
   inset-inline-end: max(20px, env(safe-area-inset-right));
@@ -31,8 +31,8 @@
   border-radius: 22px;
   background: var(--theme-surface, #fff);
   box-shadow:
-    0 18px 48px -18px #391e2b55,
-    0 4px 12px #391e2b0a;
+    0 18px 48px -18px #11111155,
+    0 4px 12px #1111110a;
   overflow: hidden;
 }
 .chatbot-widget .chatbot-panel[hidden] {
@@ -254,7 +254,7 @@
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--theme-subtle-surface, #f4f0f3);
-  color: var(--theme-text, #35212c);
+  color: var(--theme-text, #111111);
   font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -341,7 +341,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--theme-text, #35212c);
+  color: var(--theme-text, #111111);
   font-size: 12px;
   box-shadow: none;
 }
@@ -426,7 +426,7 @@
   height: 48px;
   border-radius: 50%;
   background: var(--brand-red-hover, #800020);
-  box-shadow: 0 5px 17px #391e2b30;
+  box-shadow: 0 5px 17px #11111130;
 }
 .chatbot-widget[data-open="true"] .chatbot-launcher-close {
   opacity: 1;
@@ -582,16 +582,16 @@
 }
 @media (max-width: 540px) {
   .chatbot-widget {
-    --chatbot-launcher-width: 100px;
-    --chatbot-launcher-height: 86px;
+    --chatbot-launcher-width: 62px;
+    --chatbot-launcher-height: 54px;
     inset-inline-end: max(12px, env(safe-area-inset-right));
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
 @media (max-height: 560px) {
   .chatbot-widget {
-    --chatbot-launcher-width: 72px;
-    --chatbot-launcher-height: 62px;
+    --chatbot-launcher-width: 56px;
+    --chatbot-launcher-height: 49px;
   }
   .chatbot-heading {
     height: 58px;
@@ -627,5 +627,12 @@
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Keep the last content on small screens clear of the launcher. */
+@media (max-width: 540px) {
+  body:has(.chatbot-widget) {
+    padding-bottom: 72px;
   }
 }

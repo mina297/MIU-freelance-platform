@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { formatDate } from "../../utils/formatDate.js";
 import { formatEGP } from "../../utils/formatEGP.js";
+import VerifiedBadge from "../../components/ui/VerifiedBadge.jsx";
+import { isVerifiedCompany } from "../../components/ui/verification.js";
 import {
   categories,
   categoryNames,
@@ -109,6 +111,7 @@ export default function ProjectCard({
               {clientInitials}
             </span>
             <span className="font-semibold">{clientName}</span>
+            {isVerifiedCompany(project.clientId) && <VerifiedBadge kind="company" />}
           </div>
         </div>
         <div className="flex flex-col justify-between gap-5 border-t border-[color:var(--theme-border,#ceb5c1)] bg-[color:var(--theme-accent-surface,#f2e9ee)] p-5 sm:p-6 lg:border-l lg:border-t-0">

@@ -26,7 +26,7 @@ test("student dashboard direct entries retain the shared shell and role guard", 
     );
     for (let entry = 0; entry < 2; entry++) {
       const html = render(session);
-      assert.match(html, /Welcome back, Nour/);
+      assert.match(html, /Welcome back, Demo/);
       assert.match(html, /application-shell/);
       assert.equal((html.match(/class="student-dashboard"/g) ?? []).length, 1);
       assert.doesNotMatch(html, /routing placeholder only/);
@@ -35,8 +35,8 @@ test("student dashboard direct entries retain the shared shell and role guard", 
         assert.match(html, new RegExp(`href="/student/dashboard\\?section=${section}"`));
       }
     }
-    assert.doesNotMatch(render({ status: "anonymous", user: null }), /Welcome back, Nour/);
-    assert.doesNotMatch(render({ ...session, user: { ...session.user, role: "client" } }), /Welcome back, Nour/);
+    assert.doesNotMatch(render({ status: "anonymous", user: null }), /Welcome back,/);
+    assert.doesNotMatch(render({ ...session, user: { ...session.user, role: "client" } }), /Welcome back,/);
   } finally {
     await vite.close();
   }

@@ -8,7 +8,7 @@
   align-items: start;
 }
 .recommendations-preferences {
-  background: var(--theme-accent-surface, #fcf9fb);
+  background: var(--theme-accent-surface, #fbfbfc);
   border: 1.5px solid var(--theme-border, #c5afbd);
   border-radius: 20px;
   padding: 26px;
@@ -36,11 +36,11 @@
 .recommendations-disclosure {
   font-size: 12px;
   line-height: 1.8;
-  color: var(--theme-muted-text, #6c5363);
+  color: var(--theme-muted-text, #5d5d62);
 }
 .recommendations-method {
   margin-block: 20px;
-  color: var(--theme-muted-text, #6c5363);
+  color: var(--theme-muted-text, #5d5d62);
   font-size: 13px;
   line-height: 1.9;
 }
@@ -70,7 +70,7 @@
   overflow-wrap: anywhere;
 }
 .recommendation-card > p:not(.services-eyebrow) {
-  color: var(--theme-muted-text, #6c5363);
+  color: var(--theme-muted-text, #5d5d62);
   font-size: 13px;
   line-height: 1.85;
   overflow-wrap: anywhere;
@@ -105,7 +105,7 @@
   margin-block: 20px;
 }
 .recommendation-card dt {
-  color: var(--theme-muted-text, #6c5363);
+  color: var(--theme-muted-text, #5d5d62);
   font-size: 12px;
 }
 .recommendation-card dd {

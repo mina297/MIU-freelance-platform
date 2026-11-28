@@ -1,7 +1,7 @@
 /* Reference-led MIU hero. Artwork stays separate from live interface content. */
 .landing-hero-story {
   --hero-surface: #ffffff;
-  --hero-ink: #300510;
+  --hero-ink: #111111; /* MIU logo black */
   --hero-crimson: var(--brand-red, #b0001e);
   background: var(--hero-surface);
 }
@@ -35,32 +35,16 @@
   margin: 0;
   text-align: start;
 }
-.landing .landing-hero .landing-community {
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  color: var(--brand-red, #7a4a50);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.landing-hero .landing-community .landing-icon {
-  width: 17px;
-  height: 17px;
-}
+
 .landing .landing-hero .miu-hero-title {
   display: block;
   margin: 0;
   width: 100%;
   font-family: var(--font-sans);
   font-size: clamp(38px, 4.1vw, 68px);
-  font-weight: 750;
-  line-height: 1.08;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
   text-align: start;
   color: var(--hero-ink);
   text-shadow: none;
@@ -75,7 +59,7 @@
   font-size: clamp(15px, 1.15vw, 17px);
   line-height: 1.65;
   text-align: start;
-  color: #403136;
+  color: #4a4a4a;
 }
 .landing .landing-hero .landing-mode-toggle {
   align-self: flex-start;
@@ -84,8 +68,8 @@
   padding: 3px;
   border: 1px solid
     color-mix(in srgb, var(--brand-red, #8f5862) 16.86%, transparent);
-  border-radius: 999px;
-  background: #ffffff70;
+  border-radius: 8px;
+  background: #ffffffb3;
   box-shadow: none;
 }
 .landing .landing-hero .landing-mode-toggle button {
@@ -94,7 +78,7 @@
   font-size: 12px;
 }
 .landing .landing-hero .landing-mode-indicator {
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--hero-crimson);
 }
 .landing .landing-hero .landing-search {
@@ -104,11 +88,11 @@
   gap: 8px;
   padding-block: 3px;
   padding-inline: 14px 3px;
-  color: var(--theme-text, #30252c);
+  color: var(--theme-text, #222222);
   background: var(--theme-surface, #fff);
   border: 1px solid var(--theme-border, #cbbac0);
-  border-radius: 14px;
-  box-shadow: 0 2px 8px #44212c0d;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #44212c14, 0 8px 24px -12px #44212c26;
 }
 .landing .landing-hero .landing-search::before {
   display: none;
@@ -135,7 +119,7 @@
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--brand-red, #b0001e);
   color: #fff;
   cursor: pointer;
@@ -158,10 +142,12 @@
   order: 1;
 }
 .landing .landing-hero .landing-pathways .landing-button {
-  min-height: 47px;
+  min-height: 46px;
   gap: 16px;
-  padding: 12px 23px;
-  font-size: 13px;
+  padding: 12px 26px;
+  border-radius: 8px;
+  font-size: 14px;
+  letter-spacing: 0.01em;
   border-color: var(--brand-red, #a51535);
   background: #fff9f270;
   color: var(--hero-crimson);
@@ -174,20 +160,9 @@
     var(--brand-red, #b4001d)
   );
   border: 1px solid var(--brand-red, #bf1230);
-  box-shadow:
-    0 7px 18px color-mix(in srgb, var(--brand-red, #d10829) 21.96%, transparent),
-    inset 0 1px 2px #ffffff70;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--brand-red, #d10829) 40%, transparent);
 }
-.landing .landing-hero .landing-mode-caption {
-  order: 2;
-  margin: -8px 0 0;
-  color: #796468;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.landing-hero .landing-mode-caption a {
-  color: var(--hero-crimson);
-}
+
 .landing .landing-hero .landing-motion-control {
   order: 3;
   display: inline-flex;
@@ -235,14 +210,7 @@
 .landing-scene-doors {
   opacity: 1;
 }
-.miu-mobile-destinations {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-/* Complete static composition when paused, reduced, or the optional chunk fails. */
-.landing-hero-story:not([data-story-ready="true"]) .miu-match-line {
-  stroke-dashoffset: 0;
-}
+
 /* Dark appearance follows the supplied charcoal/crimson hero reference. */
 :root[data-theme="dark"] .landing-hero-story {
   --hero-surface: var(--theme-accent-canvas);
@@ -262,12 +230,7 @@
 :root[data-theme="dark"]
   .landing
   .landing-hero
-  :is(
-    .landing-intro,
-    .landing-community,
-    .landing-mode-caption,
-    .landing-motion-control
-  ) {
+  :is(.landing-intro, .landing-motion-control) {
   color: var(--theme-muted-text);
 }
 :root[data-theme="dark"]
@@ -294,9 +257,7 @@
     0 6px 20px color-mix(in srgb, var(--brand-red) 19%, transparent),
     inset 0 1px 2px #ffffff24;
 }
-:root[data-theme="dark"] .landing .landing-hero .landing-search-hint {
-  color: var(--theme-muted-text);
-}
+
 :root[data-theme="dark"] .miu-scene-card {
   background: linear-gradient(
     135deg,
@@ -318,14 +279,7 @@
 :root[data-theme="dark"] .miu-scene-earnings strong {
   color: var(--theme-accent);
 }
-:root[data-theme="dark"] .miu-scene-match {
-  background: color-mix(in srgb, var(--theme-accent-surface) 95%, transparent);
-  border-color: var(--theme-accent-border);
-  color: var(--theme-accent);
-}
-:root[data-theme="dark"] .miu-completed {
-  color: var(--theme-muted-text);
-}
+
 @media (prefers-reduced-transparency: reduce) {
   .miu-scene-card {
     background: #fffaf5;
@@ -411,9 +365,7 @@
     max-width: 380px;
     font-size: 15px;
   }
-  .landing .landing-hero .landing-community {
-    font-size: 8px;
-  }
+  
   .landing .landing-hero .landing-pathways {
     gap: 10px;
   }
@@ -503,12 +455,7 @@
   .miu-scene-earnings strong {
     font-size: 17px;
   }
-  .miu-scene-match {
-    left: 40%;
-    top: 53%;
-    padding: 5px 8px;
-    font-size: 8px;
-  }
+  
   :root[data-theme="dark"] .landing-hero-media::after {
     background: linear-gradient(
       var(--hero-surface),
@@ -535,9 +482,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .landing[data-motion="on"] .miu-particle {
-    animation: miu-particle-drift 6s ease-in-out infinite alternate;
-  }
+  
   .miu-particle-two {
     animation-delay: -2s;
   }
@@ -555,9 +500,7 @@
   .landing-hero-story[data-story-ready="true"] {
     height: auto;
   }
-  .miu-particle {
-    animation: none;
-  }
+  
 }
 /* Keep the reference composition fixed while localizing reading direction. */
 .landing .landing-hero {
@@ -587,4 +530,97 @@
 }
 .miu-title-typed > span {
   color: var(--hero-crimson);
+}
+
+/* Hero layout across screen sizes. */
+.landing .landing-hero .landing-mode-toggle {
+  width: 300px;
+  max-width: 100%;
+}
+.landing .landing-hero .landing-mode-toggle button {
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.landing .landing-hero .landing-search {
+  width: min(460px, 100%);
+}
+.landing .landing-hero #landing-query::placeholder {
+  color: #7a7a7a;
+  opacity: 1;
+}
+:root[data-theme="dark"] .landing .landing-hero #landing-query::placeholder {
+  color: var(--theme-muted-text);
+}
+
+/* Laptop and desktop: zoom the scene out and keep the copy within one screen. */
+@media (min-width: 761px) {
+  .landing .landing-hero {
+    padding-top: clamp(104px, 15vh, 132px);
+    padding-bottom: clamp(40px, 7vh, 96px);
+  }
+  .landing .landing-hero-copy {
+    gap: clamp(12px, 2.1vh, 20px);
+  }
+  .landing .landing-hero .miu-hero-title {
+    font-size: clamp(34px, min(4.1vw, 7.2vh), 64px);
+  }
+  .landing .landing-hero .landing-intro {
+    font-size: clamp(14px, 2.1vh, 17px);
+    line-height: 1.55;
+  }
+  .landing .landing-hero .landing-search {
+    min-height: 48px;
+  }
+  .landing .landing-hero .landing-motion-control {
+    margin-top: -6px;
+    min-height: 24px;
+    font-size: 11px;
+    opacity: 0.7;
+  }
+  .landing-scene-frame {
+    transform: scale(0.84);
+    transform-origin: 100% 100%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%), linear-gradient(transparent, #000 14%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(90deg, transparent, #000 16%), linear-gradient(transparent, #000 14%);
+    mask-composite: intersect;
+  }
+}
+@media (min-width: 1600px) {
+  .landing .landing-hero-copy {
+    width: min(600px, 40%);
+    gap: 24px;
+  }
+  .landing .landing-hero .landing-intro {
+    max-width: 460px;
+  }
+}
+@media (max-width: 1100px) and (min-width: 761px) {
+  .landing .landing-hero .landing-pathways .landing-button {
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .landing .landing-hero .landing-search,
+  .landing .landing-hero .landing-mode-toggle {
+    width: 100%;
+  }
+  .landing .landing-hero .landing-mode-toggle button {
+    flex: 1;
+  }
+  .landing .landing-hero .landing-pathways {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .landing .landing-hero .landing-pathways .landing-button {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 420px) {
+  .landing .landing-hero .landing-pathways {
+    grid-template-columns: 1fr;
+  }
 }

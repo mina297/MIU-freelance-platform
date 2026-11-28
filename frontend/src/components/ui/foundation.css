@@ -183,3 +183,28 @@
     animation: none;
   }
 }
+
+/* Trust badge shared by every student and company card. */
+.miu-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.miu-verified--student {
+  background: var(--theme-accent-surface, #fdecee);
+  color: var(--theme-accent, var(--brand-red, #be000b));
+}
+.miu-verified--company {
+  background: var(--theme-info-surface, #eaf1fe);
+  color: var(--theme-info-text, #1d4ed8);
+}
+.miu-verified--compact {
+  padding: 3px;
+}

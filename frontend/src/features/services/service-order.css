@@ -3,7 +3,7 @@
 }
 .service-order__disclosure {
   font-size: 13px;
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
   line-height: 1.85;
   margin-bottom: 24px;
 }
@@ -29,7 +29,7 @@
 .service-order__panel > p {
   font-size: 13px;
   line-height: 1.9;
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
   margin-block: 16px;
 }
 .service-order__scope {
@@ -45,7 +45,7 @@
   margin-bottom: 8px;
 }
 .service-order__scope p {
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
 }
 .service-order__scope ul {
   list-style: disc;
@@ -67,7 +67,7 @@
   gap: 8px 18px;
 }
 .service-order__summary dt {
-  color: var(--theme-muted-text, #735a69);
+  color: var(--theme-muted-text, #626267);
   font-size: 13px;
 }
 .service-order__summary dd {

@@ -171,7 +171,7 @@ test("landing route renders Figma sections, safe discovery and existing auth nav
       pathways,
       "Homepage offers project discovery and freelancer registration",
     );
-    assert.match(pathways, /href="\/projects"/);
+    assert.match(pathways, /href="\/register\?role=client"/);
     assert.match(pathways, /href="\/register\?role=student"/);
     const invitation = html.match(
       /<section class="landing-invitation"[\s\S]*?<\/section>/,
@@ -249,8 +249,8 @@ test("landing route renders Figma sections, safe discovery and existing auth nav
     assert.match(html, /Create Impact\./);
     assert.doesNotMatch(html, /<video\b/);
     assert.match(html, /aria-label="Choose Hire or Work"/);
-    assert.match(html, /aria-pressed="false">Hire<\/button>/);
-    assert.match(html, /aria-pressed="true">Work<\/button>/);
+    assert.match(html, /aria-pressed="false">Hire talent<\/button>/);
+    assert.match(html, /aria-pressed="true">Find work<\/button>/);
     assert.doesNotMatch(
       html,
       /All categories|landing-category-select|landing-category-option/,

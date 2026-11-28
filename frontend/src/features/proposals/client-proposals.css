@@ -14,7 +14,7 @@
 .client-proposals__disclosure {
   font-size: 13px;
   line-height: 1.7;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
 }
 .client-proposals__notice:empty {
   position: absolute;
@@ -57,15 +57,15 @@
 }
 .client-proposals__section-heading > p {
   font-size: 13px;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
 }
 .client-proposals__compare-help {
   padding: 18px;
   border: 1px dashed var(--theme-border, var(--brand-red-muted, #b99aaa));
   border-radius: 12px;
-  background: var(--theme-accent-surface, #faf5f8);
+  background: var(--theme-accent-surface, #fafafa);
   font-size: 14px;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
 }
 .client-proposals__table-wrap {
   overflow-x: auto;
@@ -85,7 +85,7 @@
 }
 .client-proposals caption {
   padding: 14px;
-  background: var(--theme-accent-surface, #faf5f8);
+  background: var(--theme-accent-surface, #fafafa);
   font-weight: 600;
   text-align: start;
 }
@@ -105,7 +105,7 @@
 }
 .client-proposals tbody th {
   min-width: 130px;
-  background: var(--theme-accent-surface, #faf5f8);
+  background: var(--theme-accent-surface, #fafafa);
 }
 .client-proposals__cards {
   display: grid;
@@ -143,7 +143,7 @@
 .client-proposals__identity p {
   margin-top: 5px;
   font-size: 12px;
-  color: var(--theme-muted-text, #796572);
+  color: var(--theme-muted-text, #6b6b70);
 }
 .client-proposals__badge {
   margin-inline-start: auto;
@@ -161,7 +161,7 @@
   line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
 }
 .client-proposals__offer {
   display: flex;
@@ -179,7 +179,7 @@
 }
 .client-proposals__delivery {
   font-size: 13px;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
   margin-bottom: 10px;
 }
 .client-proposals__decisions {
@@ -191,7 +191,7 @@
 .client-proposals__attachments {
   margin-top: 20px;
   font-size: 13px;
-  color: var(--theme-muted-text, #685963);
+  color: var(--theme-muted-text, #5c5c61);
   line-height: 1.8;
 }
 .client-proposals__attachments h4 {
@@ -204,7 +204,7 @@
 .client-proposals__profile-note {
   margin-block: 20px 14px;
   font-size: 12px;
-  color: var(--theme-muted-text, #796572);
+  color: var(--theme-muted-text, #6b6b70);
 }
 @media (max-width: 760px) {
   .client-proposals__filters {

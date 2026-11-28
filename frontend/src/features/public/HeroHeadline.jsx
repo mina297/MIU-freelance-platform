@@ -2,8 +2,8 @@ import { useContext } from "react";
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { HeroTypingContext } from "./HeroTypingContext.js";
 const phrases = {
-  en: [["Your Skills", "Create Impact."], ["Great Ideas", "Start Here."], ["Build Today", "Grow Tomorrow."]],
-  ar: [["مهاراتك", "تصنع الأثر."], ["أفكار رائعة", "تبدأ هنا."], ["أنجز اليوم", "وتطوّر غدًا."]],
+  en: [["Your Skills", "Create Impact."], ["MIU Talent.", "Company Projects."], ["Hire with", "Confidence."]],
+  ar: [["مهاراتك", "تصنع الأثر."], ["مواهب MIU.", "ومشاريع الشركات."], ["وظّف", "بثقة."]],
 };
 export default function HeroHeadline() {
   const { language } = useLanguage();

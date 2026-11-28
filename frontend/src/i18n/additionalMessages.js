@@ -251,7 +251,7 @@ export default {
     "يمكن للطلاب الموثّقين تقديم عرض تجريبي في الشاشة التالية. لا يُتواصل مع العميل في هذه المعاينة.",
   "View payment confirmation": "عرض تأكيد الدفع",
   Warning: "تحذير",
-  "Welcome back, Nour": "Welcome back, Nour",
+  "Welcome back, {name}": "مرحبًا بعودتك، {name}",
   Work: "عمل",
   "Work is in progress": "العمل قيد التنفيذ",
   "Work starts after initial funding": "يبدأ العمل بعد التمويل الأولي",
@@ -330,4 +330,9 @@ export default {
   "Select language": "اختر اللغة",
   "No languages available": "لا توجد لغات متاحة",
   "Dark mode": "الوضع الداكن",
+  "Join as an MIU Student": "انضم كطالب في MIU",
+  "Hire as a Company": "وظّف كشركة",
+  "Connecting MIU students with companies that need verified talent.": "نربط طلاب MIU بالشركات التي تبحث عن مواهب موثّقة.",
+  "Verified company": "شركة موثّقة",
+  "MIU student": "طالب في MIU",
 };

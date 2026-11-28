@@ -408,7 +408,7 @@
   width: fit-content;
   margin: 0 auto 12px;
   padding: 5px 11px;
-  border: 1px solid var(--theme-divider, #e3d8de);
+  border: 1px solid var(--theme-divider, #e2e2e6);
   border-radius: 999px;
   background: var(--theme-surface, white);
 }
@@ -429,11 +429,11 @@
 }
 .auth-card--wide .auth-field:has([name="emailSubscription"]) {
   padding-block-start: 14px;
-  border-block-start: 1px solid var(--theme-divider, #e3d8de);
+  border-block-start: 1px solid var(--theme-divider, #e2e2e6);
 }
 .auth-card--wide .auth-google {
   padding-block-start: 12px;
-  border-block-start: 1px solid var(--theme-divider, #e3d8de);
+  border-block-start: 1px solid var(--theme-divider, #e2e2e6);
 }
 @media (max-width: 520px) {
   .auth-card:not(.auth-card--wide) {

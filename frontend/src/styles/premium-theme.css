@@ -1,12 +1,13 @@
 /* Shared visual language derived from the Member 2 marketplace. */
 :root {
-  --surface-page: #efe9ed;
-  --surface-muted: #f5eff3;
+  /* MIU design tokens: logo red + black on neutral greys. */
+  --surface-page: #f5f5f6;
+  --surface-muted: #fafafa;
   --surface-raised: #fff;
-  --border-soft: #c7b3bf;
-  --border-control: #9f8191;
-  --ink-primary: #35212c;
-  --ink-secondary: #6a5864;
+  --border-soft: #e2e2e6;
+  --border-control: #8a8a92;
+  --ink-primary: #111111;
+  --ink-secondary: #555555;
   --brand-gradient: linear-gradient(
     135deg,
     var(--brand-red, #bd1930),
@@ -18,12 +19,17 @@
       var(--brand-red, #84384f),
       transparent 75%
     ),
-    #391e2b;
+    #141414;
   --shadow-panel: 0 12px 32px -18px
     color-mix(in srgb, var(--brand-red-deep, #482136) 25.1%, transparent);
-  --shadow-dialog: 0 24px 80px -24px #391e2b60;
-  --radius-panel: 20px;
-  --radius-control: 14px;
+  --shadow-dialog: 0 24px 80px -24px #11111160;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 48px;
 }
 
 @layer base {
@@ -36,9 +42,14 @@
   :where(h1, h2, h3) {
     text-wrap: pretty;
   }
+  /* Formal headings: emphasised second lines stay in the sans face, upright. */
+  :where(h1, h2, h3) em {
+    font-family: var(--font-sans, "Inter", sans-serif);
+    font-style: normal;
+  }
   ::selection {
     background: var(--theme-accent-surface, var(--brand-red-soft, #edc4d2));
-    color: var(--theme-accent, #391e2b);
+    color: var(--theme-accent, #111111);
   }
 }
 
