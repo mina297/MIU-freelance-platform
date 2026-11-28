@@ -11,40 +11,17 @@
   outline: 3px solid var(--color-miu-red);
   outline-offset: 4px;
 }
-.ec-header {
-  display: flex;
+.ec-workspace-link {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  background: var(--theme-surface, #fff);
-  border-bottom: 1px solid var(--border-soft);
-  padding: 18px max(24px, calc((100vw - 1272px) / 2));
-}
-.ec-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.ec-brand img {
-  width: 64px;
-  height: 46px;
-  object-fit: contain;
-}
-.ec-brand b {
-  font-size: 15px;
-}
-.ec-brand small {
-  display: block;
-  font-size: 11px;
-  color: var(--theme-muted-text, #707780);
-}
-.ec-header > a:last-child {
-  display: flex;
-  align-items: center;
+  justify-self: start;
   gap: 8px;
-  font-size: 12px;
+  min-height: 44px;
   color: var(--theme-accent, var(--color-miu-red));
   font-weight: 600;
+}
+.ec-title .ec-workspace-link {
+  margin-block-end: 8px;
 }
 .ec-main {
   display: grid;
@@ -537,19 +514,6 @@
   }
 }
 @media (max-width: 520px) {
-  .ec-header {
-    padding: 14px 20px;
-  }
-  .ec-brand img {
-    width: 50px;
-  }
-  .ec-brand b {
-    font-size: 13px;
-  }
-  .ec-header > a:last-child {
-    font-size: 10px;
-    max-width: 110px;
-  }
   .ec-payment-card,
   .ec-review,
   .ec-success,

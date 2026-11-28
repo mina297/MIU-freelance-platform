@@ -575,6 +575,8 @@ test("public project routes render marketplace screens, not placeholders", async
     assert.match(detailsHtml, /Scope of work/i);
     assert.match(detailsHtml, /Expected deliverables/i);
     assert.match(detailsHtml, /Browse projects/i);
+    assert.match(detailsHtml, /<header[^>]*class="public-header scroll-header"/);
+    assert.doesNotMatch(detailsHtml, />Explore opportunities<|>Phase 1 preview</i);
     for (const html of [catalogueHtml, detailsHtml]) {
       assert.doesNotMatch(html, /routing placeholder only/i);
       assert.doesNotMatch(html, /Phase 1 routing demonstration/i);

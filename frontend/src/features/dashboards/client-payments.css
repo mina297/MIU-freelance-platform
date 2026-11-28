@@ -37,23 +37,22 @@
   font-size: 13px;
   color: var(--ink-secondary);
 }
-.cp-nav {
+.cp-heading__links {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 6px;
-  margin: 24px 0 16px;
-  border: 1px solid var(--border-soft);
-  border-radius: 16px;
-  background: var(--theme-surface, #fff);
+  margin-block-start: 16px;
 }
-.cp-nav a {
+.cp-demo-note {
+  margin-block-start: 16px;
+}
+.cp-heading__links a {
   padding: 12px 16px;
   min-height: 44px;
   border-radius: 10px;
   font-size: 14px;
 }
-.cp-nav .active {
+.cp-heading__links .active {
   color: var(--theme-accent, var(--color-miu-red));
   background: var(--theme-accent-surface, var(--brand-red-tint, #f8e9ef));
   box-shadow: inset 0 0 0 1px var(--border-soft);
@@ -195,8 +194,8 @@
   .cp-payment-detail {
     padding: 18px;
   }
-  .cp-nav {
+  .cp-heading__links {
     gap: 4px;
   }
-  .cp-nav a { padding: 10px 12px; }
+  .cp-heading__links a { padding: 10px 12px; }
 }

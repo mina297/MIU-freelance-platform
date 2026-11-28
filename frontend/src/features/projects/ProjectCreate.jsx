@@ -28,7 +28,6 @@ import {
   validateProject,
 } from "./projectCreation.js";
 import { projectStore } from "./projectStore.js";
-import miuLogo from "../../assets/figma/miu-anniversary-logo.png";
 import "./project-create.css";
 
 function ProjectBrief({ values }) {
@@ -162,19 +161,15 @@ function ProjectCreateForm({ record }) {
   const verificationIssue = clientEligibility(session, true);
   return (
     <div className="project-create">
-      <header className="project-create__header">
-        <Link to="/projects" aria-label={t("MIU Freelance projects")}>
-          <img src={miuLogo} alt={t("Misr International University")} />
-        </Link>
-        <Link to="/projects">
-          <ArrowLeft size={16} aria-hidden="true" /> {t("Back to marketplace")}
-        </Link>
-        <Link to="/client/projects">{t("My projects")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <main>
         <section className="project-create__hero">
           <div className="project-create__container">
+            <div className="project-create__hero-links">
+              <Link to="/projects">
+                <ArrowLeft size={16} aria-hidden="true" /> {t("Back to marketplace")}
+              </Link>
+              <Link to="/client/projects">{t("My projects")}</Link>
+            </div>
             <p className="project-create__eyebrow">
               {t("THE CLIENT WORKSPACE")}
             </p>

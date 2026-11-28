@@ -529,6 +529,9 @@ In dark mode, a rose drop shadow follows the MIU anniversary artwork wherever th
 The shared public header returns to the top of the viewport as soon as the visitor scrolls upward. It hides while scrolling down beyond the header and stays visible while a menu is open or a header control has visible keyboard focus. Reduced motion and the homepage motion toggle skip the sliding transition.
 Routed public pages reuse the homepage floating header, grouped destinations and compact utilities. Signed-in navigation uses matching surfaces and retains role-specific destinations and top/side preference. The application drawer breakpoint is 1280px; public navigation uses 1180px. Each route renders one language control and one theme control.
 
+Marketplace and checkout screens use the shared navigation. Actions specific to
+the current record or workflow appear in the page hero or content.
+
 
 ### Homepage hero reference update — 12 November 2026
 

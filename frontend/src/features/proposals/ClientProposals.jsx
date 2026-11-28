@@ -105,17 +105,16 @@ function ReviewWorkspace({ project, proposals }) {
   }
   return (
     <main className="project-create client-proposals">
-      <header className="project-create__header">
-        <Link to="/client/projects">
-          <ArrowLeft size={16} aria-hidden="true" /> {t("My projects")}
-        </Link>
-        <Link to={`/projects/${project.id}`}>
-          {t("View project")} <ArrowRight size={16} aria-hidden="true" />
-        </Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to="/client/projects">
+              <ArrowLeft size={16} aria-hidden="true" /> {t("My projects")}
+            </Link>
+            <Link to={`/projects/${project.id}`}>
+              {t("View project")} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("THE RIGHT PEOPLE. THE RIGHT APPROACH.")}
           </p>

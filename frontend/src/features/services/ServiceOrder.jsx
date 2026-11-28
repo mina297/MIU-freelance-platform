@@ -63,15 +63,14 @@ function OrderingForm({ details, data, session }) {
   }
   return (
     <main className="project-create service-order">
-      <header className="project-create__header">
-        <Link to={`/services/${details.service.id}`}>
-          {t("Back to service")}
-        </Link>
-        <Link to="/services">{t("Catalogue")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to={`/services/${details.service.id}`}>
+              {t("Back to service")}
+            </Link>
+            <Link to="/services">{t("Catalogue")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("DEFINE YOUR NEXT COLLABORATION")}
           </p>

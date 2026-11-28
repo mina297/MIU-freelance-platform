@@ -62,12 +62,11 @@ function EditForm({ proposal }) {
   });
   return (
     <main className="project-create student-proposals">
-      <header className="project-create__header">
-        <Link to="/student/proposals">{t("My proposals")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to="/student/proposals">{t("My proposals")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("MAKE YOUR APPROACH COUNT")}
           </p>

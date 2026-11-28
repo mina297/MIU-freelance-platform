@@ -406,6 +406,9 @@ and `ProjectDetails` at `/projects/:projectId`, using their full-width marketpla
 shells. Rendered-route tests guard this integration. The proposal entry is implemented
 as the separate Member 2 feature described in section 5.
 
+Project Details uses the shared application navigation. The **Browse projects**
+button in the project hero returns to the catalogue.
+
 ## 12. Dependencies
 
 - Authentication
