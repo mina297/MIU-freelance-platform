@@ -52,13 +52,11 @@ export default function ProjectOrderSummary() {
   const project = getProjectById(order.sourceId);
   return (
     <main className="project-create">
-      <header className="project-create__header">
-        <Link to={`/${session.user.role}/orders`}>{t("My orders")}</Link>
-        <Link to="/projects">{t("MIU Freelance.")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to={`/${session.user.role}/orders`}>{t("My orders")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("FROM PROPOSAL TO PROJECT")}
           </p>

@@ -28,28 +28,8 @@ import EscrowProgress from "./EscrowProgress.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import { orderStatusLabels } from "../orders/orderListModel.js";
-import logo from "../../assets/figma/miu-anniversary-logo.png";
 import "./checkout.css";
 
-function CheckoutHeader() {
-  const { t } = useLanguage();
-
-  return (
-    <header className="ec-header">
-      <Link to="/" className="ec-brand">
-        <img src={logo} alt={t("MIU anniversary logo")} />
-        <span>
-          <b>{t("MIU Freelance")}</b>
-          <small>{t("Checkout & escrow")}</small>
-        </span>
-      </Link>
-      <Link to="/client/payments/overview">
-        <ArrowLeft size={16} aria-hidden="true" />
-        {t("Client workspace")}
-      </Link>
-    </header>
-  );
-}
 export default function CheckoutPage() {
   const { t } = useLanguage();
 
@@ -65,7 +45,6 @@ export default function CheckoutPage() {
       <a className="ec-skip" href="#checkout-main">
         {t("Skip to checkout")}
       </a>
-      <CheckoutHeader />
       {!canUseClientPayments(session) ? (
         <main id="checkout-main" tabIndex={-1} className="ec-gate">
           <Card>
@@ -84,6 +63,10 @@ export default function CheckoutPage() {
             )}
             <Link to="/login" state={{ from: "/Checkout" }}>
               {t("Log in with another account")}
+            </Link>
+            <Link to="/client/payments/overview" className="ec-workspace-link">
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t("Client workspace")}
             </Link>
             <small>
               {t("Frontend demonstration only. No real payments or card data.")}
@@ -187,12 +170,20 @@ function CheckoutExperience({ order, session }) {
           title={t("Initial payment unavailable")}
           description={t("This order is not awaiting an initial payment.")}
         />
+        <Link to="/client/payments/overview" className="ec-workspace-link">
+          <ArrowLeft size={16} aria-hidden="true" />
+          {t("Client workspace")}
+        </Link>
       </main>
     );
   return (
     <main id="checkout-main" tabIndex={-1} className="ec-main">
       <div className="ec-content">
         <div className="ec-title">
+          <Link to="/client/payments/overview" className="ec-workspace-link">
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t("Client workspace")}
+          </Link>
           <p>{t("CLIENT CHECKOUT")}</p>
           <h1 ref={headingRef} tabIndex={-1}>
             {transaction
