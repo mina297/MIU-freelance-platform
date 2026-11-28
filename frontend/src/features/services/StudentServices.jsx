@@ -171,13 +171,12 @@ function Workspace() {
     );
   return (
     <main className="project-create service-manage">
-      <header className="project-create__header">
-        <Link to="/services">{t("Public catalogue")}</Link>
-        <Link to="/student/dashboard">{t("My workspace")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to="/services">{t("Public catalogue")}</Link>
+            <Link to="/student/dashboard">{t("My workspace")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("YOUR SKILLS. YOUR OWN STOREFRONT.")}
           </p>
