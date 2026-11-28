@@ -63,15 +63,14 @@ function ListContent({ role, session, state, onRetry }) {
     filters.source !== "all";
   return (
     <main className="project-create order-list">
-      <header className="project-create__header">
-        <Link to={role === "client" ? "/client/projects" : "/student/services"}>
-          {role === "client" ? t("My projects") : t("My services")}
-        </Link>
-        <Link to={`/${role}/dashboard`}>{t("My workspace")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to={role === "client" ? "/client/projects" : "/student/services"}>
+              {role === "client" ? t("My projects") : t("My services")}
+            </Link>
+            <Link to={`/${role}/dashboard`}>{t("My workspace")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {role === "client"
               ? t("FROM IDEAS TO COLLABORATION")

@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import PublicLink from "../../components/navigation/PublicLink.jsx";
 import { getClientProfileById } from "../profiles/utils/getClientProfile.js";
-import miuLogo from "../../assets/figma/miu-anniversary-logo.png";
 import { formatDate } from "../../utils/formatDate.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { PROJECT_STATUS } from "../marketplace/constants.js";
@@ -77,19 +76,6 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
 
   return (
     <div className="min-h-screen bg-[color:var(--theme-subtle-surface,#eee9ed)] font-sans text-[color:var(--theme-text,#292127)]">
-      <header className="border-b border-[color:var(--theme-border,#cdbfc5)] bg-[var(--theme-surface,#fff)]">
-        <div className="mx-auto flex h-[76px] max-w-[1180px] items-center justify-between gap-4 px-5 sm:px-8">
-          <img
-            src={miuLogo}
-            alt={t("Misr International University")}
-            className="h-12 w-auto max-w-[150px] object-contain"
-          />
-          <span className="rounded-full border border-[color:var(--theme-border,#d8b3bf)] bg-[color:var(--theme-accent-surface,#fceff3)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-accent,var(--color-miu-red))]">
-            {t("Phase 1 preview")}
-          </span>
-        </div>
-      </header>
-
       <main>
         <section className="relative overflow-hidden bg-[#351923] text-white">
           <div

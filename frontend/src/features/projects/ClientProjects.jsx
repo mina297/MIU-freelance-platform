@@ -27,14 +27,13 @@ export default function ClientProjects() {
   }, []);
   return (
     <main className="project-create">
-      <header className="project-create__header">
-        <Link to="/projects">{t("MIU Freelance.")}</Link>
-        <Link to="/client/projects/new">
-          <Plus size={16} aria-hidden="true" /> {t("Create a project")}
-        </Link>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to="/client/projects/new">
+              <Plus size={16} aria-hidden="true" /> {t("Create a project")}
+            </Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("YOUR CLIENT WORKSPACE")}
           </p>

@@ -58,15 +58,14 @@ function ProposalList() {
   );
   return (
     <main className="project-create student-proposals">
-      <header className="project-create__header">
-        <Link to="/projects">
-          <ArrowLeft size={16} aria-hidden="true" /> {t("Marketplace")}
-        </Link>
-        <Link to="/student/dashboard">{t("My workspace")}</Link>
-        <span>{t("Phase 1 preview")}</span>
-      </header>
       <section className="project-create__hero">
         <div className="project-create__container">
+          <div className="project-create__hero-links">
+            <Link to="/projects">
+              <ArrowLeft size={16} aria-hidden="true" /> {t("Marketplace")}
+            </Link>
+            <Link to="/student/dashboard">{t("My workspace")}</Link>
+          </div>
           <p className="project-create__eyebrow">
             {t("YOUR NEXT CHAPTER STARTS HERE")}
           </p>

@@ -133,14 +133,14 @@ export default function ClientPaymentsDashboard() {
           {session.user.displayName}{" "}
           {t("· Track service orders and the funds held for them.")}
         </span>
+        <nav className="cp-heading__links" aria-label={t("Client workspace")}>
+          <NavLink to="/client/payments/overview">
+            {t("Overview & orders")}
+          </NavLink>
+          <NavLink to="/client/dashboard">{t("Client dashboard")}</NavLink>
+          <NavLink to="/client/payments">{t("Payment history")}</NavLink>
+        </nav>
       </div>
-      <nav className="cp-nav" aria-label={t("Client workspace")}>
-        <NavLink to="/client/payments/overview">
-          {t("Overview & orders")}
-        </NavLink>
-        <NavLink to="/client/dashboard">{t("Client dashboard")}</NavLink>
-        <NavLink to="/client/payments">{t("Payment history")}</NavLink>
-      </nav>
       <p className="cp-demo-note">
         {t(
           "Demo financial records only. No real money is collected, held or released. Refresh clears this session's records.",
