@@ -139,8 +139,13 @@ ordinary actions.
   password is stored in settings, audit entries or exports. Two-factor and security
   notification toggles are simulations. Only the current in-memory session is known;
   the all-devices action explicitly signs out this browser only after confirmation.
-  The security view uses a bounded two-column desktop layout: a password card
-  beside preference/session cards, stacked on narrower screens. Inputs use 44px
+  The security view now stacks password, preferences and session cards at all
+  widths, following the latest reference, with a leading red border on each.
+  Current password spans the card, with new/confirmation fields side by side
+  on desktop and stacked on mobile. Strength sits at the bottom start and
+  edit-only Cancel/Update password actions at the end. The session's demo logout
+  action sits beside the browser details on desktop and wraps below on mobile.
+  This supersedes the earlier two-column desktop layout. Inputs use 44px
   heights, with independent accessible reveal buttons and a compact strength meter.
   Preferences reuse the existing switch rows with short descriptions. Only this
   section's spacing/type sizes change; password validation, storage, confirmations
