@@ -768,6 +768,7 @@
 }
 .settings-security .settings-card {
   padding: 24px;
+  border-inline-start: 5px solid var(--theme-primary);
 }
 .settings-security .settings-card h3 {
   font-size: 16px;
@@ -809,16 +810,40 @@
   line-height: 1.6;
 }
 .settings-security .settings-actions {
-  border-block-start: 1px solid var(--theme-divider);
-  padding-block-start: 16px;
-  margin-block-start: 4px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.settings-password-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.settings-password-fields > .settings-password-field:first-child {
+  grid-column: 1 / -1;
+}
+.settings-password-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-height: 76px;
 }
 .settings-security .miu-button {
   font-size: 13px;
   padding-inline: 14px;
 }
 .settings-security .settings-toggle {
-  padding-block: 12px;
+  padding-block: 10px;
+}
+.settings-security-preferences .settings-card-title {
+  margin-block-end: 4px;
+}
+.settings-security-preferences .settings-instant-preferences {
+  gap: 0;
+}
+.settings-security-preferences .miu-field {
+  gap: 4px;
 }
 .settings-security .miu-field__helper {
   font-size: 12px;
@@ -873,7 +898,13 @@
 }
 .settings-security .settings-session {
   gap: 12px;
-  padding-block-end: 20px;
+  padding-block-end: 0;
+}
+.settings-session-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
 }
 .settings-security .settings-session strong {
   display: block;
@@ -888,17 +919,17 @@
   gap: 12px;
 }
 .settings-session-logout {
-  width: 100%;
+  max-width: 100%;
 }
 .settings-session-logout > svg {
   flex-shrink: 0;
 }
-@media (min-width: 1100px) {
-  .settings-security {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+@media (max-width: 900px) {
+  .settings-session-row {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .settings-security .settings-password-card {
-    grid-row: span 2;
+  .settings-session-logout {
+    justify-self: start;
   }
 }
 @media (max-width: 640px) {
@@ -907,6 +938,14 @@
   }
   .settings-security .settings-card {
     padding: 18px;
+  }
+  .settings-password-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-password-footer {
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
   }
   .settings-security .settings-actions .miu-button {
     flex: 1;
