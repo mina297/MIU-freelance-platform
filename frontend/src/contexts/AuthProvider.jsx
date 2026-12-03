@@ -1,12 +1,29 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { mockUsers } from "../data/fixtures/users.js";
 import { INITIAL_SESSION, sessionReducer } from "../features/auth/session.js";
 import { AuthContext } from "./AuthContext.js";
 import { createLocalAuthStore } from "../features/auth/localAuthStore.js";
 import { createRegistrationProfile } from "../features/profiles/registrationProfiles.js";
+import { savedWorkspacePreferences } from "../features/profiles/freelancerSettingsModel.js";
+import { useTheme } from "../theme/ThemeContext.js";
+import { useLanguage } from "../i18n/LanguageContext.js";
 
 export default function AuthProvider({ children }) {
   const [session, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
+  const { setAppearance } = useTheme();
+  const { setLanguage } = useLanguage();
+  const ownerId =
+    session.status === "authenticated" && session.user?.role === "student"
+      ? session.user.id
+      : null;
+  useEffect(() => {
+    if (!ownerId) return;
+    const preferences = savedWorkspacePreferences(ownerId);
+    if (preferences) {
+      setAppearance?.(preferences.appearance);
+      setLanguage(preferences.language);
+    }
+  }, [ownerId, setAppearance, setLanguage]);
   const [accounts] = useState(() => createLocalAuthStore(mockUsers));
   const [, refreshAccounts] = useReducer((value) => value + 1, 0);
   const [registrationSettings, setRegistrationSettings] = useState(
@@ -16,6 +33,7 @@ export default function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         session,
+        accountInformation: accounts.getOwnAccountInformation(session),
         listAccounts: () => accounts.listUsers(session),
         accountAudit: accounts.getAudit(session),
         updateAccountStatus: (values) => {
@@ -63,6 +81,8 @@ export default function AuthProvider({ children }) {
         },
         forgotPassword: (email) => accounts.forgotPassword(email),
         resetPassword: (values) => accounts.resetPassword(values),
+        changeOwnPassword: (values) =>
+          accounts.changeOwnPassword(session, values),
         logout: () => dispatch({ type: "logout" }),
         expireSession: () => dispatch({ type: "expire" }),
       }}

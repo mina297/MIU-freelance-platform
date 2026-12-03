@@ -1,4 +1,85 @@
 /* One shell; placement changes do not replace the routed content tree. */
+.settings-section-link { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-width: 0; flex-shrink: 0; }
+.settings-section-link > a { flex: 1; min-width: 0; }
+.settings-heading-menu {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 4px 0;
+  padding-inline-start: 10px;
+  margin-block: 4px 8px;
+  margin-inline: 21px 4px;
+  border-inline-start: 2px solid var(--theme-accent-border);
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+  background: var(--theme-accent-surface);
+  color: var(--theme-accent);
+}
+.settings-heading-menu nav { display: grid; gap: 2px; }
+.settings-heading-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 10px; border-radius: 9px; color: var(--theme-accent); font-size: 13px; text-decoration: none; }
+[data-profile-settings][data-student-workspace] .settings-heading-menu nav a { color: var(--theme-accent); font-weight: 500; }
+.settings-heading-menu nav a:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: -2px; background: var(--theme-accent-surface); }
+[data-profile-settings][data-student-workspace] .application-navigation__links .settings-heading-menu a { min-height: 38px; padding: 8px 10px; font-size: 12px; border-radius: 8px; white-space: normal; line-height: 1.4; }
+@media (hover: hover) and (pointer: fine) {
+  .settings-heading-menu nav a:hover { color: var(--theme-accent); background: var(--theme-accent-raised); }
+}
+.freelancer-settings .settings-anchor { scroll-margin-block-start: 112px; }
+.freelancer-settings .settings-anchor:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 4px; }
+@media (min-width: 1280px) {
+  [data-navigation-layout="side"] .freelancer-settings .settings-anchor { scroll-margin-block-start: 24px; }
+}
+.application-settings-context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--theme-accent);
+  background: var(--theme-accent-surface);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.application-settings-context > svg { flex-shrink: 0; }
+.application-settings-context > span { display: grid; min-width: 0; }
+.application-settings-context strong { font-size: 12px; white-space: nowrap; }
+.application-settings-context small { font-size: 11px; color: var(--theme-muted-text); }
+[dir="rtl"] .application-settings-context__back { transform: rotate(180deg); }
+@media (max-width: 1279px) {
+  .application-settings-context > span,
+  .application-settings-context__back { display: none; }
+  [data-profile-settings] .application-navigation__brand img { width: 80px; }
+}
+@media (min-width: 1280px) {
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context {
+    order: 1;
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation__links { order: 2; }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context > span { flex: 1; }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+    .application-navigation__links {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+    .application-navigation__links::-webkit-scrollbar { display: none; }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+    .application-navigation__links a {
+    flex-shrink: 0;
+  }
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+    .application-navigation__links a:focus-visible { outline-offset: -3px; }
+}
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])) .application-settings-context > :is(span, .application-settings-context__back) { display: none; }
+}
 .application-shell {
   min-width: 0;
   background: var(--theme-canvas, #f7f5f6);

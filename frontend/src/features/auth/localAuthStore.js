@@ -1,4 +1,9 @@
-import { createMockAuthStore, emailError, normalizeEmail } from "./mockAuth.js";
+import {
+  createMockAuthStore,
+  emailError,
+  normalizeEmail,
+  passwordError,
+} from "./mockAuth.js";
 import { isActiveUser, ROLES, toSessionUser } from "./session.js";
 
 export const LOCAL_ACCOUNTS_KEY = "miu.demo-accounts.v1";
@@ -195,6 +200,23 @@ export function createLocalAuthStore(
         return undefined;
       }
     },
+    getOwnAccountInformation(session) {
+      try {
+        if (session?.status !== "authenticated") return null;
+        const user = read().users.find(
+          (entry) =>
+            entry.id === session.user?.id && entry.role === session.user?.role,
+        );
+        if (
+          !isActiveUser(user) ||
+          ![ROLES.STUDENT, ROLES.CLIENT].includes(user.role)
+        )
+          return null;
+        return { email: user.email, country: user.country ?? "Egypt" };
+      } catch {
+        return null;
+      }
+    },
     getPublicProfileUser(id, role) {
       try {
         const user = read().users.find((u) => u.id === id && u.role === role);
@@ -242,6 +264,51 @@ export function createLocalAuthStore(
       }
     },
     forgotPassword: (email) => createMockAuthStore().forgotPassword(email),
+    async changeOwnPassword(
+      session,
+      { currentPassword, password, confirmPassword },
+    ) {
+      if (passwordError(password)) return failed(passwordError(password));
+      if (password !== confirmPassword) return failed("Passwords must match.");
+      if (password === currentPassword)
+        return failed("Choose a different password.");
+      try {
+        const data = read();
+        const user = data.users.find(
+          (entry) =>
+            entry.id === session?.user?.id &&
+            entry.role === session?.user?.role,
+        );
+        if (session?.status !== "authenticated" || !isActiveUser(user))
+          return failed("An active owner session is required.");
+        const saved = data.credentials[user.id];
+        let matches = false;
+        if (validCredential(saved)) {
+          const hash = await derive(currentPassword, saved.salt);
+          matches = hash.every((value, index) => value === saved.hash[index]);
+        } else if (!saved && seeds.some((entry) => entry.id === user.id)) {
+          matches = currentPassword === DEMO_PASSWORD;
+        }
+        if (!matches) return failed("Current password is incorrect.");
+        data.credentials[user.id] = await credential(password);
+        audit(
+          data,
+          session,
+          "Change own local password",
+          user.id,
+          "Owner settings",
+          "Credential set",
+          "Credential replaced",
+        );
+        save(data);
+        return {
+          ok: true,
+          message: "Local demo password changed in this browser only.",
+        };
+      } catch {
+        return failed(storageError);
+      }
+    },
     async resetPassword(values) {
       try {
         const data = read();

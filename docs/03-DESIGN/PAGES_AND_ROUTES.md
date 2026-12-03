@@ -7,6 +7,30 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+### Integrated freelancer settings — 3 December 2026
+
+The student owner's Profile settings button now opens `?settings=account` inside
+the existing profile workspace. Its eight section IDs are `account`, `professional`,
+`security`, `notifications`, `privacy`, `payments`, `preferences`, `management`.
+Back to Profile removes that query and restores the profile tabs and normal
+workspace destinations. While settings are open, the existing application sidebar
+or top navigation (and mobile drawer) shows all eight settings destinations instead
+of the usual workspace links. There is no duplicate horizontal settings strip or
+visible sidebar scrollbar. Placement, styling and account utilities are retained.
+Notifications expands an inline list of its five group headings on hover (or by
+tapping its label). Each heading uses `?settings=notifications` plus a stable
+`#notification-projects|notification-messages|notification-orders|notification-other|notification-channels`
+anchor to scroll/focus that group. The list opens beneath Notifications without
+an adjacent arrow and uses the same structure inside the mobile drawer.
+The same behavior applies to the other multi-heading settings sections through
+the shared `settingsSectionHeadings` registry. Single-heading Account Information
+and Privacy & Visibility retain plain navigation links. Each registered target is
+unique and receives focus after the corresponding section opens.
+Public preview and foreign profiles cannot expose
+settings. Unknown section IDs select Account Information. `/profile/edit` and the
+client workflow remain available as before. This supersedes the student settings
+button's editor destination below; see [Freelancer Settings](../06-MODULES/FREELANCER_SETTINGS.md).
+
 ### Owner profile workspace — 26 November 2026
 
 `/profile` is an active Student/Client route that opens the current account's
