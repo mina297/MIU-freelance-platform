@@ -1,5 +1,33 @@
 // Draft Arabic settings copy, following the existing interface dictionary.
 export default {
+  "{value0}% Complete": "مكتمل بنسبة {value0}%",
+  "Profile completion details": "تفاصيل اكتمال الملف الشخصي",
+  "Completed and remaining profile details": "بيانات الملف المكتملة والمتبقية",
+  Completed: "مكتمل",
+  Missing: "ناقص",
+  "Add phone number": "إضافة رقم الهاتف",
+  "Add profile photo": "إضافة صورة شخصية",
+  "Add your name": "إضافة اسمك",
+  "Add professional headline": "إضافة عنوان مهني",
+  "Add short bio": "إضافة نبذة قصيرة",
+  "Add skills": "إضافة مهارات",
+  "Add languages": "إضافة لغات",
+  "Add your location": "إضافة موقعك",
+  "Add availability": "إضافة حالة التوفر",
+  "Add field of study": "إضافة مجال الدراسة",
+  "Add experience": "إضافة خبرة",
+  "Add hourly rate": "إضافة السعر بالساعة",
+  "Profile & Identity": "الملف الشخصي والهوية",
+  "Contact & Verification": "الاتصال والتحقق",
+  "Account information sections": "أقسام معلومات الحساب",
+  "Demo Mode": "وضع تجريبي",
+  "Local demo": "تجريبي محلي",
+  "Upload new": "رفع صورة جديدة",
+  "Choose a PNG or JPG image.": "اختر صورة بصيغة PNG أو JPG.",
+  "No verification email is sent in this demo.":
+    "لا تُرسل رسالة تحقق بالبريد الإلكتروني في هذا النموذج.",
+  "Changes update local request preferences only.":
+    "تُحدّث التغييرات تفضيلات الطلبات المحلية فقط.",
   "Notification groups": "مجموعات الإشعارات",
   "Communication preferences": "تفضيلات التواصل",
   "Update your local demo password. This changes sign-in in this browser only.":
@@ -194,6 +222,10 @@ export default {
   "Use 3–30 letters, numbers or underscores.":
     "استخدم من 3 إلى 30 حرفًا لاتينيًا أو رقمًا أو شرطة سفلية.",
   "Enter a valid phone number.": "أدخل رقم هاتف صالحًا.",
+  "Email Address": "البريد الإلكتروني",
+  "Edit contact details": "تعديل بيانات التواصل",
+  "Edit {value0}": "تعديل {value0}",
+  "Phone Number": "رقم الهاتف",
   "Country is required.": "الدولة مطلوبة.",
   "Choose a valid date of birth in the past.":
     "اختر تاريخ ميلاد صالحًا في الماضي.",

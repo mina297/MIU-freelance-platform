@@ -8,7 +8,11 @@ import {
   saveSettingsSection,
   SETTINGS_KEY,
   validateSettingsSection,
+  saveAccountFields,
+  saveAccountIdentity,
+  getProfileCompletion,
 } from "../freelancerSettingsModel.js";
+import { PROFILE_EDIT_STORAGE_KEY } from "../constants.js";
 
 const session = {
   status: "authenticated",
@@ -19,6 +23,115 @@ const session = {
     accountStatus: "active",
   },
 };
+
+test("completion weights match saved fields and explain every missing contribution", () => {
+  const empty = getProfileCompletion({}, { country: "Egypt" });
+  assert.equal(empty.percentage, 0);
+  assert.equal(
+    empty.fields.reduce((total, field) => total + field.weight, 0),
+    100,
+  );
+  const partial = getProfileCompletion(
+    { displayName: "Demo Student" },
+    { phone: "+201000000001" },
+  );
+  assert.equal(partial.percentage, 30);
+  assert.equal(
+    partial.fields.find((field) => field.target === "account-phone").complete,
+    true,
+  );
+  assert.equal(
+    partial.fields.find((field) => !field.complete).target,
+    "profile-photo",
+  );
+  const complete = getProfileCompletion(
+    {
+      displayName: "Demo Student",
+      profileImage: "photo.png",
+      headline: "Designer",
+      shortBio: "Demo",
+      skills: ["React"],
+      languages: ["Arabic"],
+      availability: "Available",
+      fieldOfStudy: "Computing",
+      experience: "Demo",
+      rateEGP: 100,
+    },
+    { phone: "+201000000001", country: "Egypt", city: "Cairo" },
+  );
+  assert.equal(complete.percentage, 100);
+  assert.ok(complete.fields.every((field) => field.complete));
+});
+
+test("identity and contact saves preserve each other and roll back a failed public-profile write", () => {
+  const memory = new Map();
+  const storage = {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  };
+  globalThis.window = { localStorage: storage };
+  try {
+    saveAccountFields(session, {
+      email: "requested@miuegypt.edu.eg",
+      phone: "+201000000000",
+    });
+    const identity = {
+      username: "demo_student",
+      country: "Egypt",
+      city: "Cairo",
+      dateOfBirth: "",
+    };
+    saveAccountIdentity(
+      session,
+      { displayName: "Demo Student", firstName: "Demo", profileImage: "" },
+      identity,
+    );
+    const account = loadSettings(session.user.id).account;
+    assert.equal(account.email, "requested@miuegypt.edu.eg");
+    assert.equal(account.username, "demo_student");
+    const profile = JSON.parse(memory.get(PROFILE_EDIT_STORAGE_KEY))[
+      session.user.id
+    ];
+    assert.equal(profile.location, "Cairo, Egypt");
+    assert.equal(profile.email, undefined);
+    assert.equal(profile.dateOfBirth, undefined);
+    saveAccountFields(session, { phone: "+201111111111" });
+    assert.equal(
+      loadSettings(session.user.id).account.username,
+      "demo_student",
+    );
+    const beforeSettings = memory.get(SETTINGS_KEY);
+    const beforeProfile = memory.get(PROFILE_EDIT_STORAGE_KEY);
+    storage.setItem = (key, value) => {
+      if (key === PROFILE_EDIT_STORAGE_KEY)
+        throw new Error("Test quota failure");
+      memory.set(key, value);
+    };
+    assert.throws(() =>
+      saveAccountIdentity(
+        session,
+        { displayName: "Not saved" },
+        { ...identity, username: "not_saved" },
+      ),
+    );
+    assert.equal(memory.get(SETTINGS_KEY), beforeSettings);
+    assert.equal(memory.get(PROFILE_EDIT_STORAGE_KEY), beforeProfile);
+    assert.throws(() =>
+      saveAccountIdentity(
+        session,
+        { displayName: "Invalid" },
+        { ...identity, country: "" },
+      ),
+    );
+    assert.equal(memory.get(SETTINGS_KEY), beforeSettings);
+    assert.throws(() =>
+      saveAccountFields({ ...session, status: "expired" }, { city: "Denied" }),
+    );
+  } finally {
+    delete globalThis.window;
+  }
+});
 test("settings isolate owners, merge sections and preserve stored values on invalid or blocked writes", () => {
   const memory = new Map();
   globalThis.window = {
