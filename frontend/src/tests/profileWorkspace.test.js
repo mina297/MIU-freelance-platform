@@ -105,10 +105,8 @@ test("profile workspace derives the active owner and public preview hides editin
       assert.match(own, /View public profile/);
       assert.match(own, /Profile settings/);
       assert.equal((own.match(/<main\b/g) ?? []).length, 1);
-      assert.match(
-        own,
-        /href="\/profile"[^>]*class="application-profile-link"|class="application-profile-link"[^>]*href="\/profile"/,
-      );
+      assert.match(own, /class="application-avatar"/);
+      assert.match(own, /href="\/profile"[^>]*[^<]*<svg[^>]*.*My profile/);
       const preview = render(
         `/${role === "student" ? "students" : "clients"}/${role}_001?view=public`,
         role,

@@ -1,6 +1,6 @@
 import { useLanguage } from "../../../i18n/LanguageContext.js";
 import { PROFILE_TABS } from "../constants.js";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * Interactive profile section tabs.
@@ -15,10 +15,18 @@ export default function ProfileTabs({
   activeTabId = "about",
   tabs = PROFILE_TABS,
   onTabSelect,
+  label = "Profile sections",
+  revealActive = false,
 }) {
   const { t } = useLanguage();
 
   const buttons = useRef(new Map());
+  useEffect(() => {
+    if (revealActive)
+      buttons.current
+        .get(activeTabId)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeTabId, revealActive]);
   function moveFocus(event, id) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const enabled = tabs.filter((tab) => tab.implemented !== false);
@@ -42,7 +50,7 @@ export default function ProfileTabs({
   return (
     <div
       role="tablist"
-      aria-label={t("Profile sections")}
+      aria-label={t(label)}
       className="flex w-full items-center gap-6 overflow-x-auto border-b border-border-soft md:gap-8"
     >
       {tabs.map((tab) => {

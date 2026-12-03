@@ -13,6 +13,7 @@ import NewReviewPage from "../reviews/NewReviewPage.jsx";
 import HelpCenterPage from "../help/HelpCenterPage.jsx";
 import HelpArticlePage from "../help/HelpArticlePage.jsx";
 import { ownsProfile } from "./utils/profileOwnership.js";
+import { settingsTabs } from "./freelancerSettingsModel.js";
 
 export function MyProfileRoute() {
   const { session } = useAuth();
@@ -30,7 +31,15 @@ export function StudentProfileRoute({ own = false }) {
   const { session } = useAuth();
   const studentId = own ? session.user.id : routeParams.studentId;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const setSettingsSection = (section) => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (section) next.set("settings", section);
+      else next.delete("settings");
+      return next;
+    });
+  };
   return (
     <>
       {params.get("view") === "public" &&
@@ -68,7 +77,16 @@ export function StudentProfileRoute({ own = false }) {
         }
         simulateDelay={false}
         onBack={() => navigate("/freelancers")}
-        onEditProfile={() => navigate("/profile/edit")}
+        onEditProfile={() => setSettingsSection("account")}
+        settingsSection={
+          params.has("settings")
+            ? settingsTabs.some((tab) => tab.id === params.get("settings"))
+              ? params.get("settings")
+              : "account"
+            : null
+        }
+        onSettingsSectionChange={setSettingsSection}
+        onBackToProfile={() => setSettingsSection(null)}
         onViewPublicProfile={() =>
           navigate(`/students/${encodeURIComponent(studentId)}?view=public`)
         }
