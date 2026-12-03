@@ -1,5 +1,6 @@
 // Draft Arabic settings copy, following the existing interface dictionary.
 export default {
+  "Update password": "تحديث كلمة المرور",
   "{value0}% Complete": "مكتمل بنسبة {value0}%",
   "Profile completion details": "تفاصيل اكتمال الملف الشخصي",
   "Completed and remaining profile details": "بيانات الملف المكتملة والمتبقية",

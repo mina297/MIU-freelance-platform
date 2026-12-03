@@ -681,27 +681,29 @@ function SettingsWorkspace({
                 id="security-sessions"
                 className="settings-security-sessions"
               >
-                <div className="settings-session">
-                  <span className="settings-session-device">
-                    <Monitor size={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <strong>{t("This browser · current session")}</strong>
-                    <p>
-                      {t(
-                        "Only this browser session is available. Other devices are not tracked in this demo.",
-                      )}
-                    </p>
+                <div className="settings-session-row">
+                  <div className="settings-session">
+                    <span className="settings-session-device">
+                      <Monitor size={20} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <strong>{t("This browser · current session")}</strong>
+                      <p>
+                        {t(
+                          "Only this browser session is available. Other devices are not tracked in this demo.",
+                        )}
+                      </p>
+                    </div>
                   </div>
+                  <Button
+                    className="settings-session-logout"
+                    variant="outline"
+                    onClick={() => setConfirmation("sessions")}
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    {t("Log out from all devices (demo)")}
+                  </Button>
                 </div>
-                <Button
-                  className="settings-session-logout"
-                  variant="outline"
-                  onClick={() => setConfirmation("sessions")}
-                >
-                  <LogOut size={16} aria-hidden="true" />
-                  {t("Log out from all devices (demo)")}
-                </Button>
               </SettingsCard>
             </div>
           )}
@@ -1157,7 +1159,10 @@ function PasswordSettings({ changePassword }) {
             "Update your local demo password. This changes sign-in in this browser only.",
           )}
         </p>
-        <fieldset className="settings-edit-fields" disabled={!editing || busy}>
+        <fieldset
+          className="settings-edit-fields settings-password-fields"
+          disabled={!editing || busy}
+        >
           {Object.entries({
             currentPassword: "Current password",
             password: "New password",
@@ -1215,6 +1220,16 @@ function PasswordSettings({ changePassword }) {
               </button>
             </div>
           ))}
+        </fieldset>
+        {message && (
+          <p
+            role={message.error ? "alert" : "status"}
+            className={message.error ? "settings-error" : "settings-success"}
+          >
+            {t(message.text)}
+          </p>
+        )}
+        <div className="settings-password-footer">
           <label className="settings-strength">
             {t("Password strength")}
             <meter
@@ -1232,39 +1247,31 @@ function PasswordSettings({ changePassword }) {
                 : "Not entered",
             )}
           </label>
-        </fieldset>
-        {message && (
-          <p
-            role={message.error ? "alert" : "status"}
-            className={message.error ? "settings-error" : "settings-success"}
-          >
-            {t(message.text)}
-          </p>
-        )}
-        {editing && (
-          <div className="settings-actions">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setEditing(false);
-                setValues({
-                  currentPassword: "",
-                  password: "",
-                  confirmPassword: "",
-                });
-                setErrors({});
-                setMessage(null);
-                setVisibleFields({});
-              }}
-            >
-              {t("Cancel")}
-            </Button>
-            <Button type="submit" loading={busy}>
-              {t("Change password")}
-            </Button>
-          </div>
-        )}
+          {editing && (
+            <div className="settings-actions">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(false);
+                  setValues({
+                    currentPassword: "",
+                    password: "",
+                    confirmPassword: "",
+                  });
+                  setErrors({});
+                  setMessage(null);
+                  setVisibleFields({});
+                }}
+              >
+                {t("Cancel")}
+              </Button>
+              <Button type="submit" loading={busy}>
+                {t("Update password")}
+              </Button>
+            </div>
+          )}
+        </div>
       </form>
     </SettingsCard>
   );
