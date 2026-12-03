@@ -11,6 +11,7 @@ import {
   DEFAULT_STUDENT_PROFILE_ID,
 } from "./constants.js";
 import FileUploadField from "./components/FileUploadField.jsx";
+import SettingsEditButton from "./components/SettingsEditButton.jsx";
 import { getProfileEdit, saveProfileEdit } from "./utils/profileEditStorage.js";
 import { resolveExternalLink } from "./utils/safeExternalUrl.js";
 import { getRegistrationProfile } from "./registrationProfiles.js";
@@ -154,6 +155,10 @@ function ProfileEditor({
   session,
   section,
   embedded = false,
+  additionalFields,
+  validateAdditionalFields,
+  saveOverride,
+  accountEmail,
 }) {
   const { t } = useLanguage();
 
@@ -192,6 +197,7 @@ function ProfileEditor({
   const [photoPreview, setPhotoPreview] = useState(initial?.profileImage || "");
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
+  const [editing, setEditing] = useState(!embedded);
   const [message, setMessage] = useState("");
 
   if (!baseProfile || !form) {
@@ -218,6 +224,7 @@ function ProfileEditor({
   }
 
   function handleCancel() {
+    if (embedded) setEditing(false);
     setForm(savedForm);
     setPhotoPreview(savedForm.profileImage || "");
     setErrors({});
@@ -228,7 +235,11 @@ function ProfileEditor({
 
   function handleSubmit(event) {
     event.preventDefault();
-    const nextErrors = validateEditForm(form, role, section);
+    if (!editing) return;
+    const nextErrors = {
+      ...validateEditForm(form, role, section),
+      ...validateAdditionalFields?.(),
+    };
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setStatus("error");
@@ -309,17 +320,15 @@ function ProfileEditor({
 
       if (section === "account") {
         const displayName = `${form.firstName.trim()} ${form.lastName.trim()}`;
-        saveProfileEdit(
-          resolvedId,
-          {
-            displayName,
-            firstName: form.firstName.trim(),
-            location: form.location.trim(),
-            profileImage: photoPreview,
-            profileImageAlt: `Profile photo of ${displayName}`,
-          },
-          session,
-        );
+        const accountPatch = {
+          displayName,
+          firstName: form.firstName.trim(),
+          location: form.location.trim(),
+          profileImage: photoPreview,
+          profileImageAlt: `Profile photo of ${displayName}`,
+        };
+        if (saveOverride) saveOverride(accountPatch);
+        else saveProfileEdit(resolvedId, accountPatch, session);
       } else {
         if (role === "student") {
           patch.experience = form.experience.trim();
@@ -341,6 +350,7 @@ function ProfileEditor({
       }
       setSavedForm({ ...form, profileImage: photoPreview });
       setStatus("success");
+      if (embedded) setEditing(false);
       setMessage(
         "Profile saved locally in this browser until site data is cleared.",
       );
@@ -352,6 +362,32 @@ function ProfileEditor({
       );
     }
   }
+
+  const formActions = (
+    <div
+      className={
+        embedded && section === "account"
+          ? "settings-account-header-actions"
+          : "flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end"
+      }
+    >
+      <button
+        type="button"
+        onClick={handleCancel}
+        className="h-11 rounded-full border border-border-soft px-5 text-sm font-semibold text-miu-black"
+        disabled={status === "saving"}
+      >
+        {t("Cancel")}
+      </button>
+      <button
+        type="submit"
+        className="h-11 rounded-full bg-miu-red px-5 text-sm font-semibold text-white hover:bg-miu-red-dark disabled:opacity-60"
+        disabled={status === "saving"}
+      >
+        {status === "saving" ? t("Saving…") : t("Save changes")}
+      </button>
+    </div>
+  );
 
   return (
     <div
@@ -385,11 +421,56 @@ function ProfileEditor({
           onSubmit={handleSubmit}
           noValidate
         >
+          {embedded && section !== "account" && !editing && (
+            <SettingsEditButton
+              label="Professional Profile"
+              onClick={() => setEditing(true)}
+            />
+          )}
           {section !== "professional" && (
             <FileUploadField
               label={t("Profile photo")}
+              compact={embedded && section === "account"}
+              summary={
+                embedded && section === "account" ? (
+                  <>
+                    <strong className="account-photo-picker__name">
+                      {[form.firstName, form.lastName]
+                        .filter(Boolean)
+                        .join(" ") || t("Profile photo")}
+                    </strong>
+                    <div className="account-photo-picker__details">
+                      <span>{accountEmail}</span>
+                      <span className="settings-account-demo">
+                        {t("Demo Mode")}
+                      </span>
+                    </div>
+                  </>
+                ) : undefined
+              }
+              actions={
+                editing ? (
+                  formActions
+                ) : (
+                  <SettingsEditButton
+                    label="Account Information"
+                    onClick={() => setEditing(true)}
+                  />
+                )
+              }
+              disabled={status === "saving"}
+              onUploadStart={() => setEditing(true)}
+              canRemove={editing}
+              initials={
+                `${form.firstName?.[0] ?? ""}${form.lastName?.[0] ?? ""}`.toUpperCase() ||
+                "?"
+              }
               hint="PNG or JPG · max 2 MB · preview only"
-              accept="image/*"
+              accept={
+                embedded && section === "account"
+                  ? "image/png,image/jpeg"
+                  : "image/*"
+              }
               maxFiles={1}
               maxBytes={2_000_000}
               imagesOnly
@@ -418,199 +499,205 @@ function ProfileEditor({
             />
           )}
 
-          {section === "account" ? (
-            <div className="settings-grid">
-              <Field
-                id="firstName"
-                label={t("First name")}
-                value={form.firstName}
-                error={t(errors.firstName)}
-                onChange={(v) => updateField("firstName", v)}
-              />
-              <Field
-                id="lastName"
-                label={t("Last name")}
-                value={form.lastName}
-                error={t(errors.lastName)}
-                onChange={(v) => updateField("lastName", v)}
-              />
-            </div>
-          ) : (
-            section !== "professional" && (
-              <Field
-                id="displayName"
-                label={t("Display name")}
-                value={form.displayName}
-                error={t(errors.displayName)}
-                onChange={(v) => updateField("displayName", v)}
-              />
-            )
-          )}
-
-          {section !== "account" && (
-            <>
-              {role === "client" ? (
+          <fieldset
+            className={embedded ? "settings-edit-fields" : "contents"}
+            disabled={!editing}
+          >
+            {section === "account" ? (
+              <div className="settings-grid settings-account-fields">
                 <Field
-                  id="organizationName"
-                  label={t("Organization")}
-                  value={form.organizationName}
-                  error={t(errors.organizationName)}
-                  onChange={(v) => updateField("organizationName", v)}
+                  id="firstName"
+                  label={t("First name")}
+                  value={form.firstName}
+                  error={t(errors.firstName)}
+                  onChange={(v) => updateField("firstName", v)}
                 />
-              ) : null}
+                <Field
+                  id="lastName"
+                  label={t("Last name")}
+                  value={form.lastName}
+                  error={t(errors.lastName)}
+                  onChange={(v) => updateField("lastName", v)}
+                />
+                {additionalFields}
+              </div>
+            ) : (
+              section !== "professional" && (
+                <Field
+                  id="displayName"
+                  label={t("Display name")}
+                  value={form.displayName}
+                  error={t(errors.displayName)}
+                  onChange={(v) => updateField("displayName", v)}
+                />
+              )
+            )}
 
-              <Field
-                id="headline"
-                label={t("Headline")}
-                value={form.headline}
-                onChange={(v) => updateField("headline", v)}
-              />
-
-              <TextArea
-                id="shortBio"
-                label={t("Short bio")}
-                value={form.shortBio}
-                error={t(errors.shortBio)}
-                onChange={(v) => updateField("shortBio", v)}
-                rows={3}
-              />
-
-              <TextArea
-                id="aboutText"
-                label={t("About (separate paragraphs with a blank line)")}
-                value={form.aboutText}
-                onChange={(v) => updateField("aboutText", v)}
-                rows={5}
-              />
-              {role === "student" && (
-                <>
-                  <TextArea
-                    id="experience"
-                    label={t("Experience")}
-                    value={form.experience}
-                    onChange={(v) => updateField("experience", v)}
-                  />
+            {section !== "account" && (
+              <>
+                {role === "client" ? (
                   <Field
-                    id="fieldOfStudy"
-                    label={t("Education")}
-                    value={form.fieldOfStudy}
-                    onChange={(v) => updateField("fieldOfStudy", v)}
+                    id="organizationName"
+                    label={t("Organization")}
+                    value={form.organizationName}
+                    error={t(errors.organizationName)}
+                    onChange={(v) => updateField("organizationName", v)}
                   />
-                  <Field
-                    id="yearLabel"
-                    label={t("Study year or qualification")}
-                    value={form.yearLabel}
-                    onChange={(v) => updateField("yearLabel", v)}
-                  />
-                </>
+                ) : null}
+
+                <Field
+                  id="headline"
+                  label={t("Headline")}
+                  value={form.headline}
+                  onChange={(v) => updateField("headline", v)}
+                />
+
+                <TextArea
+                  id="shortBio"
+                  label={t("Short bio")}
+                  value={form.shortBio}
+                  error={t(errors.shortBio)}
+                  onChange={(v) => updateField("shortBio", v)}
+                  rows={3}
+                />
+
+                <TextArea
+                  id="aboutText"
+                  label={t("About (separate paragraphs with a blank line)")}
+                  value={form.aboutText}
+                  onChange={(v) => updateField("aboutText", v)}
+                  rows={5}
+                />
+                {role === "student" && (
+                  <>
+                    <TextArea
+                      id="experience"
+                      label={t("Experience")}
+                      value={form.experience}
+                      onChange={(v) => updateField("experience", v)}
+                    />
+                    <Field
+                      id="fieldOfStudy"
+                      label={t("Education")}
+                      value={form.fieldOfStudy}
+                      onChange={(v) => updateField("fieldOfStudy", v)}
+                    />
+                    <Field
+                      id="yearLabel"
+                      label={t("Study year or qualification")}
+                      value={form.yearLabel}
+                      onChange={(v) => updateField("yearLabel", v)}
+                    />
+                  </>
+                )}
+
+                {role === "student" ? (
+                  <>
+                    <Field
+                      id="skillsText"
+                      label={t("Skills (comma-separated)")}
+                      value={form.skillsText}
+                      error={t(errors.skillsText)}
+                      onChange={(v) => updateField("skillsText", v)}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {SKILL_SUGGESTIONS.map((skill) => (
+                        <button
+                          key={skill}
+                          type="button"
+                          className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-miu-black hover:bg-miu-red-tint"
+                          onClick={() => {
+                            const current = form.skillsText
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                            if (!current.includes(skill)) {
+                              updateField(
+                                "skillsText",
+                                [...current, skill].join(", "),
+                              );
+                            }
+                          }}
+                        >
+                          + {skill}
+                        </button>
+                      ))}
+                    </div>
+                    <Field
+                      id="availability"
+                      label={t("Availability")}
+                      value={form.availability}
+                      error={t(errors.availability)}
+                      onChange={(v) => updateField("availability", v)}
+                    />
+                    <Field
+                      id="rateEGP"
+                      label={t(
+                        section === "professional"
+                          ? "Hourly rate (EGP)"
+                          : "Indicative rate (EGP)",
+                      )}
+                      value={form.rateEGP}
+                      error={t(errors.rateEGP)}
+                      onChange={(v) => updateField("rateEGP", v)}
+                      inputMode="numeric"
+                    />
+                    <Field
+                      id="languagesText"
+                      label={t("Languages (comma-separated)")}
+                      value={form.languagesText}
+                      onChange={(v) => updateField("languagesText", v)}
+                    />
+                  </>
+                ) : null}
+              </>
+            )}
+
+            {section !== "professional" &&
+              !(section === "account" && additionalFields) && (
+                <Field
+                  id="location"
+                  label={t("Location")}
+                  value={form.location}
+                  onChange={(v) => updateField("location", v)}
+                />
               )}
 
-              {role === "student" ? (
-                <>
-                  <Field
-                    id="skillsText"
-                    label={t("Skills (comma-separated)")}
-                    value={form.skillsText}
-                    error={t(errors.skillsText)}
-                    onChange={(v) => updateField("skillsText", v)}
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    {SKILL_SUGGESTIONS.map((skill) => (
-                      <button
-                        key={skill}
-                        type="button"
-                        className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-miu-black hover:bg-miu-red-tint"
-                        onClick={() => {
-                          const current = form.skillsText
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          if (!current.includes(skill)) {
-                            updateField(
-                              "skillsText",
-                              [...current, skill].join(", "),
-                            );
-                          }
-                        }}
-                      >
-                        + {skill}
-                      </button>
-                    ))}
-                  </div>
-                  <Field
-                    id="availability"
-                    label={t("Availability")}
-                    value={form.availability}
-                    error={t(errors.availability)}
-                    onChange={(v) => updateField("availability", v)}
-                  />
-                  <Field
-                    id="rateEGP"
-                    label={t(
-                      section === "professional"
-                        ? "Hourly rate (EGP)"
-                        : "Indicative rate (EGP)",
-                    )}
-                    value={form.rateEGP}
-                    error={t(errors.rateEGP)}
-                    onChange={(v) => updateField("rateEGP", v)}
-                    inputMode="numeric"
-                  />
-                  <Field
-                    id="languagesText"
-                    label={t("Languages (comma-separated)")}
-                    value={form.languagesText}
-                    onChange={(v) => updateField("languagesText", v)}
-                  />
-                </>
-              ) : null}
-            </>
-          )}
-
-          {section !== "professional" && (
-            <Field
-              id="location"
-              label={t("Location")}
-              value={form.location}
-              onChange={(v) => updateField("location", v)}
-            />
-          )}
-
-          {section !== "account" && (
-            <>
-              <Field
-                id="github"
-                label={t("GitHub URL")}
-                value={form.github}
-                onChange={(v) => updateField("github", v)}
-                placeholder={t("https://github.com/your-handle")}
-              />
-              <Field
-                id="linkedin"
-                label={t("LinkedIn URL")}
-                value={form.linkedin}
-                onChange={(v) => updateField("linkedin", v)}
-                placeholder={t("https://linkedin.com/in/your-handle")}
-              />
-              <Field
-                id="portfolio"
-                label={t(
-                  role === "client" ? t("Website URL") : t("Portfolio URL"),
-                )}
-                value={form.portfolio}
-                onChange={(v) => updateField("portfolio", v)}
-                placeholder={t(
-                  "https://your-site.example (demo .example stays non-clickable)",
-                )}
-              />
-              <p className="text-xs text-ink-secondary">
-                {t("Safe http(s) links open in a new tab. Domains ending in")}{" "}
-                <span className="font-medium">{t(".example")}</span>{" "}
-                {t("are treated as demo-only.")}
-              </p>
-            </>
-          )}
-
+            {section !== "account" && (
+              <>
+                <Field
+                  id="github"
+                  label={t("GitHub URL")}
+                  value={form.github}
+                  onChange={(v) => updateField("github", v)}
+                  placeholder={t("https://github.com/your-handle")}
+                />
+                <Field
+                  id="linkedin"
+                  label={t("LinkedIn URL")}
+                  value={form.linkedin}
+                  onChange={(v) => updateField("linkedin", v)}
+                  placeholder={t("https://linkedin.com/in/your-handle")}
+                />
+                <Field
+                  id="portfolio"
+                  label={t(
+                    role === "client" ? t("Website URL") : t("Portfolio URL"),
+                  )}
+                  value={form.portfolio}
+                  onChange={(v) => updateField("portfolio", v)}
+                  placeholder={t(
+                    "https://your-site.example (demo .example stays non-clickable)",
+                  )}
+                />
+                <p className="text-xs text-ink-secondary">
+                  {t("Safe http(s) links open in a new tab. Domains ending in")}{" "}
+                  <span className="font-medium">{t(".example")}</span>{" "}
+                  {t("are treated as demo-only.")}
+                </p>
+              </>
+            )}
+          </fieldset>
           {message ? (
             <p
               className={`text-sm ${status === "error" ? "text-[var(--theme-danger-text,var(--color-danger))]" : "text-[var(--theme-success-text,var(--color-success))]"}`}
@@ -620,23 +707,7 @@ function ProfileEditor({
             </p>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="h-11 rounded-full border border-border-soft px-5 text-sm font-semibold text-miu-black"
-              disabled={status === "saving"}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="submit"
-              className="h-11 rounded-full bg-miu-red px-5 text-sm font-semibold text-white hover:bg-miu-red-dark disabled:opacity-60"
-              disabled={status === "saving"}
-            >
-              {status === "saving" ? t("Saving…") : t("Save changes")}
-            </button>
-          </div>
+          {editing && !(embedded && section === "account") && formActions}
         </form>
       </div>
     </div>

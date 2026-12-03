@@ -44,10 +44,10 @@ This frontend increment does not mark the full requirements complete.
 ### Navigation by content heading
 
 The same inline, arrow-free heading list is shared by every settings section
-with more than one content heading: Professional Profile (completion/portfolio),
+with more than one content heading: Account Information (completion/contact),
 Login & Security (password/preferences/sessions), Notifications (five groups),
 Payments & Payouts (methods/notifications/history), Preferences (workspace/
-communication), and Account Management (download/actions). Account Information
+communication), and Account Management (download/actions). Professional Profile
 and Privacy & Visibility each have one content heading and remain ordinary links.
 `settingsSectionHeadings` holds stable heading IDs; cards and management groups
 provide unique scroll/focus targets. Mouse hover, touch label activation,
@@ -78,6 +78,52 @@ not a notification delivery system. Real notification/security/privacy/payout
 services do not exist in the current project and are represented honestly below.
 
 ## Content and persistence
+
+Account Information shows two stacked cards, identity followed by contact and
+personal details, without inner tabs or additional routes. Both cards use an
+accent border on the leading edge; email and phone share one desktop row and
+stack on narrow screens. The settings sidebar remains unchanged.
+Above both cards, a compact Profile completion card shows a red progress bar,
+percentage badge and the next missing field with its contribution. Hover,
+keyboard activation or touch opens a checklist of completed/missing fields;
+the checklist aligns to the right of the card and hides its scrollbar while
+retaining wheel, touch and keyboard scrolling.
+Escape closes it. Missing-field actions open the matching editor and focus its
+control. Completion reads saved public profile and private account fields only,
+so drafts never increase it. Demo weights total 100: phone 20; photo, name,
+headline, bio and skills 10 each; languages, location (country and city),
+availability, study, experience and EGP rate 5 each. Portfolio saves remain
+independent. This display does not represent identity verification or access
+eligibility. The previous Professional Profile completion card is removed.
+The identity card has a compact summary: photo with a camera upload
+button, draft name, owner-only current sign-in email and Demo Mode badge. Cancel
+and Save changes sit at the end of this header and wrap below on small screens.
+The camera remains available in viewing mode: it directly opens the native image
+picker and enters identity edit mode, allowing Save/Cancel after selection.
+The six identity fields use three columns on desktop and one on narrow screens.
+PNG/JPEG uploads retain the existing 2 MB preview limit and can be removed.
+Both cards preserve independent drafts; Cancel restores the saved identity and photo.
+One identity save persists public name/photo/location and private identity fields;
+if the public write fails, the private write is rolled back. Contact saves merge
+only requested email/phone, preserving other saved fields and identity drafts.
+The contact card shows one email field and one phone field, initially
+read-only. A circular pencil action at the top end of the card enables both
+fields and reveals Save changes/Cancel. Saving or cancelling closes editing.
+The extra requested-email field and inline Change buttons are removed.
+The displayed email uses the saved local request or falls back to the current
+sign-in email; these edits remain local requests and
+never imply email verification or change sign-in credentials. The neutral Local
+demo badge replaces any unsupported verified status from the visual references.
+
+Editable settings forms share a red circular pencil action: identity/photo,
+professional details, contact details, password, demo payment methods and
+workspace preferences. Fields start locked and Save/Cancel appear only after
+entering edit mode. Successful saves and Cancel return to viewing; validation
+or storage failures preserve editing and the draft. Standalone profile editing
+keeps its existing direct-edit workflow. Portfolio items retain their existing
+pencil/modal editor. Toggle-only cards stay immediately interactive and autosave
+without a pencil or Save/Cancel; exports, logout and account requests remain
+ordinary actions.
 
 - Account: public name/photo/location use existing profile overrides. Private
   username, requested email/phone, country, city and optional birth date use the
