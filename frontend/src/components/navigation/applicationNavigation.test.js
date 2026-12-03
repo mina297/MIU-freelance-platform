@@ -97,6 +97,10 @@ test("both placements render the same permitted links with one account utility s
           assert.match(html, /href="\/profile"/);
           assert.match(html, /My profile/);
           assert.match(html, /application-avatar__initial/);
+          const accountMenu = html
+            .split('class="application-account__content"')[1]
+            .split("</nav>")[0];
+          assert.doesNotMatch(accountMenu, /href="\/profile\/edit"/);
         }
       }
       assert.deepEqual(top.match(/href="[^"]+"/g), side.match(/href="[^"]+"/g));
@@ -201,14 +205,22 @@ test("account avatar uses the matching profile photo and falls back for unknown 
     );
     const profile = getStudentProfileById("m5_sample_student_nour").profile;
     assert.ok(profile.profileImage);
-    const photo = renderToStaticMarkup(React.createElement(Avatar, {
-      user: { id: profile.id, role: "student", displayName: profile.displayName },
-    }));
+    const photo = renderToStaticMarkup(
+      React.createElement(Avatar, {
+        user: {
+          id: profile.id,
+          role: "student",
+          displayName: profile.displayName,
+        },
+      }),
+    );
     assert.match(photo, /<img/);
     assert.ok(photo.includes(`src="${profile.profileImage}"`));
-    const fallback = renderToStaticMarkup(React.createElement(Avatar, {
-      user: { id: "missing-owner", role: "student", displayName: "Carol" },
-    }));
+    const fallback = renderToStaticMarkup(
+      React.createElement(Avatar, {
+        user: { id: "missing-owner", role: "student", displayName: "Carol" },
+      }),
+    );
     assert.doesNotMatch(fallback, /<img/);
     assert.match(fallback, />C<\/div>/);
   } finally {
