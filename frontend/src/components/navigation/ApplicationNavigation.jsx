@@ -379,7 +379,12 @@ export default function ApplicationNavigation({ children }) {
                               <span>{t("My profile")}</span>
                             </Link>
                           )}
-                          {renderLinks(close, routeLinks.slice(5))}
+                          {renderLinks(
+                            close,
+                            routeLinks
+                              .slice(5)
+                              .filter(({ to }) => to !== "/profile/edit"),
+                          )}
                         </nav>
                         <button
                           type="button"

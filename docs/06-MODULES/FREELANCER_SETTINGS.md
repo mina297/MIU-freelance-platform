@@ -20,6 +20,9 @@ query parameters except `settings`. The current section supplies the main headin
 Relevant local-storage and simulation disclosures remain beside their controls.
 The navbar's appearance/language shortcut and account-avatar dropdown are hidden
 while settings are open, as requested. They return with normal profile navigation.
+The normal avatar dropdown keeps My profile but omits the Edit profile shortcut;
+the existing edit route and profile settings actions remain available. Its scroll
+container retains wheel/touch/keyboard scrolling without a visible scrollbar.
 The mobile menu remains available; Preferences and Account Management retain their
 existing language, appearance and logout controls inside settings.
 Back to Profile restores the previously selected profile tab and returns keyboard
