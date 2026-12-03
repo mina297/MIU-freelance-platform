@@ -1,6 +1,6 @@
 import { useLanguage } from "../../../i18n/LanguageContext.js";
 import { useId, useRef, useState } from "react";
-import { FileUp, ImagePlus, X } from "lucide-react";
+import { Camera, FileUp, ImagePlus, X } from "lucide-react";
 import SafeImage from "./SafeImage.jsx";
 
 /** Styled file picker for portfolio and support forms (simulated upload only). */
@@ -17,6 +17,12 @@ export default function FileUploadField({
   onChange,
   error,
   disabled = false,
+  compact = false,
+  initials = "?",
+  summary,
+  actions,
+  onUploadStart,
+  canRemove = true,
 }) {
   const { t } = useLanguage();
 
@@ -57,6 +63,10 @@ export default function FileUploadField({
       }
       const allowPdf = String(accept).includes("pdf");
       const isImage = file.type.startsWith("image/");
+      if (compact && !["image/png", "image/jpeg"].includes(file.type)) {
+        setLocalError("Choose a PNG or JPG image.");
+        continue;
+      }
       const isPdf = file.type === "application/pdf";
       if (imagesOnly && !isImage) {
         setLocalError("Choose an image file for the preview.");
@@ -109,6 +119,94 @@ export default function FileUploadField({
   }
 
   const showError = error || localError;
+
+  if (compact)
+    return (
+      <div className="account-photo-picker">
+        <div className="account-photo-picker__row">
+          <div className="account-photo-picker__avatar">
+            <SafeImage
+              key={value[0]?.previewUrl || "empty"}
+              src={value[0]?.previewUrl}
+              alt={t("Profile photo")}
+              className="account-photo-picker__image"
+              placeholderClassName="account-photo-picker__initials"
+              placeholderLabel={initials}
+            />
+            {summary && (
+              <button
+                type="button"
+                className="account-photo-picker__camera"
+                aria-label={t("Upload new")}
+                title={t(hint)}
+                disabled={disabled}
+                onClick={() => {
+                  onUploadStart?.();
+                  inputRef.current?.click();
+                }}
+              >
+                <Camera size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="account-photo-picker__copy">
+            {summary || (
+              <>
+                <label htmlFor={resolvedId}>{t(label)}</label>
+                <p>{t(hint)}</p>
+              </>
+            )}
+          </div>
+          {summary && actions}
+          <div
+            className={
+              summary
+                ? "account-photo-picker__remove"
+                : "account-photo-picker__actions"
+            }
+          >
+            {!summary && (
+              <button
+                type="button"
+                className="miu-button miu-button--primary"
+                disabled={disabled}
+                onClick={() => inputRef.current?.click()}
+              >
+                {t("Upload new")}
+              </button>
+            )}
+            {canRemove && (!summary || value.length > 0) && (
+              <button
+                type="button"
+                className="miu-button miu-button--outline"
+                disabled={disabled || !value.length}
+                onClick={() => {
+                  setLocalError("");
+                  onChange([]);
+                }}
+              >
+                {t("Remove")}
+              </button>
+            )}
+          </div>
+          <input
+            ref={inputRef}
+            id={resolvedId}
+            type="file"
+            accept={accept}
+            className="sr-only"
+            disabled={disabled}
+            onChange={onInputChange}
+            aria-describedby={showError ? `${resolvedId}-error` : undefined}
+          />
+        </div>
+        {showError && (
+          <p id={`${resolvedId}-error`} role="alert" className="settings-error">
+            {t(showError)}
+          </p>
+        )}
+      </div>
+    );
 
   return (
     <div className="space-y-3">

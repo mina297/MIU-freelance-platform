@@ -16,6 +16,7 @@ import {
   LogOut,
   LockKeyhole,
   Monitor,
+  Info,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useTheme } from "../../theme/ThemeContext.js";
@@ -26,6 +27,8 @@ import Select from "../../components/ui/Select.jsx";
 import Checkbox from "../../components/ui/Checkbox.jsx";
 import Modal from "../../components/ui/Modal.jsx";
 import ProfileTabs from "./components/ProfileTabs.jsx";
+import SettingsEditButton from "./components/SettingsEditButton.jsx";
+import ProfileCompletion from "./components/ProfileCompletion.jsx";
 import ProfileEditPage from "./ProfileEditPage.jsx";
 import PortfolioSection from "./components/PortfolioSection.jsx";
 import { ownsProfile } from "./utils/profileOwnership.js";
@@ -40,6 +43,10 @@ import {
   privacyLabels,
   sampleMethods,
   saveSettingsSection,
+  saveAccountFields,
+  saveAccountIdentity,
+  accountIdentityKeys,
+  accountContactKeys,
   settingsTabs,
   settingsSectionHeadings,
   validateSettingsSection,
@@ -58,7 +65,14 @@ const sectionIcons = {
   management: UserCog,
 };
 
-function SettingsCard({ title, children, className = "", icon: Icon, id }) {
+function SettingsCard({
+  title,
+  children,
+  className = "",
+  icon: Icon,
+  id,
+  onEdit,
+}) {
   const { t } = useLanguage();
   return (
     <section
@@ -76,6 +90,7 @@ function SettingsCard({ title, children, className = "", icon: Icon, id }) {
         <h3 id={id ? `${id}-heading` : undefined}>{t(title)}</h3>
       )}
       {children}
+      {onEdit && <SettingsEditButton label={title} onClick={onEdit} />}
     </section>
   );
 }
@@ -162,10 +177,8 @@ function SettingsWorkspace({
   const [confirmation, setConfirmation] = useState(null);
   const [confirmText, setConfirmText] = useState("");
   const [method, setMethod] = useState(sampleMethods[0].id);
-  const [contactEdit, setContactEdit] = useState({
-    email: false,
-    phone: false,
-  });
+  const [contactEdit, setContactEdit] = useState(false);
+  const [editing, setEditing] = useState({});
   const current =
     settingsTabs.find((tab) => tab.id === section) ?? settingsTabs[0];
   const SectionIcon = sectionIcons[current.id];
@@ -206,6 +219,7 @@ function SettingsWorkspace({
         setAppearance?.(value.appearance);
       }
       notify(id, "Changes saved locally in this browser.");
+      setEditing((previous) => ({ ...previous, [id]: false }));
       return true;
     } catch (error) {
       notify(
@@ -220,6 +234,85 @@ function SettingsWorkspace({
     setDrafts((previous) => ({ ...previous, [id]: { ...saved[id] } }));
     setErrors((previous) => ({ ...previous, [id]: {} }));
     notify(id, "Unsaved changes discarded.");
+    setEditing((previous) => ({ ...previous, [id]: false }));
+  }
+  function accountValues(keys) {
+    return Object.fromEntries(keys.map((key) => [key, drafts.account[key]]));
+  }
+  function validateAccountFields(keys) {
+    const invalid = validateSettingsSection("account", {
+      ...saved.account,
+      ...accountValues(keys),
+    });
+    setErrors((previous) => ({
+      ...previous,
+      account: {
+        ...previous.account,
+        ...Object.fromEntries(keys.map((key) => [key, invalid[key]])),
+      },
+    }));
+    return invalid;
+  }
+  function resetAccountFields(keys) {
+    setDrafts((previous) => ({
+      ...previous,
+      account: {
+        ...previous.account,
+        ...Object.fromEntries(keys.map((key) => [key, saved.account[key]])),
+      },
+    }));
+    setErrors((previous) => ({
+      ...previous,
+      account: {
+        ...previous.account,
+        ...Object.fromEntries(keys.map((key) => [key, undefined])),
+      },
+    }));
+  }
+  function saveIdentity(patch) {
+    const result = saveAccountIdentity(
+      auth.session,
+      patch,
+      accountValues(accountIdentityKeys),
+    );
+    setSaved((previous) => ({ ...previous, account: result }));
+  }
+  function saveContact(event) {
+    event.preventDefault();
+    if (!contactEdit) return;
+    if (Object.keys(validateAccountFields(accountContactKeys)).length) {
+      notify(
+        "account-contact",
+        "Fix the highlighted fields before saving.",
+        true,
+      );
+      return;
+    }
+    try {
+      const result = saveAccountFields(
+        auth.session,
+        accountValues(accountContactKeys),
+      );
+      setSaved((previous) => ({ ...previous, account: result }));
+      setContactEdit(false);
+      notify("account-contact", "Changes saved locally in this browser.");
+    } catch (error) {
+      notify(
+        "account-contact",
+        error.message || "Could not save changes. Please retry.",
+        true,
+      );
+    }
+  }
+  function editContact() {
+    if (!drafts.account.email) {
+      update("account", "email", auth.accountInformation?.email ?? "");
+    }
+    setContactEdit(true);
+    setMessages((previous) => ({ ...previous, "account-contact": null }));
+    requestAnimationFrame(() =>
+      document.getElementById("account-email")?.focus(),
+    );
   }
   function saveToggle(id, key, value) {
     try {
@@ -281,12 +374,14 @@ function SettingsWorkspace({
   const actions = (id) => (
     <>
       {feedback(id)}
-      <div className="settings-actions">
-        <Button variant="outline" onClick={() => cancel(id)}>
-          {t("Cancel")}
-        </Button>
-        <Button type="submit">{t("Save changes")}</Button>
-      </div>
+      {editing[id] && (
+        <div className="settings-actions">
+          <Button variant="outline" onClick={() => cancel(id)}>
+            {t("Cancel")}
+          </Button>
+          <Button type="submit">{t("Save changes")}</Button>
+        </div>
+      )}
     </>
   );
   function confirm() {
@@ -336,21 +431,24 @@ function SettingsWorkspace({
       notify("management", error.message, true);
     }
   }
-  const completionFields = [
-    profile.profileImage,
-    profile.displayName,
-    profile.headline,
-    profile.shortBio,
-    profile.skills?.length,
-    profile.languages?.length,
-    profile.availability,
-    profile.fieldOfStudy,
-    profile.experience,
-    profile.rateEGP,
-  ];
-  const completion = Math.round(
-    (completionFields.filter(Boolean).length / completionFields.length) * 100,
-  );
+  function completeProfileField(field) {
+    onSectionChange?.(field.section);
+    if (field.target === "account-phone") editContact();
+    else if (field.target === "profile-photo")
+      document.querySelector(".account-photo-picker__camera")?.click();
+    else {
+      const control = document.getElementById(field.target);
+      control?.closest("form")?.querySelector(".settings-edit-button")?.click();
+    }
+    requestAnimationFrame(() => {
+      const target =
+        field.target === "profile-photo"
+          ? document.querySelector(".account-photo-picker__camera")
+          : document.getElementById(field.target);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }
   return (
     <div className="freelancer-settings" data-settings-view={current.id}>
       {!inApplicationShell && (
@@ -412,114 +510,127 @@ function SettingsWorkspace({
           aria-label={inApplicationShell ? t(label) : undefined}
         >
           {id === "account" && (
-            <div className="settings-stack">
-              <ProfileEditPage
-                embedded
-                section="account"
-                profileId={profile.id}
-                role="student"
-                onSaved={onProfileSaved}
+            <div className="settings-account">
+              <ProfileCompletion
+                profile={profile}
+                account={saved.account}
+                onSelectField={completeProfileField}
               />
-              <SettingsCard
-                title="Contact and personal details"
-                id="account-contact"
+              <div
+                role="region"
+                id="profile-panel-identity"
+                aria-label={t("Profile & Identity")}
+                className="settings-account-identity"
               >
-                <form
-                  noValidate
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    save(id);
-                  }}
+                <ProfileEditPage
+                  embedded
+                  section="account"
+                  profileId={profile.id}
+                  role="student"
+                  onSaved={onProfileSaved}
+                  onCancel={() => resetAccountFields(accountIdentityKeys)}
+                  validateAdditionalFields={() =>
+                    validateAccountFields(accountIdentityKeys)
+                  }
+                  saveOverride={saveIdentity}
+                  accountEmail={auth.accountInformation?.email ?? ""}
+                  additionalFields={
+                    <>
+                      {field(id, "username", "Username", {
+                        id: "account-username",
+                        autoComplete: "username",
+                      })}
+                      {field(id, "country", "Country", {
+                        id: "account-country",
+                        required: true,
+                        autoComplete: "country-name",
+                      })}
+                      {field(id, "city", "City", {
+                        id: "account-city",
+                        autoComplete: "address-level2",
+                      })}
+                      {field(id, "dateOfBirth", "Date of birth (optional)", {
+                        id: "account-date-of-birth",
+                        type: "date",
+                        min: "1900-01-01",
+                        max: new Date().toISOString().slice(0, 10),
+                      })}
+                    </>
+                  }
+                />
+              </div>
+              <div
+                id="profile-panel-contact"
+                className="settings-account-contact"
+              >
+                <SettingsCard
+                  title="Contact and personal details"
+                  id="account-contact"
                 >
-                  <div className="settings-grid">
-                    <Input
-                      label={t("Current email address")}
-                      value={auth.accountInformation?.email ?? ""}
-                      readOnly
-                      helperText={t("Your existing local sign-in email.")}
+                  {!contactEdit && (
+                    <SettingsEditButton
+                      className="settings-contact-edit"
+                      label="Contact and personal details"
+                      onClick={editContact}
                     />
-                    {field(id, "username", "Username", {
-                      autoComplete: "username",
-                    })}
-                    {field(id, "country", "Country")}
-                    {field(id, "city", "City")}
-                    {field(id, "dateOfBirth", "Date of birth (optional)", {
-                      type: "date",
-                      min: "1900-01-01",
-                      max: new Date().toISOString().slice(0, 10),
-                    })}
-                  </div>
-                  <p className="profile-muted">
-                    {t(
-                      "Email and phone changes are local requests only. They do not change your sign-in credentials or send verification messages.",
-                    )}
-                  </p>
-                  <div className="settings-grid">
-                    <div>
-                      {field(id, "email", "Requested email address", {
-                        type: "email",
-                        disabled: !contactEdit.email,
-                      })}
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          setContactEdit((previous) => ({
-                            ...previous,
-                            email: true,
-                          }))
-                        }
-                      >
-                        {t("Change email")}
-                      </Button>
+                  )}
+                  <form noValidate onSubmit={saveContact}>
+                    <div className="settings-grid settings-contact-fields">
+                      <div>
+                        {field(id, "email", "Email Address", {
+                          id: "account-email",
+                          type: "email",
+                          value: contactEdit
+                            ? drafts.account.email
+                            : saved.account.email ||
+                              auth.accountInformation?.email ||
+                              "",
+                          readOnly: !contactEdit,
+                          autoComplete: "email",
+                          helperText: t(
+                            "No verification email is sent in this demo.",
+                          ),
+                        })}
+                      </div>
+                      <div>
+                        {field(id, "phone", "Phone number", {
+                          id: "account-phone",
+                          type: "tel",
+                          readOnly: !contactEdit,
+                          autoComplete: "tel",
+                        })}
+                        <p className="settings-account-contact-note">
+                          <Info size={16} aria-hidden="true" />
+                          {t("Changes update local request preferences only.")}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      {field(id, "phone", "Phone number", {
-                        type: "tel",
-                        disabled: !contactEdit.phone,
-                      })}
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          setContactEdit((previous) => ({
-                            ...previous,
-                            phone: true,
-                          }))
-                        }
-                      >
-                        {t("Change phone number")}
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="profile-muted">
-                    {t(
-                      "Username is a local display preference; uniqueness is not checked.",
+                    {feedback("account-contact")}
+                    {contactEdit && (
+                      <div className="settings-actions">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            resetAccountFields(accountContactKeys);
+                            setContactEdit(false);
+                            notify(
+                              "account-contact",
+                              "Unsaved changes discarded.",
+                            );
+                          }}
+                        >
+                          {t("Cancel")}
+                        </Button>
+                        <Button type="submit">{t("Save changes")}</Button>
+                      </div>
                     )}
-                  </p>
-                  {actions(id)}
-                </form>
-              </SettingsCard>
+                  </form>
+                </SettingsCard>
+              </div>
             </div>
           )}
           {id === "professional" && (
             <div className="settings-stack">
-              <SettingsCard
-                title="Profile completion"
-                id="professional-completion"
-              >
-                <div className="settings-completion">
-                  <progress
-                    value={completion}
-                    max="100"
-                    aria-label={t("Profile completion")}
-                  />
-                  <strong>{completion}%</strong>
-                </div>
-                <p className="profile-muted">
-                  {t(
-                    "Based on saved profile fields. Portfolio changes save independently.",
-                  )}
-                </p>
-              </SettingsCard>
               <ProfileEditPage
                 embedded
                 section="professional"
@@ -642,6 +753,15 @@ function SettingsWorkspace({
               <SettingsCard
                 title="Saved payment and payout methods"
                 id="payment-methods"
+                onEdit={
+                  !editing.payments
+                    ? () =>
+                        setEditing((previous) => ({
+                          ...previous,
+                          payments: true,
+                        }))
+                    : undefined
+                }
               >
                 <form
                   onSubmit={(event) => {
@@ -649,72 +769,77 @@ function SettingsWorkspace({
                     save(id);
                   }}
                 >
-                  <p className="settings-notice">
-                    {t(
-                      "EGP only · fictional methods. No card numbers, bank details or payment credentials are collected. No real payouts are available.",
+                  <fieldset
+                    className="settings-edit-fields"
+                    disabled={!editing.payments}
+                  >
+                    <p className="settings-notice">
+                      {t(
+                        "EGP only · fictional methods. No card numbers, bank details or payment credentials are collected. No real payouts are available.",
+                      )}
+                    </p>
+                    {!drafts.payments.methods.length && (
+                      <p>{t("No saved demo payment methods.")}</p>
                     )}
-                  </p>
-                  {!drafts.payments.methods.length && (
-                    <p>{t("No saved demo payment methods.")}</p>
-                  )}
-                  {drafts.payments.methods.map((methodId) => (
-                    <div className="settings-method" key={methodId}>
-                      <Wallet size={22} aria-hidden="true" />
-                      <span>
-                        {t(
-                          sampleMethods.find((entry) => entry.id === methodId)
-                            .label,
-                        )}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        onClick={() => setConfirmation(`remove:${methodId}`)}
+                    {drafts.payments.methods.map((methodId) => (
+                      <div className="settings-method" key={methodId}>
+                        <Wallet size={22} aria-hidden="true" />
+                        <span>
+                          {t(
+                            sampleMethods.find((entry) => entry.id === methodId)
+                              .label,
+                          )}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          onClick={() => setConfirmation(`remove:${methodId}`)}
+                        >
+                          {t("Remove")}
+                        </Button>
+                      </div>
+                    ))}
+                    <div className="settings-method">
+                      <Select
+                        label={t("Fictional method")}
+                        value={method}
+                        onChange={(event) => setMethod(event.target.value)}
                       >
-                        {t("Remove")}
+                        {sampleMethods.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {t(entry.label)}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button
+                        variant="outline"
+                        disabled={drafts.payments.methods.includes(method)}
+                        onClick={() =>
+                          update(id, "methods", [
+                            ...drafts.payments.methods,
+                            method,
+                          ])
+                        }
+                      >
+                        {t("Add demo method")}
                       </Button>
                     </div>
-                  ))}
-                  <div className="settings-method">
-                    <Select
-                      label={t("Fictional method")}
-                      value={method}
-                      onChange={(event) => setMethod(event.target.value)}
-                    >
-                      {sampleMethods.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {t(entry.label)}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      variant="outline"
-                      disabled={drafts.payments.methods.includes(method)}
-                      onClick={() =>
-                        update(id, "methods", [
-                          ...drafts.payments.methods,
-                          method,
-                        ])
-                      }
-                    >
-                      {t("Add demo method")}
-                    </Button>
-                  </div>
-                  {choice(id, "preferred", "Preferred payout method", [
-                    ["", "No preferred method"],
-                    ...drafts.payments.methods.map((methodId) => [
-                      methodId,
-                      sampleMethods.find((entry) => entry.id === methodId)
-                        .label,
-                    ]),
-                  ])}
-                  <p className="profile-muted">
-                    {t("Payout account information")}:{" "}
-                    {t(
-                      sampleMethods.find(
-                        (entry) => entry.id === drafts.payments.preferred,
-                      )?.label ?? "No preferred method",
-                    )}
-                  </p>
+                    {choice(id, "preferred", "Preferred payout method", [
+                      ["", "No preferred method"],
+                      ...drafts.payments.methods.map((methodId) => [
+                        methodId,
+                        sampleMethods.find((entry) => entry.id === methodId)
+                          .label,
+                      ]),
+                    ])}
+                    <p className="profile-muted">
+                      {t("Payout account information")}:{" "}
+                      {t(
+                        sampleMethods.find(
+                          (entry) => entry.id === drafts.payments.preferred,
+                        )?.label ?? "No preferred method",
+                      )}
+                    </p>
+                  </fieldset>
                   {actions(id)}
                 </form>
               </SettingsCard>
@@ -750,6 +875,15 @@ function SettingsWorkspace({
               <SettingsCard
                 title="Workspace preferences"
                 id="preferences-workspace"
+                onEdit={
+                  !editing.preferences
+                    ? () =>
+                        setEditing((previous) => ({
+                          ...previous,
+                          preferences: true,
+                        }))
+                    : undefined
+                }
               >
                 <form
                   onSubmit={(event) => {
@@ -757,41 +891,46 @@ function SettingsWorkspace({
                     save(id);
                   }}
                 >
-                  <div className="settings-grid">
-                    {choice(id, "language", "Language", [
-                      ["en", "English"],
-                      ["ar", "Arabic"],
-                    ])}
-                    {choice(id, "appearance", "Appearance", [
-                      ["light", "Light"],
-                      ["dark", "Dark"],
-                      ["system", "System"],
-                    ])}
-                    {choice(id, "timeZone", "Time zone", [
-                      ["Africa/Cairo", "Africa/Cairo"],
-                      ["UTC", "UTC"],
-                      ["Asia/Riyadh", "Asia/Riyadh"],
-                      ["Europe/London", "Europe/London"],
-                    ])}
-                    {choice(
-                      id,
-                      "dateFormat",
-                      "Date format",
-                      ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].map(
-                        (value) => [value, value],
-                      ),
-                    )}
-                    <Input label={t("Currency")} value="EGP" readOnly />
-                  </div>
-                  <p className="profile-muted">
-                    {t(
-                      "Language and appearance use the shared website controls. Time zone and date format apply to the preview below.",
-                    )}
-                  </p>
-                  <p className="settings-notice">
-                    {t("Date preview")}:{" "}
-                    {formatPreferenceDate(drafts.preferences)}
-                  </p>
+                  <fieldset
+                    className="settings-edit-fields"
+                    disabled={!editing.preferences}
+                  >
+                    <div className="settings-grid">
+                      {choice(id, "language", "Language", [
+                        ["en", "English"],
+                        ["ar", "Arabic"],
+                      ])}
+                      {choice(id, "appearance", "Appearance", [
+                        ["light", "Light"],
+                        ["dark", "Dark"],
+                        ["system", "System"],
+                      ])}
+                      {choice(id, "timeZone", "Time zone", [
+                        ["Africa/Cairo", "Africa/Cairo"],
+                        ["UTC", "UTC"],
+                        ["Asia/Riyadh", "Asia/Riyadh"],
+                        ["Europe/London", "Europe/London"],
+                      ])}
+                      {choice(
+                        id,
+                        "dateFormat",
+                        "Date format",
+                        ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].map(
+                          (value) => [value, value],
+                        ),
+                      )}
+                      <Input label={t("Currency")} value="EGP" readOnly />
+                    </div>
+                    <p className="profile-muted">
+                      {t(
+                        "Language and appearance use the shared website controls. Time zone and date format apply to the preview below.",
+                      )}
+                    </p>
+                    <p className="settings-notice">
+                      {t("Date preview")}:{" "}
+                      {formatPreferenceDate(drafts.preferences)}
+                    </p>
+                  </fieldset>
                   {actions(id)}
                 </form>
               </SettingsCard>
@@ -953,6 +1092,7 @@ function formatPreferenceDate(preferences) {
 }
 
 function PasswordSettings({ changePassword }) {
+  const [editing, setEditing] = useState(false);
   const { t } = useLanguage();
   const [values, setValues] = useState({
     currentPassword: "",
@@ -971,6 +1111,7 @@ function PasswordSettings({ changePassword }) {
   ].filter(Boolean).length;
   async function submit(event) {
     event.preventDefault();
+    if (!editing) return;
     const invalid = {
       currentPassword: values.currentPassword
         ? ""
@@ -989,6 +1130,7 @@ function PasswordSettings({ changePassword }) {
       const result = await changePassword(values);
       setMessage({ error: !result.ok, text: result.message });
       if (result.ok) {
+        setEditing(false);
         setValues({ currentPassword: "", password: "", confirmPassword: "" });
         setVisibleFields({});
       }
@@ -1007,6 +1149,7 @@ function PasswordSettings({ changePassword }) {
       id="security-password"
       icon={LockKeyhole}
       className="settings-password-card"
+      onEdit={!editing ? () => setEditing(true) : undefined}
     >
       <form onSubmit={submit} noValidate>
         <p className="profile-muted">
@@ -1014,78 +1157,82 @@ function PasswordSettings({ changePassword }) {
             "Update your local demo password. This changes sign-in in this browser only.",
           )}
         </p>
-        {Object.entries({
-          currentPassword: "Current password",
-          password: "New password",
-          confirmPassword: "Confirm password",
-        }).map(([key, label]) => (
-          <div className="settings-password-field" key={key}>
-            <Input
-              label={t(label)}
-              type={visibleFields[key] ? "text" : "password"}
-              helperText={
-                key === "password"
-                  ? t(
-                      "Use at least 8 characters, including a letter and a number.",
-                    )
-                  : undefined
-              }
-              autoComplete={
-                key === "currentPassword" ? "current-password" : "new-password"
-              }
-              value={values[key]}
-              required
-              error={t(errors[key])}
-              maxLength={128}
-              disabled={busy}
-              onChange={(event) =>
-                setValues((previous) => ({
-                  ...previous,
-                  [key]: event.target.value,
-                }))
-              }
+        <fieldset className="settings-edit-fields" disabled={!editing || busy}>
+          {Object.entries({
+            currentPassword: "Current password",
+            password: "New password",
+            confirmPassword: "Confirm password",
+          }).map(([key, label]) => (
+            <div className="settings-password-field" key={key}>
+              <Input
+                label={t(label)}
+                type={visibleFields[key] ? "text" : "password"}
+                helperText={
+                  key === "password"
+                    ? t(
+                        "Use at least 8 characters, including a letter and a number.",
+                      )
+                    : undefined
+                }
+                autoComplete={
+                  key === "currentPassword"
+                    ? "current-password"
+                    : "new-password"
+                }
+                value={values[key]}
+                required
+                error={t(errors[key])}
+                maxLength={128}
+                disabled={busy}
+                onChange={(event) =>
+                  setValues((previous) => ({
+                    ...previous,
+                    [key]: event.target.value,
+                  }))
+                }
+              />
+              <button
+                type="button"
+                className="settings-password-reveal"
+                disabled={busy}
+                aria-label={t(
+                  visibleFields[key] ? "Hide {value0}" : "Show {value0}",
+                  { value0: t(label) },
+                )}
+                aria-pressed={Boolean(visibleFields[key])}
+                onClick={() =>
+                  setVisibleFields((previous) => ({
+                    ...previous,
+                    [key]: !previous[key],
+                  }))
+                }
+              >
+                {visibleFields[key] ? (
+                  <EyeOff size={18} aria-hidden="true" />
+                ) : (
+                  <Eye size={18} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          ))}
+          <label className="settings-strength">
+            {t("Password strength")}
+            <meter
+              min="0"
+              max="4"
+              low="2"
+              high="3"
+              optimum="4"
+              value={strength}
+              aria-label={t("Password strength")}
             />
-            <button
-              type="button"
-              className="settings-password-reveal"
-              disabled={busy}
-              aria-label={t(
-                visibleFields[key] ? "Hide {value0}" : "Show {value0}",
-                { value0: t(label) },
-              )}
-              aria-pressed={Boolean(visibleFields[key])}
-              onClick={() =>
-                setVisibleFields((previous) => ({
-                  ...previous,
-                  [key]: !previous[key],
-                }))
-              }
-            >
-              {visibleFields[key] ? (
-                <EyeOff size={18} aria-hidden="true" />
-              ) : (
-                <Eye size={18} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        ))}
-        <label className="settings-strength">
-          {t("Password strength")}
-          <meter
-            min="0"
-            max="4"
-            low="2"
-            high="3"
-            optimum="4"
-            value={strength}
-            aria-label={t("Password strength")}
-          />
-          {t(
-            values.password
-              ? ["Weak", "Weak", "Fair", "Good", "Strong"][strength]
-              : "Not entered",
-          )}
-        </label>
+            {t(
+              values.password
+                ? ["Weak", "Weak", "Fair", "Good", "Strong"][strength]
+                : "Not entered",
+            )}
+          </label>
+        </fieldset>
         {message && (
           <p
             role={message.error ? "alert" : "status"}
@@ -1094,27 +1241,30 @@ function PasswordSettings({ changePassword }) {
             {t(message.text)}
           </p>
         )}
-        <div className="settings-actions">
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              setValues({
-                currentPassword: "",
-                password: "",
-                confirmPassword: "",
-              });
-              setErrors({});
-              setMessage(null);
-              setVisibleFields({});
-            }}
-          >
-            {t("Cancel")}
-          </Button>
-          <Button type="submit" loading={busy}>
-            {t("Change password")}
-          </Button>
-        </div>
+        {editing && (
+          <div className="settings-actions">
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setValues({
+                  currentPassword: "",
+                  password: "",
+                  confirmPassword: "",
+                });
+                setErrors({});
+                setMessage(null);
+                setVisibleFields({});
+              }}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button type="submit" loading={busy}>
+              {t("Change password")}
+            </Button>
+          </div>
+        )}
       </form>
     </SettingsCard>
   );
