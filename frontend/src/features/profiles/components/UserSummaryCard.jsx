@@ -77,7 +77,7 @@ export default function UserSummaryCard({
           >
             <span className="text-star" aria-hidden="true">
               {"★".repeat(stars.filled)}
-              <span className="text-[#d1d5db]">{"★".repeat(stars.empty)}</span>
+              <span className="text-[color:var(--theme-border)]">{"★".repeat(stars.empty)}</span>
             </span>
             <span className="font-medium text-miu-black">{stars.label}</span>
             <span>({Number(ratingSummary.count)})</span>

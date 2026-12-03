@@ -1,6 +1,6 @@
 .service-details__hero {
   padding-block: 28px 52px;
-  color: #fff;
+  color: var(--theme-on-primary);
   background:
     radial-gradient(
       ellipse at 100% 0,
@@ -83,7 +83,7 @@
   font-size: clamp(24px, 3vw, 38px);
   font-weight: 750;
   margin-block: 12px;
-  color: white;
+  color: var(--theme-on-primary);
   overflow-wrap: anywhere;
 }
 .service-details__summary > p:not(.service-details__amount) {

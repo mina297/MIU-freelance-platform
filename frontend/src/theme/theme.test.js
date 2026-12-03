@@ -1,4 +1,7 @@
-import { getDarkThemeColor } from "../tests/helpers/themeColors.js";
+import {
+  getDarkThemeColor,
+  getThemeColor,
+} from "../tests/helpers/themeColors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -149,7 +152,12 @@ function contrast(a, b) {
 test("global dark palette keeps body, supporting, semantic text and focus readable", () => {
   const brand = getDarkThemeColor;
   const token = (name) => getDarkThemeColor(`theme-${name}`);
-  assert.equal(brand("brand-red"), "a00018");
+  assert.equal(brand("brand-red"), "840b1b");
+  assert.equal(
+    getThemeColor("brand-red"),
+    "c0001a",
+    "light uses the shared red brand",
+  );
   for (const action of ["brand-red", "brand-red-hover"])
     assert.ok(
       contrast("ffffff", brand(action)) >= 4.5,
@@ -175,4 +183,81 @@ test("global dark palette keeps body, supporting, semantic text and focus readab
       contrast(token(`${semantic}-text`), token(`${semantic}-surface`)) >= 4.5,
       semantic,
     );
+});
+
+test("light palette keeps text, controls and semantic states readable", () => {
+  const token = (name) => getThemeColor(`theme-${name}`);
+  for (const surface of [
+    "canvas",
+    "surface",
+    "subtle-surface",
+    "field",
+    "hover",
+    "accent-surface",
+    "accent-raised",
+  ]) {
+    for (const text of ["text", "secondary-text", "muted-text", "accent"]) {
+      assert.ok(
+        contrast(token(text), token(surface)) >= 4.5,
+        `${text} on ${surface}`,
+      );
+    }
+    assert.ok(
+      contrast(token("border"), token(surface)) >= 3,
+      `control border on ${surface}`,
+    );
+    assert.ok(
+      contrast(token("focus"), token(surface)) >= 3,
+      `focus on ${surface}`,
+    );
+  }
+  for (const state of ["success", "warning", "info", "danger"]) {
+    assert.ok(
+      contrast(token(`${state}-text`), token(`${state}-surface`)) >= 4.5,
+      state,
+    );
+  }
+  assert.ok(contrast(token("on-secondary"), token("secondary")) >= 4.5);
+});
+
+test("neutral refinement preserves light red and uses the supplied dark red reference", () => {
+  const channels = (name, theme) =>
+    getThemeColor(name, theme)
+      .match(/../g)
+      .map((value) => parseInt(value, 16));
+  for (const surface of ["canvas", "subtle-surface", "field", "hover"]) {
+    const values = channels(`theme-${surface}`, "light");
+    assert.ok(
+      Math.max(...values) - Math.min(...values) <= 4,
+      `${surface} stays nearly neutral`,
+    );
+    assert.ok(values[0] >= values[2], `${surface} retains gentle warmth`);
+  }
+  assert.equal(getThemeColor("brand-red", "dark"), "840b1b");
+  assert.equal(getThemeColor("brand-red-hover", "dark"), "7b0b18");
+  assert.equal(getThemeColor("brand-red-deep", "dark"), "520a12");
+  assert.equal(
+    getThemeColor("brand-red-muted", "dark"),
+    "840b1b",
+    "dark decorative fills do not lighten the reference red with white",
+  );
+  assert.equal(getThemeColor("brand-red", "light"), "c0001a");
+});
+
+test("footer stays black with readable text and focus in both themes", () => {
+  for (const theme of ["light", "dark"]) {
+    const token = (name) => getThemeColor(`theme-footer-${name}`, theme);
+    assert.equal(token("surface"), "000000", `${theme} footer stays black`);
+    for (const surface of ["surface", "accent"]) {
+      for (const text of ["text", "muted"])
+        assert.ok(
+          contrast(token(text), token(surface)) >= 4.5,
+          `${theme} footer ${text} on ${surface}`,
+        );
+      assert.ok(
+        contrast(token("focus"), token(surface)) >= 3,
+        `${theme} footer focus`,
+      );
+    }
+  }
 });

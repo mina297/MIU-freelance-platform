@@ -1,6 +1,6 @@
 /* Shared marketplace palette; variants retain their semantic state colors. */
 :where(.miu-button, .miu-card, .miu-badge) {
-  --ui-white: #fff;
+  --ui-white: var(--theme-on-primary);
   --ui-border: var(--border-soft);
   --ui-muted-surface: var(--surface-muted);
   --ui-secondary-text: var(--ink-secondary);
@@ -45,11 +45,12 @@
 
 .miu-button--secondary {
   border-color: var(--theme-border, var(--color-miu-black, #111111));
-  background: var(--theme-hover, var(--color-miu-black, #111111));
+  background: var(--theme-secondary);
   color: var(--ui-white);
 }
 
 .miu-button--secondary:hover:not(:disabled) {
+  background: var(--theme-secondary-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -92,8 +93,8 @@
 
 .miu-button:disabled {
   border-color: var(--ui-border);
-  background: var(--ui-muted-surface);
-  color: var(--ui-secondary-text);
+  background: var(--theme-disabled-surface);
+  color: var(--theme-disabled-text);
   cursor: not-allowed;
 }
 

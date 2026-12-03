@@ -1,11 +1,91 @@
-/* Semantic dark values opt in only when the in-memory provider changes theme.
-   Existing declaration fallbacks preserve each original light-mode color. */
+/* Shared semantic palette. Component aliases inherit these values in both themes. */
 :root {
   color-scheme: light;
   --public-action-background: var(--brand-red, #b71935);
+  --theme-primary: var(--brand-red);
+  --theme-secondary: var(--brand-red);
+  --theme-secondary-hover: var(--brand-red-hover);
+  --theme-on-primary: #ffffff;
+  --theme-on-secondary: #ffffff;
+  --theme-canvas: #faf9f7;
+  --theme-surface: #ffffff;
+  --theme-subtle-surface: #f5f4f2;
+  --theme-field: #fbfaf9;
+  --theme-hover: #f1f0ee;
+  --theme-overlay: var(--theme-surface);
+  --theme-text: #242326;
+  --theme-secondary-text: #605e62;
+  --theme-muted-text: #6d6a70;
+  --theme-accent: var(--brand-red);
+  --theme-accent-surface: var(--brand-red-tint);
+  --theme-accent-raised: color-mix(in srgb, var(--brand-red) 7%, white);
+  --theme-accent-border: var(--brand-red-border);
+  --theme-accent-canvas: var(--theme-canvas);
+  --theme-border: #858188;
+  --theme-divider: #e2dfdf;
+  --theme-focus: var(--brand-red);
+  --theme-active: var(--theme-accent-surface);
+  --theme-disabled-surface: var(--theme-subtle-surface);
+  --theme-disabled-text: var(--theme-muted-text);
+  --theme-success-text: #216e3d;
+  --theme-success-surface: #eaf6ee;
+  --theme-info-text: #2458a6;
+  --theme-info-surface: #edf3fd;
+  --theme-warning-text: #85520b;
+  --theme-warning-surface: #fff4dc;
+  --theme-danger-text: var(--brand-red);
+  --theme-danger-surface: var(--brand-red-tint);
+  --theme-destructive: var(--brand-red);
+  --theme-rating: #946000;
+  --theme-shadow: #242326;
+  --theme-scrim: #14151899;
+  --theme-inverse-surface: var(--brand-red-deep);
+  --theme-footer-surface: #000000;
+  --theme-footer-accent: var(--theme-footer-surface);
+  --theme-footer-border: #242424;
+  --theme-footer-text: #f5f5f5;
+  --theme-footer-muted: #b8b8b8;
+  --theme-footer-divider: #303030;
+  --theme-footer-focus: #ffffff;
+  --theme-hero-base: var(--brand-red-deep);
+  --theme-inverse-text: #fff5f7;
+  --theme-inverse-muted: #d3c0c8;
+  --theme-inverse-border: #ffffff24;
+  --theme-inverse-focus: #ffb8c6;
+  --surface-page: var(--theme-canvas);
+  --surface-raised: var(--theme-surface);
+  --surface-muted: var(--theme-subtle-surface);
+  --ink-primary: var(--theme-text);
+  --ink-secondary: var(--theme-secondary-text);
+  --border-soft: var(--theme-divider);
+  --border-control: var(--theme-border);
+  --color-surface-page: var(--theme-canvas);
+  --color-surface-muted: var(--theme-subtle-surface);
+  --color-border-soft: var(--theme-divider);
+  --color-border-control: var(--theme-border);
+  --color-ink-secondary: var(--theme-secondary-text);
+  --color-miu-black: var(--theme-text);
+  --color-miu-red-light: var(--theme-accent-raised);
+  --color-miu-red-tint: var(--theme-accent-surface);
+  --color-success: var(--theme-success-text);
+  --color-info: var(--theme-info-text);
+  --color-warning: var(--theme-warning-text);
+  --color-danger: var(--theme-danger-text);
+  --color-star: var(--theme-rating);
+  --shadow-panel: 0 12px 32px -18px
+    color-mix(in srgb, var(--theme-shadow) 20%, transparent);
+  --shadow-dialog: 0 24px 80px -24px
+    color-mix(in srgb, var(--theme-shadow) 38%, transparent);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  /* Sampled from the supplied hero door reference; light brand stays unchanged. */
+  --brand-red: #840b1b;
+  --brand-red-hover: #7b0b18;
+  --brand-red-deep: #520a12;
+  --brand-red-muted: var(--brand-red);
+  --theme-secondary: #343036;
+  --theme-secondary-hover: #423b42;
   --theme-canvas: #141518;
   --theme-surface: #25262c;
   --theme-subtle-surface: #1b1c21;
@@ -32,11 +112,12 @@
     var(--brand-red) 8%,
     var(--theme-canvas)
   );
-  --theme-text: #f4f1f3;
-  --theme-muted-text: #bfbac3;
+  --theme-text: #eeedef;
+  --theme-muted-text: #bcbac0;
+  --theme-secondary-text: #ceccd0;
   --theme-accent: var(--brand-red-border);
-  --theme-border: #89838f;
-  --theme-divider: #48454f;
+  --theme-border: #89868d;
+  --theme-divider: #45444b;
   --theme-focus: var(--brand-red-soft);
   --theme-success-text: #a0e2ba;
   --theme-success-surface: #213b30;
@@ -47,22 +128,11 @@
   --theme-danger-text: var(--brand-red-border);
   --theme-danger-surface: var(--theme-accent-raised);
   --theme-destructive: var(--brand-red);
-  --surface-page: var(--theme-canvas);
-  --surface-raised: var(--theme-surface);
-  --surface-muted: var(--theme-subtle-surface);
-  --ink-primary: var(--theme-text);
-  --ink-secondary: var(--theme-muted-text);
-  --border-soft: var(--theme-divider);
-  --border-control: var(--theme-border);
-  --color-surface-page: var(--surface-page);
-  --color-surface-muted: var(--surface-muted);
-  --color-border-soft: var(--border-soft);
-  --color-border-control: var(--border-control);
-  --color-ink-secondary: var(--ink-secondary);
-  --color-miu-black: var(--theme-text);
-  --color-miu-red-light: var(--theme-accent-raised);
-  --color-miu-red-tint: var(--theme-accent-surface);
-  --color-star: #f4c66b;
+  --theme-rating: #f4c66b;
+  --theme-shadow: #000000;
+  --theme-inverse-surface: #211e23;
+  --theme-inverse-text: #eeedef;
+  --theme-inverse-muted: #c4bcc0;
   --theme-hero-base: var(--brand-red-deep);
   --shadow-panel: 0 12px 32px -18px #0009;
   --shadow-dialog: 0 24px 80px -24px #000b;
@@ -76,7 +146,7 @@ html[data-theme="dark"] body {
 }
 :root[data-theme="dark"] ::selection {
   background: var(--brand-red);
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 :root[data-theme="dark"]
   :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
@@ -158,8 +228,8 @@ html[data-theme="dark"] body {
   padding: 9px;
   border: 1px solid var(--brand-red-muted, #b58b9d);
   border-radius: 999px;
-  background: #f4eaf0;
-  color: #755065;
+  background: var(--theme-subtle-surface);
+  color: var(--theme-muted-text);
   isolation: isolate;
 }
 .theme-toggle-track::before {
@@ -171,7 +241,7 @@ html[data-theme="dark"] body {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--theme-surface);
   box-shadow: 0 2px 5px #35212c25;
   transition: transform 180ms ease;
 }
@@ -192,7 +262,7 @@ html[data-theme="dark"] body {
   border-color: var(--theme-accent-border);
 }
 :root[data-theme="dark"] .theme-toggle-track > svg:last-child {
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 .theme-toggle--floating {
   margin: 12px 24px 12px auto;

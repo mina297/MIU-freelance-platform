@@ -1,5 +1,29 @@
 # Student Dashboard — Phase 1 frontend
 
+## Simple dashboard background — 3 December 2026
+
+The dashboard now uses a solid shared theme canvas in light and dark mode.
+The decorative radial washes and diagonal background bands are removed to keep
+the workspace visually quiet. Cards retain their existing materials and accents.
+This presentation-only update supports FR-S04; routes, layout and demo states
+remain unchanged. This supersedes the decorative background notes below.
+
+## Unified account avatar — 3 December 2026
+
+The shared account control now shows the owner's saved profile photo, falling
+back to their initial when absent or unavailable. It replaces the separate
+profile shortcut and account icon. Hover or click opens the existing account
+dropdown with a My profile link to `/profile`, layout preferences and sign-out.
+Keyboard and touch use the existing disclosure controls. This supports FR-S03
+without changing profile ownership or route restrictions.
+
+## Rounded side navigation — 3 December 2026
+
+The desktop student sidebar uses 32px corners in both collapsed and expanded
+states. The collapsed glass backing compensates for its horizontal scale so
+the corners remain visibly rounded. This presentation change supports FR-S04
+and retains the existing navigation, flyouts and responsive behavior.
+
 ## Glass presentation from the video — 26 November 2026
 
 Latest palette direction uses the user-supplied admissions screenshot's off-white

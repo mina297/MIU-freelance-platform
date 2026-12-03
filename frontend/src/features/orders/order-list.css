@@ -149,7 +149,7 @@
   margin-top: 20px;
   padding: 10px 16px;
   background: var(--brand-red, #b91c2b);
-  color: #fff;
+  color: var(--theme-on-primary);
   border-radius: 9px;
   font-size: 13px;
   font-weight: 700;

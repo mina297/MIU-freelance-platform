@@ -20,7 +20,7 @@
 .m4-public-info__header {
   padding-block: var(--public-page-start, 32px) 48px;
   background: var(--hero-gradient);
-  color: white;
+  color: var(--theme-on-primary);
   border-block-end: 1px solid var(--theme-border, var(--brand-red, #84516a));
 }
 
