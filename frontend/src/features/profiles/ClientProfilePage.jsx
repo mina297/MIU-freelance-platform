@@ -80,7 +80,7 @@ export default function ClientProfilePage({
                 <button
                   type="button"
                   onClick={onViewPublicProfile}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-miu-red px-4 text-sm font-semibold text-miu-red"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-miu-red px-4 text-sm font-semibold text-[color:var(--theme-accent)]"
                 >
                   <Eye size={17} aria-hidden="true" />
                   {t("View public profile")}

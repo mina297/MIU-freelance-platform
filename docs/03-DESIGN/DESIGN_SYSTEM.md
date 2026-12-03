@@ -8,6 +8,110 @@ tags: [MIU, design-system, UI]
 
 # MIU Freelance Platform — Design System
 
+### Profile action colors — 3 December 2026
+
+Profile header actions now use the primary brand token for the filled action and
+both borders. The former `--theme-accent` fill is intended for readable accent text
+in dark mode and incorrectly produced a pink button. Filled labels use the shared
+on-primary color; dark outline labels/icons use primary neutral text for readability
+rather than dark-red text on a dark surface. Light appearance, button geometry,
+motion, labels and navigation remain unchanged.
+
+### Plain black footer — latest direction, 3 December 2026
+
+The latest instruction supersedes earlier footer washes. All footer variants use
+a flat `#000000` surface in both themes, with off-white text, gray supporting
+copy/dividers and white keyboard focus. Footer-specific tokens have no dark
+palette override. Red gradients and red top-edge colors are removed from the
+footer only; sizes, spacing, typography, navigation and global colors are intact.
+
+### Matching footer treatment in light mode — 3 December 2026
+
+Both footer variants consume dedicated footer surface, text, muted text, divider,
+focus and accent tokens. Light uses the existing subtle neutral surface, a 3% red
+wash at the gradient end, a 20% red top edge and dark readable text. Dark retains
+its previous neutral surface with the reduced 14% red wash and 40% red edge.
+Shared and preview footers use the same tokens. Footer layout, typography,
+spacing, navigation and motion are unchanged; global brand colors are unchanged.
+
+### Dark footer red reduction — 3 December 2026
+
+The footer uses dedicated accent/border tokens. Dark mode blends only 14% brand
+red into its neutral inverse surface for the gradient end, and 40% for the thin
+existing top border. The brand red elsewhere and light footer colors remain
+unchanged. Text, layout, spacing and interactions are unchanged.
+
+### Dark timeline fill correction
+
+Timeline badges used `--brand-red-muted`, whose inherited light-theme definition
+mixes white into the red. Dark mode now aliases that decorative-fill token to
+`--brand-red`, so step badges, timeline lights and other consumers use the chosen
+hero-door red without a pinkened gradient stop. Readable text still uses separate
+accent/text tokens. Light mode and timeline geometry/motion are unchanged.
+
+### Hero door red reference — latest direction, 2 December 2026
+
+The latest 66 × 108 hero door crop supersedes the earlier Sign In reference.
+Dark-only brand tokens use sampled door reds: `#840b1b` primary, `#7b0b18` hover
+and `#520a12` deep edge/shadow. The shared dark palette inherits these through
+existing brand mixes for consistent buttons, highlights, borders and gradients.
+Light red remains `#c0001a`; neutrals, artwork, layout, typography, animation and
+functionality are unchanged.
+
+### Red replaces burgundy — 2 December 2026
+
+The latest instruction supersedes the earlier red/wine refinements below. Shared
+brand red is `#c0001a`, the established MIU red previously used by the student
+workspace. Hover/deep shades retain 90%/85% of this red rather than the older
+near-black wine blends. Muted red uses an 80% red/white mix for readable labels.
+Shared hero bases, gradients, light secondary actions and inverse backgrounds
+reference this red family instead of hardcoded burgundy. Neutral dark controls,
+lightened off-white surfaces, layouts and theme behavior remain intact.
+
+### Neutral and dark accent refinement — 2 December 2026
+
+The shared light neutrals now use nearly neutral warm off-whites: `#faf9f7`
+canvas, `#f5f4f2` subtle surfaces and `#fbfaf9` fields. Warmth remains restrained;
+white cards still separate from the canvas. Supporting text, control borders and
+dividers use neutral grays rather than brown-beige. Light-mode brand reds are
+unchanged by this refinement.
+
+Latest user direction restores the earlier dark crimson/coral shades. Both themes
+again inherit brand primitives from `styles/brand-palette.css`; dark accent surface,
+raised, border and canvas blends return to 18%, 30%, 60% and 8% respectively.
+The dark-only wine overrides and shared image-icon filter are removed. The lighter
+light neutrals and more neutral dark supporting/secondary/inverse colors remain.
+Layout, typography, animation and theme behavior are unchanged.
+
+### Shared color system — 2 December 2026
+
+The current site-wide color unification supersedes earlier role-specific palette
+directions below. The established `#a00018` crimson remains the light action color;
+dark mode retains the established crimson treatment after the latest correction.
+`frontend/src/styles/brand-palette.css` owns brand primitives;
+`frontend/src/theme/theme.css` owns complete light/dark semantic palettes and
+compatibility aliases used by CSS and Tailwind. No role or page may redefine the
+shared brand, surface, text, border or state tokens locally. Component-specific
+material aliases may reference them to retain existing glass and gradient effects.
+
+Light uses the existing student workspace's warm off-white canvas, white surfaces,
+warm neutral text/dividers and restrained crimson washes. Dark uses the existing
+charcoal canvas, elevated gray surfaces and softer readable accents. Semantic
+tokens cover primary/secondary actions, on-action text, accent surfaces, canvas,
+fields, overlays, supporting/muted text, dividers/control borders, success/info/
+warning/error pairs, ratings, hover/active/focus/disabled states and modal scrims.
+`--color-*`, `--surface-*`, `--ink-*` and `--border-*` resolve to that same system.
+Disabled shared controls use the shared disabled pair directly.
+
+The document loads tokens before the startup loader. ThemeProvider remains above
+the router, preserving the selection during navigation. The existing light default
+on a fresh load remains unchanged. White on crimson/inverse banners and raster/SVG
+artwork colors are intentional; page content uses theme-aware surfaces and text.
+Layout, typography, animation, routes and business behavior are unchanged.
+
+See the [color audit report](../07-HANDOVER/COLOR_SYSTEM_UNIFICATION.md) for the
+file inventory, route coverage, browser evidence, tests and remaining limitations.
+
 ### Student glass dashboard — 26 November 2026
 
 Palette follow-up supersedes the stronger pink/burgundy light treatment below.

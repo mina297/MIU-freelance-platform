@@ -204,7 +204,7 @@
     height: 48px;
     border-radius: 50%;
     background: var(--color-miu-red);
-    color: #fff;
+    color: var(--theme-on-primary);
     font-size: 14px;
     font-weight: 700;
     line-height: normal;

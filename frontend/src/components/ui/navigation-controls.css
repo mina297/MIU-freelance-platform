@@ -111,7 +111,7 @@
 .miu-pagination .miu-pagination__button[aria-current="page"] {
   border-color: var(--color-miu-red, var(--brand-red, #b91c2b));
   background: var(--color-miu-red, var(--brand-red, #b91c2b));
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 
 .miu-pagination .miu-pagination__button:disabled {

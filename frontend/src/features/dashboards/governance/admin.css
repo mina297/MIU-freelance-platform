@@ -146,7 +146,7 @@
   border: 1px solid var(--theme-border, var(--brand-red, #84516a));
   border-radius: var(--radius-panel);
   background: var(--hero-gradient);
-  color: #fff;
+  color: var(--theme-on-primary);
   box-shadow: var(--shadow-panel);
 }
 .ac-heading h1 {
@@ -172,7 +172,7 @@
 }
 .admin-center button.ac-primary {
   background: var(--brand-gradient);
-  color: white;
+  color: var(--theme-on-primary);
   border-radius: 10px;
   padding: 10px 16px;
 }
@@ -396,7 +396,7 @@
   box-shadow: var(--shadow-dialog);
 }
 .ac-dialog::backdrop {
-  background: #11182780;
+  background: var(--theme-scrim);
 }
 .ac-dialog header {
   display: flex;
@@ -646,7 +646,7 @@
   padding: 0 4px;
   border-radius: 999px;
   background: var(--theme-accent, #b91c2b);
-  color: white;
+  color: var(--theme-on-primary);
   font-size: 10px;
   line-height: 18px;
   text-align: center;

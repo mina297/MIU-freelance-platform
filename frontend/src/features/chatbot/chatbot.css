@@ -55,7 +55,7 @@
       var(--brand-red-deep, #581529),
       var(--brand-red-hover, #800020)
     );
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 .chatbot-title-pill {
   display: flex;
@@ -107,7 +107,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #fff;
+  color: var(--theme-on-primary);
   font-size: 0;
 }
 .chatbot-actions .disclosure-trigger > svg {
@@ -271,7 +271,7 @@
 }
 .chatbot-message--user .chatbot-bubble {
   background: var(--brand-red-hover, #800020);
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 .chatbot-guidance-links {
   display: flex;
@@ -404,7 +404,7 @@
   border: 0;
   border-radius: 18px;
   background: transparent;
-  color: #fff;
+  color: var(--theme-on-primary);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

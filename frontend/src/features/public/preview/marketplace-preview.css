@@ -52,8 +52,8 @@ body:has(.marketplace-preview) {
   height: 62px;
 }
 .marketplace-preview .miu-public-footer {
-  background: var(--theme-hero-base, #351923);
-  --public-footer-muted: var(--brand-red-border, #d6c1cb);
+  background: var(--theme-footer-surface);
+  --public-footer-muted: var(--theme-footer-muted);
 }
 .marketplace-preview .miu-public-footer__meta {
   border-color: var(--theme-border, var(--brand-red, #76505f));
@@ -83,7 +83,7 @@ body:has(.marketplace-preview) {
       var(--theme-hero-base, #351923),
       var(--brand-red-hover, #572333)
     );
-  color: #fff;
+  color: var(--theme-on-primary);
   padding-block: clamp(48px, 7vw, 96px);
   border-bottom: 1px solid var(--theme-border, var(--brand-red-muted, #9b647a));
 }
