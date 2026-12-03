@@ -68,6 +68,7 @@ This documentation is intended for:
 | [AI Features](06-MODULES/AI_FEATURES.md) | AI-assisted capabilities |
 | [Admin and Committees](06-MODULES/ADMIN_AND_COMMITTEES.md) | Governance workflows |
 | [Client Dashboard](06-MODULES/CLIENT_DASHBOARD.md) | Implemented frontend preview and remaining integration work |
+| [Freelancer Settings](06-MODULES/FREELANCER_SETTINGS.md) | Integrated student profile settings and local simulation boundaries |
 
 ### 07 — Handover
 

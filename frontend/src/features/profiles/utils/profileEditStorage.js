@@ -35,6 +35,9 @@ export function saveProfileEdit(profileId, patch, session) {
     "languages",
     "rateEGP",
     "organizationName",
+    "experience",
+    "fieldOfStudy",
+    "yearLabel",
   ];
   const safePatch = Object.fromEntries(
     Object.entries(patch).filter(([key]) => allowed.includes(key)),

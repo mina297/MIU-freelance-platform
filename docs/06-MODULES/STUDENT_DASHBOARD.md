@@ -1,5 +1,15 @@
 # Student Dashboard — Phase 1 frontend
 
+## Profile settings integration — 3 December 2026
+
+The student owner's Profile settings button now opens the eight-section settings
+experience inside the existing profile shell, with Back to Profile and owner-scoped
+local persistence. The shared header/sidebar temporarily switches to settings
+destinations only while the owner is in Profile Settings, returning to normal on
+Back to Profile. Existing demo sections and navigation placement are retained.
+See [Freelancer Settings](FREELANCER_SETTINGS.md) for reused profile
+editing, password changes, preferences and backend-dependent simulation boundaries.
+
 ## Simple dashboard background — 3 December 2026
 
 The dashboard now uses a solid shared theme canvas in light and dark mode.
