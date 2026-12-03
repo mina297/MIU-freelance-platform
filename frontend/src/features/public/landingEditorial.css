@@ -85,7 +85,7 @@
       transparent 75%
     ),
     var(--theme-hero-base, #391e2b);
-  color: white;
+  color: var(--theme-on-primary);
   box-shadow: 0 14px 30px -18px
     color-mix(in srgb, var(--brand-red-hover, #542239) 50.2%, transparent);
 }

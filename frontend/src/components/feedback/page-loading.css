@@ -1,11 +1,11 @@
 .miu-page-loading {
-  --loader-bg: #faf7f9;
-  --loader-surface: #fff;
-  --loader-ink: #35212c;
-  --loader-muted: #6a5864;
-  --loader-line: var(--brand-red-border, #dfcdd6);
-  --loader-accent: var(--brand-red, #b91c35);
-  --loader-wash: var(--brand-red-soft, #f2e4eb);
+  --loader-bg: var(--theme-canvas);
+  --loader-surface: var(--theme-surface);
+  --loader-ink: var(--theme-text);
+  --loader-muted: var(--theme-muted-text);
+  --loader-line: var(--theme-divider);
+  --loader-accent: var(--theme-accent);
+  --loader-wash: var(--theme-accent-surface);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -18,15 +18,6 @@
   background: var(--loader-bg);
   font-family: Inter, "Noto Sans Arabic", system-ui, sans-serif;
   text-align: center;
-}
-[data-theme="dark"] .miu-page-loading {
-  --loader-bg: #151519;
-  --loader-surface: #222127;
-  --loader-ink: #f7f0f4;
-  --loader-muted: #c2b6c0;
-  --loader-line: #48404b;
-  --loader-accent: var(--theme-accent);
-  --loader-wash: var(--theme-accent-surface);
 }
 .miu-page-loading--page {
   min-block-size: 75svh;
@@ -81,7 +72,7 @@
   padding: 0.5rem;
   box-sizing: border-box;
   object-fit: contain;
-  background: #fffaf7;
+  background: var(--theme-surface);
   border-radius: 0.65rem;
   transform: rotate(4deg);
 }
