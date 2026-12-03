@@ -48,7 +48,7 @@ export function EducationCard({ profile }) {
   );
 }
 
-export function ExperienceCard() {
+export function ExperienceCard({ profile }) {
   const { t } = useLanguage();
   return (
     <ProfileCard
@@ -56,7 +56,9 @@ export function ExperienceCard() {
       icon={BriefcaseBusiness}
       id="profile-experience-heading"
     >
-      <p className="profile-muted">{t("No experience added yet.")}</p>
+      <p className="profile-muted">
+        {profile?.experience || t("No experience added yet.")}
+      </p>
     </ProfileCard>
   );
 }
@@ -124,7 +126,7 @@ export default function StudentProfileOverview({
           </dl>
         </ProfileCard>
         <EducationCard profile={profile} />
-        <ExperienceCard />
+        <ExperienceCard profile={profile} />
         <ProfileCard
           title={t("Languages")}
           icon={Globe}

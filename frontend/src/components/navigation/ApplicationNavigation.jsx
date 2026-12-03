@@ -18,6 +18,9 @@ import {
   Clock,
   CircleCheck,
   Settings,
+  Eye,
+  UserCog,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useLanguage } from "../../i18n/LanguageContext.js";
@@ -32,6 +35,7 @@ import {
 import {
   navigationItems,
   usesApplicationNavigation,
+  studentSettingsNavigation,
 } from "./navigationModel.js";
 import "./publicHeader.css";
 import "./application-navigation.css";
@@ -39,8 +43,26 @@ import "./publicHeaderAppearance.css";
 import "./applicationHeaderAppearance.css";
 import useScrollHeader from "./useScrollHeader.js";
 import AccountAvatar from "./AccountAvatar.jsx";
+import SettingsSectionLink from "./SettingsSectionLink.jsx";
+import { settingsSectionHeadings } from "../../features/profiles/freelancerSettingsModel.js";
 
 function iconFor(path) {
+  const settingsSection = new URLSearchParams(path.split("?")[1]).get(
+    "settings",
+  );
+  if (settingsSection)
+    return (
+      {
+        account: UserRound,
+        professional: BriefcaseBusiness,
+        security: ShieldCheck,
+        notifications: Bell,
+        privacy: Eye,
+        payments: Wallet,
+        preferences: SlidersHorizontal,
+        management: UserCog,
+      }[settingsSection] ?? Settings
+    );
   if (path === "/help") return HelpCircle;
   if (path.includes("section=applications")) return FileText;
   if (path.includes("section=jobs")) return BriefcaseBusiness;
@@ -94,14 +116,19 @@ export default function ApplicationNavigation({ children }) {
     return () => media.removeEventListener("change", close);
   }, []);
   const links = navigationItems(session);
+  const profileSettings = studentSettingsNavigation(session, location);
+  const navigationLabel = profileSettings
+    ? "Settings sections"
+    : "Main navigation";
   const sectionLinks = links.filter((item) => item.section);
   const helpLink = { to: "/help", label: "Help Center" };
-  const moreLinks = [...sectionLinks, helpLink];
+  const moreLinks = profileSettings ? [] : [...sectionLinks, helpLink];
   const routeLinks = links.filter(
     (item) => !item.section && item.to !== "/help",
   );
+  const primaryLinks = profileSettings?.items ?? routeLinks.slice(0, 5);
   function renderLinks(close = () => {}, items = links) {
-    return items.map(({ to, label, section }) => {
+    return items.map(({ to, label, section, settingsSection }) => {
       const Icon = iconFor(to);
       const targetPath = to.split("?")[0];
       const requestedSection = new URLSearchParams(location.search).get(
@@ -112,16 +139,33 @@ export default function ApplicationNavigation({ children }) {
       )
         ? requestedSection
         : "overview";
-      const isActive =
-        location.pathname === targetPath &&
-        (!sectionLinks.some((item) => item.to.split("?")[0] === targetPath) ||
-          currentSection === (section ?? "overview"));
+      const isActive = settingsSection
+        ? profileSettings?.selected === settingsSection
+        : location.pathname === targetPath &&
+          (!sectionLinks.some((item) => item.to.split("?")[0] === targetPath) ||
+            currentSection === (section ?? "overview"));
+      const headings = settingsSectionHeadings[settingsSection] ?? [];
+      if (headings.length > 1)
+        return (
+          <SettingsSectionLink
+            key={`${to}:${location.key}`}
+            to={to}
+            active={isActive}
+            onNavigate={close}
+            linkClassName={landingHeader ? "public-nav-link" : undefined}
+            section={settingsSection}
+            label={label}
+            icon={Icon}
+            headings={headings}
+          />
+        );
       return (
         <Link
           key={to}
           to={to}
           aria-current={isActive ? "page" : undefined}
           title={t(label)}
+          data-settings-section={settingsSection}
           onClick={close}
           className={
             `${landingHeader ? "public-nav-link" : ""}${isActive ? " active" : ""}`.trim() ||
@@ -139,6 +183,7 @@ export default function ApplicationNavigation({ children }) {
       <div
         className={active ? "application-shell" : undefined}
         data-navigation-layout={active ? layout : undefined}
+        data-profile-settings={active && profileSettings ? "" : undefined}
         data-student-workspace={
           active && session.user.role === "student" ? "" : undefined
         }
@@ -173,11 +218,30 @@ export default function ApplicationNavigation({ children }) {
                 height="60"
               />
             </Link>
+            {profileSettings && (
+              <Link
+                className="application-settings-context"
+                to={profileSettings.backTo}
+                aria-label={`${t("Profile settings")} · ${t("Back to Profile")}`}
+                title={`${t("Profile settings")} · ${t("Back to Profile")}`}
+              >
+                <Settings size={20} aria-hidden="true" />
+                <span>
+                  <strong>{t("Profile settings")}</strong>
+                  <small>{t("Back to Profile")}</small>
+                </span>
+                <ArrowLeft
+                  size={15}
+                  className="application-settings-context__back"
+                  aria-hidden="true"
+                />
+              </Link>
+            )}
             <nav
               className={`application-navigation__links${landingHeader ? " public-navigation" : ""}`}
-              aria-label={t("Main navigation")}
+              aria-label={t(navigationLabel)}
             >
-              {renderLinks(undefined, routeLinks.slice(0, 5))}
+              {renderLinks(undefined, primaryLinks)}
               {moreLinks.length > 0 && (
                 <Dropdown
                   key={location.key}
@@ -200,133 +264,139 @@ export default function ApplicationNavigation({ children }) {
             <div
               className={`application-navigation__utilities${landingHeader ? " public-header-tools" : ""}`}
             >
-              <div className="application-navigation__tools">
-                <Dropdown
-                  key={`appearance-${location.key}`}
-                  className="public-preferences"
-                  label={
-                    <>
-                      <SlidersHorizontal size={19} aria-hidden="true" />
-                      <span className="public-control-label">
-                        {t("Appearance settings")}
-                      </span>
-                    </>
-                  }
-                >
-                  {() => (
-                    <div className="public-preferences-content">
-                      <div className="application-preferences__row">
-                        <span>{t("Appearance")}</span>
-                        <ThemeToggle />
-                      </div>
-                      <div className="application-preferences__row">
-                        <span>{t("Language")}</span>
+              {!profileSettings && (
+                <>
+                  <div className="application-navigation__tools">
+                    <Dropdown
+                      key={`appearance-${location.key}`}
+                      className="public-preferences"
+                      label={
+                        <>
+                          <SlidersHorizontal size={19} aria-hidden="true" />
+                          <span className="public-control-label">
+                            {t("Appearance settings")}
+                          </span>
+                        </>
+                      }
+                    >
+                      {() => (
+                        <div className="public-preferences-content">
+                          <div className="application-preferences__row">
+                            <span>{t("Appearance")}</span>
+                            <ThemeToggle />
+                          </div>
+                          <div className="application-preferences__row">
+                            <span>{t("Language")}</span>
+                            <button
+                              type="button"
+                              className="theme-toggle application-language-toggle"
+                              aria-label={`${t("Language")}: العربية`}
+                              aria-pressed={language === "ar"}
+                              title={language === "ar" ? "English" : "العربية"}
+                              onClick={() =>
+                                setLanguage(language === "ar" ? "en" : "ar")
+                              }
+                            >
+                              <span
+                                className="theme-toggle-track"
+                                dir="ltr"
+                                aria-hidden="true"
+                              >
+                                <span lang="en">EN</span>
+                                <span lang="en">AR</span>
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </Dropdown>
+                  </div>
+                  <Dropdown
+                    key={location.key}
+                    className={`application-account${landingHeader ? " public-account-menu" : ""}`}
+                    label={
+                      <>
+                        <AccountAvatar user={session.user} />
+                        <span className="application-account__label">
+                          {t("Account menu")}
+                        </span>
+                      </>
+                    }
+                  >
+                    {(close) => (
+                      <div className="application-account__content">
+                        <div className="application-account__identity">
+                          <AccountAvatar user={session.user} />
+                          <div>
+                            <small>{t("My workspace")}</small>
+                            <strong>{session.user.displayName}</strong>
+                          </div>
+                        </div>
+                        <fieldset>
+                          <legend>{t("Navigation layout")}</legend>
+                          {[
+                            ["top", "Top navigation"],
+                            ["side", "Side navigation"],
+                          ].map(([value, label]) => (
+                            <label key={value} className="navigation-choice">
+                              <input
+                                type="radio"
+                                name="navigation-layout"
+                                value={value}
+                                checked={layout === value}
+                                onChange={(event) => {
+                                  const trigger = event.currentTarget
+                                    .closest(".application-account")
+                                    ?.querySelector(".disclosure-trigger");
+                                  trigger?.focus({ preventScroll: true });
+                                  close();
+                                  setLayout(value);
+                                }}
+                              />
+                              <span className="navigation-choice__card">
+                                <span
+                                  className={`navigation-miniature navigation-miniature--${value}`}
+                                  aria-hidden="true"
+                                >
+                                  <i />
+                                  <b />
+                                  <em />
+                                </span>
+                                <span className="navigation-choice__caption">
+                                  {t(label)}
+                                  <Check size={14} aria-hidden="true" />
+                                </span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
+                        <nav aria-label={t("More navigation")}>
+                          {["student", "client"].includes(
+                            session.user.role,
+                          ) && (
+                            <Link to="/profile" onClick={close}>
+                              <UserRound size={21} aria-hidden="true" />
+                              <span>{t("My profile")}</span>
+                            </Link>
+                          )}
+                          {renderLinks(close, routeLinks.slice(5))}
+                        </nav>
                         <button
                           type="button"
-                          className="theme-toggle application-language-toggle"
-                          aria-label={`${t("Language")}: العربية`}
-                          aria-pressed={language === "ar"}
-                          title={language === "ar" ? "English" : "العربية"}
-                          onClick={() =>
-                            setLanguage(language === "ar" ? "en" : "ar")
-                          }
+                          onClick={() => {
+                            close();
+                            logout();
+                            navigate("/", { replace: true });
+                          }}
                         >
-                          <span
-                            className="theme-toggle-track"
-                            dir="ltr"
-                            aria-hidden="true"
-                          >
-                            <span lang="en">EN</span>
-                            <span lang="en">AR</span>
-                          </span>
+                          <LogOut size={17} aria-hidden="true" />
+                          {t("Sign out")}
                         </button>
                       </div>
-                    </div>
-                  )}
-                </Dropdown>
-              </div>
-              <Dropdown
-                key={location.key}
-                className={`application-account${landingHeader ? " public-account-menu" : ""}`}
-                label={
-                  <>
-                    <AccountAvatar user={session.user} />
-                    <span className="application-account__label">
-                      {t("Account menu")}
-                    </span>
-                  </>
-                }
-              >
-                {(close) => (
-                  <div className="application-account__content">
-                    <div className="application-account__identity">
-                      <AccountAvatar user={session.user} />
-                      <div>
-                        <small>{t("My workspace")}</small>
-                        <strong>{session.user.displayName}</strong>
-                      </div>
-                    </div>
-                    <fieldset>
-                      <legend>{t("Navigation layout")}</legend>
-                      {[
-                        ["top", "Top navigation"],
-                        ["side", "Side navigation"],
-                      ].map(([value, label]) => (
-                        <label key={value} className="navigation-choice">
-                          <input
-                            type="radio"
-                            name="navigation-layout"
-                            value={value}
-                            checked={layout === value}
-                            onChange={(event) => {
-                              const trigger = event.currentTarget
-                                .closest(".application-account")
-                                ?.querySelector(".disclosure-trigger");
-                              trigger?.focus({ preventScroll: true });
-                              close();
-                              setLayout(value);
-                            }}
-                          />
-                          <span className="navigation-choice__card">
-                            <span
-                              className={`navigation-miniature navigation-miniature--${value}`}
-                              aria-hidden="true"
-                            >
-                              <i />
-                              <b />
-                              <em />
-                            </span>
-                            <span className="navigation-choice__caption">
-                              {t(label)}
-                              <Check size={14} aria-hidden="true" />
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                    </fieldset>
-                    <nav aria-label={t("More navigation")}>
-                      {["student", "client"].includes(session.user.role) && (
-                        <Link to="/profile" onClick={close}>
-                          <UserRound size={21} aria-hidden="true" />
-                          <span>{t("My profile")}</span>
-                        </Link>
-                      )}
-                      {renderLinks(close, routeLinks.slice(5))}
-                    </nav>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        close();
-                        logout();
-                        navigate("/", { replace: true });
-                      }}
-                    >
-                      <LogOut size={17} aria-hidden="true" />
-                      {t("Sign out")}
-                    </button>
-                  </div>
-                )}
-              </Dropdown>
+                    )}
+                  </Dropdown>
+                </>
+              )}
               <button
                 className={`application-navigation__mobile-toggle${landingHeader ? " public-mobile-menu" : ""}`}
                 type="button"
@@ -351,14 +421,17 @@ export default function ApplicationNavigation({ children }) {
           <Modal
             open={drawerOpen}
             onClose={() => setDrawer(null)}
-            title={t("Main navigation")}
+            title={t(navigationLabel)}
             closeOnBackdrop
             className="application-drawer"
           >
-            <nav aria-label={t("Main navigation")}>
+            <nav aria-label={t(navigationLabel)}>
               {renderLinks(
                 () => setDrawer(null),
-                [...links.filter((item) => item.to !== "/help"), helpLink],
+                profileSettings?.items ?? [
+                  ...links.filter((item) => item.to !== "/help"),
+                  helpLink,
+                ],
               )}
             </nav>
           </Modal>

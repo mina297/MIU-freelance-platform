@@ -1,5 +1,19 @@
 # Member 5 — Profiles, Reviews and Support integration
 
+## Integrated freelancer settings — 3 December 2026
+
+Student Profile settings now swaps the local profile tabs/content for eight
+settings sections using `?settings=…`; Back to Profile restores the previous tab.
+The existing sidebar/top navigation temporarily shows settings destinations instead
+of workspace links, with no horizontal settings strip. Back restores the normal
+links. The existing editor is reused in embedded account
+and professional modes; `/profile/edit` remains compatible and clients retain
+their current flow. Experience and education extend the existing public edit
+allowlist. Private contacts/preferences live separately, never in public profiles.
+See [Freelancer Settings](../../../../docs/06-MODULES/FREELANCER_SETTINGS.md) for
+storage, ownership, security and simulation boundaries. This supersedes the student
+settings-button destination and missing-experience-editor notes below.
+
 ## Owner profile and student reference design — 26 November 2026
 
 Presentation follow-up groups the existing student profile shell into a padded
