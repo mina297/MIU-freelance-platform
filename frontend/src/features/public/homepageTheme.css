@@ -19,8 +19,8 @@
   z-index: 100;
   padding: 12px 20px;
   border-radius: 12px;
-  background: #fff;
-  color: #35212c;
+  background: var(--theme-surface);
+  color: var(--theme-text);
 }
 .homepage-skip-link:focus {
   top: 12px;
@@ -71,7 +71,7 @@
   color: var(--home-secondary);
 }
 :root[data-theme="dark"] .landing-mode-toggle button[aria-pressed="true"] {
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 :root[data-theme="dark"] .landing-category-option[aria-pressed="true"] {
   color: var(--home-accent);
@@ -206,8 +206,8 @@
   border-color: var(--theme-accent-border);
 }
 :root[data-theme="dark"] .landing-status {
-  color: #a0e2ba;
-  background: #213b30;
+  color: var(--theme-success-text);
+  background: var(--theme-success-surface);
 }
 :root[data-theme="dark"] .landing-save {
   color: var(--home-accent);
@@ -233,10 +233,10 @@
   box-shadow: 0 0 0 5px var(--theme-accent-canvas);
 }
 :root[data-theme="dark"] .landing-rating > span {
-  color: #f4c66b;
+  color: var(--theme-rating);
 }
 :root[data-theme="dark"] .landing-trust-point > .landing-icon {
-  background: var(--brand-red-tint);
+  background: var(--theme-accent-surface);
 }
 :root[data-theme="dark"] .landing-button {
   color: var(--home-accent);
@@ -245,7 +245,7 @@
   box-shadow: none;
 }
 :root[data-theme="dark"] .landing-button.primary {
-  color: #fff;
+  color: var(--theme-on-primary);
   background: var(--brand-red);
   border-color: var(--brand-red);
 }

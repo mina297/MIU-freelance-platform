@@ -1,8 +1,8 @@
 .student-profile-page {
   --profile-surface: var(--theme-surface, var(--surface-raised, #fff));
   --profile-canvas: var(--theme-canvas, #f8f7f4);
-  --profile-scene-highlight: #f4efe6;
-  --profile-soft: #f4efe6;
+  --profile-scene-highlight: var(--theme-subtle-surface);
+  --profile-soft: var(--theme-subtle-surface);
   background:
     radial-gradient(
       ellipse at 0% 5%,
@@ -95,7 +95,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #268452;
+  background: var(--theme-success-text);
   flex-shrink: 0;
 }
 .profile-accent {
@@ -112,7 +112,7 @@
   align-items: center;
   justify-content: center;
   gap: 9px;
-  border: 1px solid var(--theme-accent, #b91c2b);
+  border: 1px solid var(--theme-primary);
   color: var(--theme-accent, #b91c2b);
   background: var(--theme-surface, #fff);
   border-radius: 999px;
@@ -130,8 +130,11 @@
   flex-shrink: 0;
 }
 .profile-action--primary {
-  background: var(--theme-accent, #b91c2b);
-  color: var(--theme-accent-contrast, #fff);
+  background: var(--theme-primary);
+  color: var(--theme-on-primary);
+}
+:root[data-theme="dark"] .profile-action:not(.profile-action--primary) {
+  color: var(--theme-text);
 }
 .profile-action:active {
   transform: scale(0.97);
@@ -373,17 +376,6 @@
     var(--brand-red) 28%,
     var(--profile-canvas)
   );
-}
-:root:not([data-theme="dark"]) .student-profile-page {
-  --theme-accent: var(--brand-red);
-  --theme-accent-surface: var(--profile-soft);
-  --theme-hover: var(--profile-soft);
-  --theme-subtle-surface: #f4f1eb;
-  --surface-muted: #f4f1eb;
-  --color-surface-muted: #f4f1eb;
-  --color-miu-red-tint: var(--profile-soft);
-  --theme-divider: #dedad4;
-  --theme-muted-text: #706c65;
 }
 @media (max-width: 600px) {
   .student-profile-shell {

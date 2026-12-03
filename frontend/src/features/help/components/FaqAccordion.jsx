@@ -21,7 +21,7 @@ export default function FaqAccordion({ items }) {
   }
 
   return (
-    <ul className="divide-y divide-[#e5e7eb] overflow-hidden rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)]">
+    <ul className="divide-y divide-border-soft overflow-hidden rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)]">
       {items.map((item) => {
         const open = openId === item.id;
         return (

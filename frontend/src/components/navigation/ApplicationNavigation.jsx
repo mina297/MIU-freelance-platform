@@ -38,6 +38,7 @@ import "./application-navigation.css";
 import "./publicHeaderAppearance.css";
 import "./applicationHeaderAppearance.css";
 import useScrollHeader from "./useScrollHeader.js";
+import AccountAvatar from "./AccountAvatar.jsx";
 
 function iconFor(path) {
   if (path === "/help") return HelpCircle;
@@ -244,30 +245,12 @@ export default function ApplicationNavigation({ children }) {
                   )}
                 </Dropdown>
               </div>
-              {["student", "client"].includes(session.user.role) && (
-                <Link
-                  to="/profile"
-                  className="application-profile-link"
-                  aria-label={t("My profile")}
-                  title={t("My profile")}
-                >
-                  <span className="application-avatar" aria-hidden="true">
-                    {session.user.displayName.trim().slice(0, 1)}
-                  </span>
-                </Link>
-              )}
               <Dropdown
                 key={location.key}
                 className={`application-account${landingHeader ? " public-account-menu" : ""}`}
                 label={
                   <>
-                    {["student", "client"].includes(session.user.role) ? (
-                      <UserRound size={20} aria-hidden="true" />
-                    ) : (
-                      <span className="application-avatar" aria-hidden="true">
-                        {session.user.displayName.trim().slice(0, 1)}
-                      </span>
-                    )}
+                    <AccountAvatar user={session.user} />
                     <span className="application-account__label">
                       {t("Account menu")}
                     </span>
@@ -277,9 +260,7 @@ export default function ApplicationNavigation({ children }) {
                 {(close) => (
                   <div className="application-account__content">
                     <div className="application-account__identity">
-                      <span className="application-avatar" aria-hidden="true">
-                        {session.user.displayName.trim().slice(0, 1)}
-                      </span>
+                      <AccountAvatar user={session.user} />
                       <div>
                         <small>{t("My workspace")}</small>
                         <strong>{session.user.displayName}</strong>
@@ -324,6 +305,12 @@ export default function ApplicationNavigation({ children }) {
                       ))}
                     </fieldset>
                     <nav aria-label={t("More navigation")}>
+                      {["student", "client"].includes(session.user.role) && (
+                        <Link to="/profile" onClick={close}>
+                          <UserRound size={21} aria-hidden="true" />
+                          <span>{t("My profile")}</span>
+                        </Link>
+                      )}
                       {renderLinks(close, routeLinks.slice(5))}
                     </nav>
                     <button

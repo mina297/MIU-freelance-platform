@@ -226,7 +226,7 @@
   place-items: center;
 }
 .cd-dialog::backdrop {
-  background: #1116;
+  background: var(--theme-scrim);
 }
 .cd-dialog button:focus-visible,
 .cd-dialog textarea:focus-visible,

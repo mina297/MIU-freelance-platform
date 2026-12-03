@@ -43,7 +43,7 @@ export default function StarRatingInput({
               })}
               name={name}
               className={`size-10 text-2xl leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red ${
-                selected ? "text-star" : "text-[#d1d5db]"
+                selected ? "text-star" : "text-[color:var(--theme-border)]"
               } disabled:opacity-50`}
               onClick={() => onChange(star)}
             >

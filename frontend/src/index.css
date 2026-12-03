@@ -5,20 +5,20 @@
   --color-miu-red-dark: var(--brand-red-hover, #8f1420);
   --color-miu-red-light: var(--brand-red-soft, #fbe0e3);
   --color-miu-red-tint: var(--brand-red-tint, #fdf2f3);
-  --color-miu-black: #35212c;
+  --color-miu-black: var(--theme-text);
 
-  --color-surface-page: #efe9ed;
-  --color-surface-muted: #f5eff3;
-  --color-border-soft: #c7b3bf;
-  --color-border-control: #9f8191;
-  --color-ink-secondary: #6a5864;
+  --color-surface-page: var(--theme-canvas);
+  --color-surface-muted: var(--theme-subtle-surface);
+  --color-border-soft: var(--theme-divider);
+  --color-border-control: var(--theme-border);
+  --color-ink-secondary: var(--theme-secondary-text);
   --radius-panel: 1.25rem;
 
-  --color-success: #1e8e3e;
-  --color-info: #2563eb;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-star: #f5b301;
+  --color-success: var(--theme-success-text);
+  --color-info: var(--theme-info-text);
+  --color-warning: var(--theme-warning-text);
+  --color-danger: var(--theme-danger-text);
+  --color-star: var(--theme-rating);
 
   --font-sans: "Inter", sans-serif;
   --font-display: "Playfair Display", serif;
