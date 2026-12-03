@@ -1,6 +1,7 @@
 import { ownsProfile } from "./utils/profileOwnership.js";
 import { readProfileLocalData } from "./utils/profileLocalStorage.js";
 import { emailError } from "../auth/mockAuth.js";
+import { saveProfileEdit } from "./utils/profileEditStorage.js";
 
 export const SETTINGS_KEY = "miu.freelancer-settings.v1";
 export const settingsTabs = [
@@ -43,11 +44,11 @@ export const notificationGroupIds = {
 };
 // Only pages with multiple content headings get an expandable navigation item.
 export const settingsSectionHeadings = {
-  account: [{ id: "account-contact", label: "Contact and personal details" }],
-  professional: [
-    { id: "professional-completion", label: "Profile completion" },
-    { id: "professional-portfolio", label: "Portfolio" },
+  account: [
+    { id: "account-completion", label: "Profile completion" },
+    { id: "account-contact", label: "Contact and personal details" },
   ],
+  professional: [{ id: "professional-portfolio", label: "Portfolio" }],
   security: [
     { id: "security-password", label: "Change password" },
     { id: "security-preferences", label: "Security preferences" },
@@ -72,6 +73,116 @@ export const settingsSectionHeadings = {
     { id: "management-actions", label: "Account actions · simulation" },
   ],
 };
+
+// Demo completeness uses saved, non-sensitive fields only; weights total 100.
+export function getProfileCompletion(profile, account) {
+  const hasText = (value) => typeof value === "string" && Boolean(value.trim());
+  const fields = [
+    {
+      label: "Phone number",
+      action: "Add phone number",
+      weight: 20,
+      complete: hasText(account.phone),
+      section: "account",
+      target: "account-phone",
+    },
+    {
+      label: "Profile photo",
+      action: "Add profile photo",
+      weight: 10,
+      complete: hasText(profile.profileImage),
+      section: "account",
+      target: "profile-photo",
+    },
+    {
+      label: "Display name",
+      action: "Add your name",
+      weight: 10,
+      complete: hasText(profile.displayName),
+      section: "account",
+      target: "firstName",
+    },
+    {
+      label: "Professional headline",
+      action: "Add professional headline",
+      weight: 10,
+      complete: hasText(profile.headline),
+      section: "professional",
+      target: "headline",
+    },
+    {
+      label: "Short bio",
+      action: "Add short bio",
+      weight: 10,
+      complete: hasText(profile.shortBio),
+      section: "professional",
+      target: "shortBio",
+    },
+    {
+      label: "Skills",
+      action: "Add skills",
+      weight: 10,
+      complete: Boolean(profile.skills?.length),
+      section: "professional",
+      target: "skillsText",
+    },
+    {
+      label: "Languages",
+      action: "Add languages",
+      weight: 5,
+      complete: Boolean(profile.languages?.length),
+      section: "professional",
+      target: "languagesText",
+    },
+    {
+      label: "Location",
+      action: "Add your location",
+      weight: 5,
+      complete: hasText(account.country) && hasText(account.city),
+      section: "account",
+      target: "account-city",
+    },
+    {
+      label: "Availability",
+      action: "Add availability",
+      weight: 5,
+      complete: hasText(profile.availability),
+      section: "professional",
+      target: "availability",
+    },
+    {
+      label: "Field of study",
+      action: "Add field of study",
+      weight: 5,
+      complete: hasText(profile.fieldOfStudy),
+      section: "professional",
+      target: "fieldOfStudy",
+    },
+    {
+      label: "Experience",
+      action: "Add experience",
+      weight: 5,
+      complete: hasText(profile.experience),
+      section: "professional",
+      target: "experience",
+    },
+    {
+      label: "Hourly rate (EGP)",
+      action: "Add hourly rate",
+      weight: 5,
+      complete: Number(profile.rateEGP) > 0,
+      section: "professional",
+      target: "rateEGP",
+    },
+  ];
+  return {
+    fields,
+    percentage: fields.reduce(
+      (total, field) => total + (field.complete ? field.weight : 0),
+      0,
+    ),
+  };
+}
 export const privacyLabels = {
   publicProfile: "Public profile",
   showRate: "Show hourly rate",
@@ -259,6 +370,61 @@ export function saveSettingsSection(session, section, value) {
   all[id] = { ...all[id], version: 1, [section]: next };
   window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(all));
   return next;
+}
+export const accountIdentityKeys = [
+  "username",
+  "country",
+  "city",
+  "dateOfBirth",
+];
+export const accountContactKeys = ["email", "phone"];
+export function saveAccountFields(session, fields) {
+  const current = loadSettings(session?.user?.id).account;
+  const safeFields = Object.fromEntries(
+    Object.keys(defaultSettings().account)
+      .filter((key) => Object.hasOwn(fields, key))
+      .map((key) => [key, fields[key]]),
+  );
+  return saveSettingsSection(session, "account", { ...current, ...safeFields });
+}
+export function saveAccountIdentity(session, profilePatch, identityFields) {
+  const storage = window.localStorage;
+  const current = loadSettings(session?.user?.id).account;
+  const previousSettings = storage.getItem(SETTINGS_KEY);
+  const fields = Object.fromEntries(
+    accountIdentityKeys.map((key) => [key, identityFields[key]]),
+  );
+  const saved = saveAccountFields(session, fields);
+  try {
+    const locationChanged =
+      saved.city !== current.city || saved.country !== current.country;
+    saveProfileEdit(
+      session.user.id,
+      {
+        ...profilePatch,
+        ...(locationChanged
+          ? {
+              location: [saved.city.trim(), saved.country.trim()]
+                .filter(Boolean)
+                .join(", "),
+            }
+          : {}),
+      },
+      session,
+    );
+  } catch (error) {
+    // The small private write must not survive a failed photo/profile write.
+    try {
+      if (previousSettings === null) storage.removeItem(SETTINGS_KEY);
+      else storage.setItem(SETTINGS_KEY, previousSettings);
+    } catch {
+      throw new Error(
+        "Could not finish saving all changes. Reload your saved details before retrying.",
+      );
+    }
+    throw error;
+  }
+  return saved;
 }
 // Public presentation reads only privacy flags, never private account details.
 export function publicProfileVisibility(profileId) {

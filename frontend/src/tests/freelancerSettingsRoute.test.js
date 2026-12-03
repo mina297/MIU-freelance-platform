@@ -47,6 +47,13 @@ test("settings reuse the owner profile shell and default to account information 
     assert.match(normal, /application-navigation__tools/);
     assert.match(normal, /class="disclosure application-account/);
     assert.doesNotMatch(normal, /data-profile-settings/);
+    const accountHtml = render("/profile?settings=account");
+    assert.match(accountHtml, /Profile &amp; Identity/);
+    assert.match(accountHtml, /Contact and personal details/);
+    assert.doesNotMatch(accountHtml, /id="profile-tab-(identity|contact)"/);
+    assert.match(accountHtml, /account-photo-picker/);
+    assert.match(accountHtml, /Upload new/);
+    assert.doesNotMatch(accountHtml, /Drag and drop files here/);
     const notificationSettings = render("/profile?settings=notifications");
     const notificationContent = notificationSettings
       .split('id="profile-panel-notifications"')[1]
@@ -71,10 +78,7 @@ test("settings reuse the owner profile shell and default to account information 
       notificationSettings,
       /class="settings-section-link" data-settings-parent="notifications"/,
     );
-    assert.doesNotMatch(
-      notificationSettings,
-      /settings-section-link__toggle/,
-    );
+    assert.doesNotMatch(notificationSettings, /settings-section-link__toggle/);
     for (const id of [
       "notification-projects",
       "notification-messages",
@@ -151,7 +155,7 @@ test("settings reuse the owner profile shell and default to account information 
         ),
       );
     }
-    assert.doesNotMatch(
+    assert.match(
       render("/profile?settings=account"),
       /data-settings-parent="account"/,
     );

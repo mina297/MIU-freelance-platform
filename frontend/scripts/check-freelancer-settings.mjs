@@ -72,8 +72,11 @@ try {
   );
   let sequence = 0;
   const pending = new Map();
+  let fileChooser;
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
+    if (message.method === "Page.fileChooserOpened")
+      fileChooser = message.params;
     if (message.method === "Runtime.exceptionThrown")
       errors.push(message.params.exceptionDetails.text);
     if (!pending.has(message.id)) return;
@@ -125,6 +128,7 @@ try {
       "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
     );
   const click = async (selector) => {
+    await openEditorFor(selector);
     if (
       !(await evaluate(
         `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
@@ -139,11 +143,18 @@ try {
     await settle();
   };
   const input = async (selector, value) => {
+    await openEditorFor(selector);
     await evaluate(
       `(()=>{const node=document.querySelector(${JSON.stringify(selector)});const proto=node.tagName==='SELECT'?HTMLSelectElement.prototype:node.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(node,${JSON.stringify(value)});node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`,
     );
     await settle();
   };
+  async function openEditorFor(selector) {
+    await evaluate(
+      `(()=>{const node=document.querySelector(${JSON.stringify(selector)});if(node?.closest('fieldset[disabled]')) (node.closest('form')?.querySelector('.settings-edit-button') || node.closest('.settings-card')?.querySelector('.settings-edit-button'))?.click();})()`,
+    );
+    await settle();
+  }
   const selectTab = async (id) => {
     if (await evaluate("innerWidth<1280")) {
       await click(".application-navigation__mobile-toggle");
@@ -202,6 +213,9 @@ try {
   );
   await click(".profile-hero__actions button:last-child");
   await wait("Boolean(document.querySelector('.freelancer-settings'))");
+  await wait(
+    "document.querySelectorAll('.application-navigation__links [data-settings-section]').length===8",
+  );
   assert.equal(
     await evaluate(
       "document.querySelectorAll('.application-navigation__links [data-settings-section]').length",
@@ -216,7 +230,7 @@ try {
   );
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('.freelancer-settings [role=tablist]').length",
+      "document.querySelectorAll('.freelancer-settings [role=tablist][aria-label=\"Settings sections\"]').length",
     ),
     0,
   );
@@ -239,15 +253,39 @@ try {
   await screenshot("notification-headings-below");
   await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 8 });
   await evaluate("new Promise(resolve=>setTimeout(resolve,50))");
-  assert.equal(await evaluate("document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')"), "true", "brief pointer departures must not close the list");
-  await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...notificationHover });
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')",
+    ),
+    "true",
+    "brief pointer departures must not close the list",
+  );
+  await call("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    ...notificationHover,
+  });
   await evaluate("new Promise(resolve=>setTimeout(resolve,450))");
-  assert.equal(await evaluate("document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')"), "true", "returning to the list cancels the pending close");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')",
+    ),
+    "true",
+    "returning to the list cancels the pending close",
+  );
   await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 8 });
-  await wait("document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')==='false'");
-  const notificationReenter = await evaluate("(()=>{const rect=document.querySelector('.application-navigation__links [data-settings-section=notifications]').getBoundingClientRect();return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};})()");
-  await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...notificationReenter });
-  await wait("document.querySelectorAll('.application-navigation .settings-heading-menu a').length===5");
+  await wait(
+    "document.querySelector('.application-navigation__links [data-settings-section=notifications]').getAttribute('aria-expanded')==='false'",
+  );
+  const notificationReenter = await evaluate(
+    "(()=>{const rect=document.querySelector('.application-navigation__links [data-settings-section=notifications]').getBoundingClientRect();return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};})()",
+  );
+  await call("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    ...notificationReenter,
+  });
+  await wait(
+    "document.querySelectorAll('.application-navigation .settings-heading-menu a').length===5",
+  );
   await click(
     '.application-navigation .settings-heading-menu a[href$="#notification-orders"]',
   );
@@ -297,7 +335,11 @@ try {
       continue;
     }
     for (const heading of headings) {
-      await call("Input.dispatchMouseEvent", {type:"mouseMoved",x:700,y:8});
+      await call("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: 700,
+        y: 8,
+      });
       await evaluate("document.querySelector('[data-settings-title]').focus()");
       await settle();
       const anchor = await evaluate(
@@ -314,6 +356,117 @@ try {
     }
   }
   await selectTab("account");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.settings-account').firstElementChild.id",
+    ),
+    "account-completion",
+  );
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('#professional-completion'))",
+    ),
+    false,
+  );
+  const completionPoint = await evaluate(
+    "(()=>{const r=document.querySelector('#account-completion').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()",
+  );
+  await call("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    ...completionPoint,
+  });
+  await wait("!document.querySelector('.settings-completion-details').hidden");
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('.settings-completion-details li').length",
+    ),
+    12,
+  );
+  assert.ok(
+    await evaluate(
+      "document.querySelectorAll('.settings-completion-details li[data-complete=true]').length>0 && document.querySelectorAll('.settings-completion-details li[data-complete=false]').length>0",
+    ),
+  );
+  await screenshot("profile-completion-checklist");
+  assert.ok(
+    await evaluate(
+      "(()=>{const card=document.querySelector('#account-completion').getBoundingClientRect(); const panel=document.querySelector('.settings-completion-details').getBoundingClientRect();return Math.abs(card.right-panel.right)<3;})()",
+    ),
+    "checklist aligns to the right",
+  );
+  assert.equal(
+    await evaluate(
+      "getComputedStyle(document.querySelector('.settings-completion-details')).scrollbarWidth",
+    ),
+    "none",
+  );
+  await click(".settings-completion-card__next");
+  await wait("document.activeElement?.id==='account-phone'");
+  assert.equal(
+    await evaluate("document.querySelector('#account-phone').readOnly"),
+    false,
+  );
+  await click("#account-contact .settings-actions button[type=button]");
+  await evaluate(
+    "document.querySelector('.settings-completion-card h3 button').focus()",
+  );
+  await click(".settings-completion-card h3 button");
+  await call("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+  });
+  await call("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    key: "Escape",
+    code: "Escape",
+  });
+  await wait("document.querySelector('.settings-completion-details').hidden");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.account-photo-picker__camera').disabled",
+    ),
+    false,
+  );
+  await call("Page.setInterceptFileChooserDialog", { enabled: true });
+  await call("Runtime.evaluate", {
+    expression:
+      "document.querySelector('.account-photo-picker__camera').click()",
+    userGesture: true,
+  });
+  await settle();
+  assert.ok(
+    fileChooser?.backendNodeId,
+    "camera opens the native file chooser directly from viewing mode",
+  );
+  assert.ok(
+    await evaluate(
+      "Boolean(document.querySelector('.settings-account-header-actions'))",
+    ),
+    "camera enters edit mode",
+  );
+  const testPhoto = resolve(output, "camera-test.png");
+  await writeFile(
+    testPhoto,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  );
+  await call("DOM.setFileInputFiles", {
+    backendNodeId: fileChooser.backendNodeId,
+    files: [testPhoto],
+  });
+  await wait(
+    "document.querySelector('.account-photo-picker__image')?.src.startsWith('data:image/png')",
+  );
+  await click(".settings-account-header-actions button[type=button]");
+  assert.ok(
+    await evaluate(
+      "Boolean(document.querySelector('.account-photo-picker__row > .settings-edit-button'))",
+    ),
+  );
+  await call("Page.setInterceptFileChooserDialog", { enabled: false });
   await input("#firstName", "Settings");
   await call("Emulation.setDeviceMetricsOverride", {
     width: 1440,
@@ -358,7 +511,7 @@ try {
     "Settings Student",
   );
   await click(
-    "#profile-panel-account .settings-profile-editor form > div:last-child button[type=button]",
+    "#profile-panel-account .settings-account-header-actions button[type=button]",
   );
   assert.equal(
     await evaluate("document.querySelector('#firstName').value"),
@@ -481,10 +634,7 @@ try {
     [],
     "saving a switch must not publish draft payment methods",
   );
-  await input(
-    "#profile-panel-payments form > .miu-field select",
-    "sample-card",
-  );
+  await input("#profile-panel-payments form .miu-field select", "sample-card");
   await submit("#profile-panel-payments form");
   assert.deepEqual(
     await evaluate(
@@ -615,6 +765,65 @@ try {
     }
     await selectTab("account");
     await screenshot(`account-light-en-${width}`);
+    assert.equal(
+      await evaluate("Boolean(document.querySelector('#profile-tab-contact'))"),
+      false,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('#profile-panel-contact').hidden"),
+      false,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('#account-email').readOnly"),
+      true,
+    );
+    assert.equal(
+      await evaluate(
+        "Boolean(document.querySelector('#account-contact .settings-actions'))",
+      ),
+      false,
+    );
+    await click(".settings-contact-edit");
+    assert.equal(
+      await evaluate(
+        "document.querySelector('#account-email').readOnly || document.querySelector('#account-phone').readOnly",
+      ),
+      false,
+    );
+    const previousPhone = await evaluate(
+      "document.querySelector('#account-phone').value",
+    );
+    await input("#account-phone", "+201000000001");
+    await click("#account-contact .settings-actions button[type=button]");
+    assert.equal(
+      await evaluate("document.querySelector('#account-phone').value"),
+      previousPhone,
+    );
+    if (width === 1440) {
+      await click(".settings-contact-edit");
+      await input("#account-email", "contact.request@miuegypt.edu.eg");
+      await input("#account-phone", "+201000000002");
+      await submit("#account-contact form");
+      assert.equal(
+        await evaluate("document.querySelector('#account-email').readOnly"),
+        true,
+      );
+      assert.equal(
+        await evaluate("document.querySelector('#account-email').value"),
+        "contact.request@miuegypt.edu.eg",
+      );
+      assert.equal(
+        await evaluate(
+          "Boolean(document.querySelector('#account-contact .settings-actions'))",
+        ),
+        false,
+      );
+    }
+    assert.ok(
+      await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),
+      "contact tab fits viewport",
+    );
+    await screenshot(`account-contact-light-en-${width}`);
     await selectTab("notifications");
     await screenshot(`notifications-light-en-${width}`);
     if (width === 390) {

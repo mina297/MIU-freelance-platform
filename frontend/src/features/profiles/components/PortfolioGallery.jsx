@@ -82,7 +82,7 @@ export default function PortfolioGallery({
                   onClick={() => onEditItem(item)}
                   className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-border-soft text-xs font-semibold text-miu-black hover:bg-surface-page"
                 >
-                  <Pencil className="size-3.5" aria-hidden="true" />
+                  <Pencil className="size-3.5 text-miu-red" aria-hidden="true" />
                   {t("Edit")}
                 </button>
               ) : null}
