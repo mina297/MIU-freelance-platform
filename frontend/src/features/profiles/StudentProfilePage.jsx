@@ -1,4 +1,11 @@
-import { useContext, useState, useSyncExternalStore } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useLanguage } from "../../i18n/LanguageContext.js";
 import { AuthContext } from "../../contexts/AuthContext.js";
 import { ApplicationShellContext } from "../../components/navigation/NavigationContext.js";
 import { ownsProfile } from "./utils/profileOwnership.js";
@@ -21,6 +28,8 @@ import ProfileTabs from "./components/ProfileTabs.jsx";
 import ReviewsSection from "./components/ReviewsSection.jsx";
 import { DEFAULT_STUDENT_PROFILE_ID } from "./constants.js";
 import { useStudentProfile } from "./hooks/useStudentProfile.js";
+import FreelancerSettings from "./FreelancerSettings.jsx";
+import { publicProfileVisibility } from "./freelancerSettingsModel.js";
 
 /** Student profile overview, portfolio, qualifications and review tabs. */
 export default function StudentProfilePage({
@@ -32,8 +41,14 @@ export default function StudentProfilePage({
   onViewPublicProfile,
   onLeaveReview,
   simulateDelay = true,
+  settingsSection,
+  onSettingsSectionChange,
+  onBackToProfile,
 }) {
   const auth = useContext(AuthContext);
+  const { t } = useLanguage();
+  const shellRef = useRef(null);
+  const wasSettingsOpen = useRef(false);
   const Content = useContext(ApplicationShellContext) ? "main" : "div";
   useSyncExternalStore(
     reviewStore.subscribe,
@@ -43,12 +58,25 @@ export default function StudentProfilePage({
   const [activeTabId, setActiveTabId] = useState(initialTabId || "about");
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
+  const [settingsVisited, setSettingsVisited] = useState(
+    Boolean(settingsSection),
+  );
   const { status, data } = useStudentProfile(studentId, {
     simulateDelay,
     refreshKey: reviewRefreshKey,
   });
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, studentId, "student");
+  const settingsOpen = isOwner && Boolean(settingsSection);
+  useEffect(() => {
+    if (settingsOpen)
+      shellRef.current?.querySelector("[data-settings-title]")?.focus();
+    else if (wasSettingsOpen.current)
+      shellRef.current
+        ?.querySelector(".profile-hero__actions button:last-child")
+        ?.focus();
+    wasSettingsOpen.current = settingsOpen;
+  }, [settingsOpen]);
 
   if (status === "loading") {
     return (
@@ -66,7 +94,32 @@ export default function StudentProfilePage({
     );
   }
 
-  const { profile, portfolioItems, reviews, completedProjects } = data;
+  const {
+    profile: originalProfile,
+    portfolioItems,
+    reviews,
+    completedProjects,
+  } = data;
+  const visibility = publicProfileVisibility(studentId);
+  if (!isOwner && !visibility.publicProfile) {
+    return (
+      <Content className="student-profile-page">
+        <div className="student-profile-shell">
+          <p role="status">
+            {t("This profile is private in this local preview.")}
+          </p>
+        </div>
+      </Content>
+    );
+  }
+  const profile = isOwner
+    ? originalProfile
+    : {
+        ...originalProfile,
+        rateEGP: visibility.showRate ? originalProfile.rateEGP : null,
+        availability: visibility.showOnline ? originalProfile.availability : "",
+        links: visibility.showContact ? originalProfile.links : [],
+      };
 
   function handleLeaveReview() {
     if (onLeaveReview) {
@@ -78,116 +131,146 @@ export default function StudentProfilePage({
 
   return (
     <Content className="student-profile-page">
-      <div className="student-profile-shell">
-        <ProfileHeader
-          profile={profile}
-          onViewPublicProfile={isOwner ? onViewPublicProfile : undefined}
-          onEditProfile={isOwner ? onEditProfile : undefined}
-          onContact={
-            isOwner
-              ? undefined
-              : (onContact ??
-                (() => {
-                  window.alert(
-                    "Contact is a mock integration callback. Messaging is owned by other modules.",
-                  );
-                }))
-          }
-          contactLabel={isOwner ? "Owner view" : "Contact"}
-        />
+      <div className="student-profile-shell" ref={shellRef}>
+        {!settingsOpen && (
+          <ProfileHeader
+            profile={profile}
+            onViewPublicProfile={isOwner ? onViewPublicProfile : undefined}
+            onEditProfile={
+              isOwner
+                ? () => {
+                    setSettingsVisited(true);
+                    onEditProfile?.();
+                  }
+                : undefined
+            }
+            onContact={
+              isOwner || !visibility.clientMessages
+                ? undefined
+                : (onContact ??
+                  (() => {
+                    window.alert(
+                      "Contact is a mock integration callback. Messaging is owned by other modules.",
+                    );
+                  }))
+            }
+            contactLabel={isOwner ? "Owner view" : "Contact"}
+          />
+        )}
 
-        <div className="student-profile-tabs">
-          <ProfileTabs activeTabId={activeTabId} onTabSelect={setActiveTabId} />
+        {isOwner &&
+          onSettingsSectionChange &&
+          (settingsVisited || settingsOpen) && (
+            <div hidden={!settingsOpen}>
+              <FreelancerSettings
+                profile={profile}
+                section={settingsSection || "account"}
+                onSectionChange={onSettingsSectionChange}
+                onBack={() => {
+                  setSettingsVisited(true);
+                  onBackToProfile?.();
+                }}
+                onProfileSaved={() => setReviewRefreshKey((key) => key + 1)}
+              />
+            </div>
+          )}
+        <div hidden={settingsOpen} key={reviewRefreshKey}>
+          <div className="student-profile-tabs">
+            <ProfileTabs
+              activeTabId={activeTabId}
+              onTabSelect={setActiveTabId}
+            />
+          </div>
+          {activeTabId === "about" && (
+            <div
+              role="tabpanel"
+              id="profile-panel-about"
+              aria-labelledby="profile-tab-about"
+            >
+              <StudentProfileOverview
+                profile={profile}
+                studentId={studentId}
+                isOwner={isOwner}
+                reviews={reviews}
+                onSelectTab={setActiveTabId}
+              />
+            </div>
+          )}
+          {activeTabId === "skills" && (
+            <div
+              role="tabpanel"
+              id="profile-panel-skills"
+              aria-labelledby="profile-tab-skills"
+            >
+              <SkillsCard skills={profile.skills} />
+            </div>
+          )}
+          {activeTabId === "experience" && (
+            <div
+              role="tabpanel"
+              id="profile-panel-experience"
+              aria-labelledby="profile-tab-experience"
+            >
+              <ExperienceCard profile={profile} />
+            </div>
+          )}
+          {activeTabId === "education" && (
+            <div
+              role="tabpanel"
+              id="profile-panel-education"
+              aria-labelledby="profile-tab-education"
+            >
+              <EducationCard profile={profile} />
+            </div>
+          )}
+
+          {activeTabId === "portfolio" ? (
+            <div
+              role="tabpanel"
+              id="profile-panel-portfolio"
+              aria-labelledby="profile-tab-portfolio"
+            >
+              <PortfolioSection
+                key={studentId}
+                studentId={studentId}
+                items={portfolioItems}
+                isOwner={isOwner}
+              />
+            </div>
+          ) : null}
+
+          {activeTabId === "reviews" ? (
+            <div
+              role="tabpanel"
+              id="profile-panel-reviews"
+              aria-labelledby="profile-tab-reviews"
+            >
+              <ReviewsSection
+                ratingSummary={profile.ratingSummary}
+                reviews={reviews}
+                isOwner={isOwner}
+                onLeaveReview={
+                  !isOwner && reviewClientAllowed(auth?.session)
+                    ? handleLeaveReview
+                    : undefined
+                }
+              />
+            </div>
+          ) : null}
+
+          {activeTabId === "completed-jobs" ? (
+            <div
+              role="tabpanel"
+              id="profile-panel-completed-jobs"
+              aria-labelledby="profile-tab-completed-jobs"
+            >
+              <CompletedJobsSection
+                projects={completedProjects}
+                isOwner={isOwner}
+              />
+            </div>
+          ) : null}
         </div>
-        {activeTabId === "about" && (
-          <div
-            role="tabpanel"
-            id="profile-panel-about"
-            aria-labelledby="profile-tab-about"
-          >
-            <StudentProfileOverview
-              profile={profile}
-              studentId={studentId}
-              isOwner={isOwner}
-              reviews={reviews}
-              onSelectTab={setActiveTabId}
-            />
-          </div>
-        )}
-        {activeTabId === "skills" && (
-          <div
-            role="tabpanel"
-            id="profile-panel-skills"
-            aria-labelledby="profile-tab-skills"
-          >
-            <SkillsCard skills={profile.skills} />
-          </div>
-        )}
-        {activeTabId === "experience" && (
-          <div
-            role="tabpanel"
-            id="profile-panel-experience"
-            aria-labelledby="profile-tab-experience"
-          >
-            <ExperienceCard />
-          </div>
-        )}
-        {activeTabId === "education" && (
-          <div
-            role="tabpanel"
-            id="profile-panel-education"
-            aria-labelledby="profile-tab-education"
-          >
-            <EducationCard profile={profile} />
-          </div>
-        )}
-
-        {activeTabId === "portfolio" ? (
-          <div
-            role="tabpanel"
-            id="profile-panel-portfolio"
-            aria-labelledby="profile-tab-portfolio"
-          >
-            <PortfolioSection
-              key={studentId}
-              studentId={studentId}
-              items={portfolioItems}
-              isOwner={isOwner}
-            />
-          </div>
-        ) : null}
-
-        {activeTabId === "reviews" ? (
-          <div
-            role="tabpanel"
-            id="profile-panel-reviews"
-            aria-labelledby="profile-tab-reviews"
-          >
-            <ReviewsSection
-              ratingSummary={profile.ratingSummary}
-              reviews={reviews}
-              isOwner={isOwner}
-              onLeaveReview={
-                !isOwner && reviewClientAllowed(auth?.session)
-                  ? handleLeaveReview
-                  : undefined
-              }
-            />
-          </div>
-        ) : null}
-
-        {activeTabId === "completed-jobs" ? (
-          <div
-            role="tabpanel"
-            id="profile-panel-completed-jobs"
-            aria-labelledby="profile-tab-completed-jobs"
-          >
-            <CompletedJobsSection
-              projects={completedProjects}
-              isOwner={isOwner}
-            />
-          </div>
-        ) : null}
       </div>
 
       <ReviewFormModal

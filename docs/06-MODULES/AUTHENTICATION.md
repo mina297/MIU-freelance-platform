@@ -8,6 +8,18 @@ tags: [MIU, authentication, accounts]
 
 # Authentication Module
 
+## Owner settings security — 3 December 2026
+
+Student profile settings reuse the existing local account store. The owner-only
+password change verifies the current demo credential, validates the replacement
+and confirmation, saves a new salted verifier and records a credential-free audit
+event. Wrong-current/invalid/inactive requests cannot change the stored credential.
+Current sign-in email is exposed through an active-owner-only safe selector.
+Email/phone changes in settings remain local requests and do not change sign-in
+or send verification. Two-factor and all-devices controls disclose their prototype
+limits; account deletion/deactivation only records a simulated request. Sessions
+remain memory-only. See [Freelancer Settings](FREELANCER_SETTINGS.md).
+
 ## Profile landing after authentication — 26 November 2026
 
 Current user direction sends Student and Client accounts to `/profile` after

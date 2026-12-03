@@ -8,6 +8,19 @@ tags: [MIU, React, frontend]
 
 # MIU Freelance Platform — Frontend Architecture
 
+### Student settings integration — 3 December 2026
+
+Student owner settings live within the existing profile route and shell, selected
+by `?settings=…`. Feature-local section drafts merge into versioned local browser
+records; public edits/portfolio reuse existing storage. AuthProvider exposes a safe
+current-owner contact selector and the existing account store's checked password
+change. ThemeProvider additionally accepts Light/Dark/System without a second
+theme implementation; explicit toggles leave System mode. Saved student appearance
+and language preferences restore on sign-in through shared providers. Before
+sign-in a fresh provider still defaults to light. See
+[Freelancer Settings](../06-MODULES/FREELANCER_SETTINGS.md) for persistence and
+frontend simulation boundaries; these supersede the earlier appearance-only notes.
+
 ### Local demo account store — 26 November 2026
 
 AuthProvider now consumes `features/auth/localAuthStore.js`. It validates versioned

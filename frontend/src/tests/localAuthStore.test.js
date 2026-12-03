@@ -28,6 +28,48 @@ const values = {
   confirmPassword: "Fictional123!",
 };
 
+test("owner password change validates the current credential and preserves the account on failure", async () => {
+  const storage = storageMock();
+  const store = createLocalAuthStore(mockUsers, storage);
+  const registered = await store.register(values);
+  const session = { status: "authenticated", user: registered.user };
+  const next = {
+    currentPassword: values.password,
+    password: "ChangedDemo456!",
+    confirmPassword: "ChangedDemo456!",
+  };
+  const before = storage.getItem(LOCAL_ACCOUNTS_KEY);
+  for (const patch of [
+    { currentPassword: "Wrong123!" },
+    { password: "weak", confirmPassword: "weak" },
+    { confirmPassword: "Mismatch123" },
+  ]) {
+    assert.equal(
+      (await store.changeOwnPassword(session, { ...next, ...patch })).ok,
+      false,
+    );
+    assert.equal(storage.getItem(LOCAL_ACCOUNTS_KEY), before);
+  }
+  assert.equal(
+    (await store.changeOwnPassword({ ...session, status: "expired" }, next)).ok,
+    false,
+  );
+  assert.equal((await store.changeOwnPassword(session, next)).ok, true);
+  const raw = storage.getItem(LOCAL_ACCOUNTS_KEY);
+  assert.ok(!raw.includes(next.password));
+  assert.ok(!raw.includes(values.password));
+  const reloaded = createLocalAuthStore(mockUsers, storage);
+  assert.equal(
+    (await reloaded.login({ email: values.email, password: values.password }))
+      .ok,
+    false,
+  );
+  assert.equal(
+    (await reloaded.login({ email: values.email, password: next.password })).ok,
+    true,
+  );
+});
+
 test("registration survives store recreation, normalizes duplicate emails and verifies passwords without storing plaintext", async () => {
   const storage = storageMock();
   const first = createLocalAuthStore(mockUsers, storage);

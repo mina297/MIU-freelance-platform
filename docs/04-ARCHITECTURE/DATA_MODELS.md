@@ -8,6 +8,25 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+### Freelancer settings records — 3 December 2026
+
+`miu.freelancer-settings.v1` contains student-ID-keyed records with `version: 1`
+and independent `account`, `notifications`, `privacy`, `payments`, `preferences`,
+`security` and `management` sections. Writes allowlist/validate each section,
+require an active student owner and merge current storage before saving.
+`account` stores private contact requests and personal preferences; none are
+copied to the public-profile model. `payments` holds only predefined fictional
+method IDs plus preferred ID and notification flag. No financial credentials.
+`management.request` is a simulated delete/deactivate request, not account status.
+Preferences hold supported language/appearance, time zone/date format and email
+communication. Security stores only UI preferences, never passwords or sessions.
+
+Existing profile-edit records add optional `experience`, `fieldOfStudy` and
+`yearLabel` public strings. Existing portfolio/account credential schemas remain
+unchanged. Own-password changes replace the existing salted local verifier and
+record a credential-free audit event. See
+[Freelancer Settings](../06-MODULES/FREELANCER_SETTINGS.md).
+
 ### Browser demo account records — 26 November 2026
 
 `miu.demo-accounts.v1` stores `{version: 1, users, credentials, settings, audit}`.

@@ -1,0 +1,389 @@
+.freelancer-settings {
+  min-width: 0;
+  padding-block: 24px;
+}
+.settings-heading,
+.settings-section-title,
+.settings-method,
+.settings-session,
+.settings-completion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.settings-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-inline: 4px;
+}
+.settings-heading h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.settings-section-title {
+  margin-block: 24px 18px;
+  color: var(--theme-text);
+}
+.settings-section-title > svg {
+  color: var(--theme-accent);
+  flex-shrink: 0;
+}
+.settings-section-title :is(h1, h2) {
+  font-size: 20px;
+  font-weight: 650;
+}
+.settings-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.settings-card {
+  margin: 0;
+  min-width: 0;
+}
+.settings-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+  margin-block-end: 16px;
+}
+.settings-card form {
+  display: grid;
+  gap: 18px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.settings-notice {
+  padding: 14px 18px;
+  background: var(--theme-subtle-surface);
+  border: 1px solid var(--theme-divider);
+  border-radius: 12px;
+  color: var(--theme-secondary-text);
+  font-size: 14px;
+  margin-block: 16px;
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.settings-actions .miu-button {
+  min-width: 110px;
+}
+.settings-toggles {
+  display: grid;
+}
+.settings-toggle {
+  padding-block: 14px;
+  border-block-end: 1px solid var(--theme-divider);
+}
+.settings-toggle:last-child {
+  border: 0;
+}
+.settings-toggle .miu-field {
+  margin: 0;
+}
+.settings-toggle--switch .miu-field__choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: 20px;
+  padding-block: 0;
+  font-weight: 600;
+}
+.settings-toggle--switch .miu-field__choice > span {
+  grid-column: 1;
+  grid-row: 1;
+}
+.settings-toggle--switch .miu-field__helper {
+  padding-inline-end: 64px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.settings-toggle--switch .settings-switch-control {
+  appearance: none;
+  -webkit-appearance: none;
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  background: var(--theme-border);
+  cursor: pointer;
+}
+.settings-toggle--switch .settings-switch-control::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--theme-on-primary);
+}
+.settings-toggle--switch .settings-switch-control:checked {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+.settings-toggle--switch .settings-switch-control:checked::before {
+  transform: translateX(18px);
+}
+[dir="rtl"] .settings-toggle--switch .settings-switch-control:checked::before {
+  transform: translateX(-18px);
+}
+.settings-method {
+  flex-wrap: wrap;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--theme-divider);
+}
+.settings-method > span {
+  flex: 1;
+  min-width: 120px;
+}
+.settings-method > .miu-field {
+  flex: 1;
+  min-width: 180px;
+}
+.settings-completion progress {
+  flex: 1;
+  width: 100%;
+  accent-color: var(--theme-accent);
+}
+.settings-session {
+  align-items: flex-start;
+  padding-block-end: 18px;
+}
+.settings-session p,
+.settings-danger p,
+.settings-card .profile-muted {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--theme-muted-text);
+}
+.settings-danger {
+  padding: 20px;
+  border: 1px solid var(--theme-accent-border);
+  border-radius: 16px;
+  background: var(--theme-danger-surface);
+}
+.settings-danger .settings-actions {
+  justify-content: flex-start;
+  margin-block-start: 16px;
+}
+.settings-error {
+  color: var(--theme-danger-text);
+  font-size: 14px;
+}
+.settings-success {
+  color: var(--theme-success-text);
+  font-size: 14px;
+}
+.settings-strength {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.settings-strength meter {
+  width: 140px;
+}
+.settings-profile-editor > div > form {
+  box-shadow: none;
+}
+.freelancer-settings [hidden] {
+  display: none !important;
+}
+.freelancer-settings :is(input, textarea) {
+  background-color: var(--theme-field);
+}
+.freelancer-settings textarea {
+  max-width: 100%;
+}
+.freelancer-settings .student-profile-tabs {
+  margin-block-start: 20px;
+}
+@media (max-width: 640px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-heading h1 {
+    font-size: 23px;
+  }
+  .settings-card {
+    padding: 18px;
+  }
+  .settings-danger {
+    padding: 14px;
+  }
+  .settings-heading > button {
+    width: 100%;
+  }
+}
+
+/* Security keeps password editing separate from preferences and session actions. */
+.freelancer-settings[data-settings-view="security"] {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-block-start: 8px;
+}
+.settings-security {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.settings-security .settings-card {
+  padding: 24px;
+}
+.settings-security .settings-card h3 {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+.settings-card-title h3 {
+  margin: 0;
+}
+.settings-card-title > svg {
+  flex-shrink: 0;
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: 12px;
+  color: var(--theme-accent);
+  background: var(--theme-accent-surface);
+}
+.settings-security form {
+  gap: 16px;
+}
+.settings-security .miu-field {
+  font-size: 13px;
+}
+.settings-security .miu-control {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.settings-security .profile-muted {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.settings-security :is(.settings-success, .settings-error) { font-size: 12px; line-height: 1.6; }
+.settings-security .settings-actions {
+  border-block-start: 1px solid var(--theme-divider);
+  padding-block-start: 16px;
+  margin-block-start: 4px;
+}
+.settings-security .miu-button {
+  font-size: 13px;
+  padding-inline: 14px;
+}
+.settings-security .settings-toggle {
+  padding-block: 12px;
+}
+.settings-security .miu-field__helper {
+  font-size: 12px;
+  line-height: 1.65;
+  padding-inline-end: 0;
+}
+.settings-password-field {
+  position: relative;
+  min-width: 0;
+}
+.settings-password-field .miu-control {
+  padding-inline-end: 50px;
+}
+.settings-password-reveal {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 27px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--theme-muted-text);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.settings-password-reveal:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: -4px;
+}
+.settings-password-reveal:disabled {
+  cursor: not-allowed;
+}
+.settings-security .settings-strength {
+  gap: 10px;
+  font-size: 12px;
+  color: var(--theme-muted-text);
+}
+.settings-security .settings-strength meter {
+  width: 96px;
+  height: 8px;
+}
+.settings-session-device {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--theme-subtle-surface);
+  border: 1px solid var(--theme-divider);
+  border-radius: 12px;
+  color: var(--theme-secondary-text);
+}
+.settings-security .settings-session {
+  gap: 12px;
+  padding-block-end: 20px;
+}
+.settings-security .settings-session strong {
+  display: block;
+  font-size: 14px;
+  margin-block-end: 6px;
+}
+.settings-security .settings-session p {
+  font-size: 12px;
+}
+.settings-instant-preferences {
+  display: grid;
+  gap: 12px;
+}
+.settings-session-logout {
+  width: 100%;
+}
+.settings-session-logout > svg {
+  flex-shrink: 0;
+}
+@media (min-width: 1100px) {
+  .settings-security {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .settings-security .settings-password-card {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 640px) {
+  .settings-security {
+    gap: 16px;
+  }
+  .settings-security .settings-card {
+    padding: 18px;
+  }
+  .settings-security .settings-actions .miu-button {
+    flex: 1;
+    min-width: 0;
+  }
+  .settings-password-card .settings-actions .miu-button--primary {
+    flex: 2;
+  }
+}

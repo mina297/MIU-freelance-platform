@@ -3,6 +3,44 @@ import { routeConfig } from "../../app/routeConfig.js";
 import { getRouteAccess, isActiveUser } from "../../features/auth/session.js";
 import { studentDashboardNavigation } from "../../features/dashboards/student/studentDashboardNavigation.js";
 import { clientDashboardNavigation } from "../../features/dashboards/client/clientDashboardNavigation.js";
+import { settingsTabs } from "../../features/profiles/freelancerSettingsModel.js";
+
+// Settings temporarily replace workspace destinations only for the active owner.
+export function studentSettingsNavigation(session, location) {
+  const params = new URLSearchParams(location.search);
+  if (
+    session.status !== "authenticated" ||
+    !isActiveUser(session.user) ||
+    session.user.role !== "student" ||
+    !params.has("settings") ||
+    params.get("view") === "public"
+  )
+    return null;
+  if (
+    !["/profile", `/students/${encodeURIComponent(session.user.id)}`].includes(
+      location.pathname,
+    )
+  )
+    return null;
+  const selected = settingsTabs.some(({ id }) => id === params.get("settings"))
+    ? params.get("settings")
+    : "account";
+  const profileQuery = new URLSearchParams(params);
+  profileQuery.delete("settings");
+  return {
+    selected,
+    backTo: `${location.pathname}${profileQuery.size ? `?${profileQuery}` : ""}`,
+    items: settingsTabs.map(({ id, label }) => {
+      const query = new URLSearchParams(params);
+      query.set("settings", id);
+      return {
+        to: `${location.pathname}?${query}`,
+        label,
+        settingsSection: id,
+      };
+    }),
+  };
+}
 
 export const NAVIGATION_STORAGE_KEY = "miu.navigation-layout";
 export function readNavigationLayout(storage) {
