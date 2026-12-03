@@ -244,7 +244,9 @@
   width: min(344px, calc(100vw - 32px));
   max-height: calc(100dvh - 110px);
   overflow-y: auto;
+  scrollbar-width: none;
 }
+.application-account .disclosure-panel::-webkit-scrollbar { display: none; }
 /* Account palette: identity, visual placement picker, secondary destinations. */
 .application-account__content { display: grid; gap: 16px; padding: 4px; overflow-wrap: anywhere; }
 .application-account__identity { display: flex; align-items: center; gap: 12px; padding: 4px 4px 16px; border-bottom: 1px solid var(--theme-divider); }
