@@ -177,7 +177,7 @@
   padding: 12px 18px;
   border-radius: 9999px;
   background: var(--public-action-background);
-  color: #fff;
+  color: var(--theme-on-primary);
   font-size: 14px;
   font-weight: 650;
   white-space: nowrap;

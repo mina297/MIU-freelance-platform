@@ -33,7 +33,7 @@ export default function RatingSummary({ ratingSummary }) {
           <p className="text-4xl font-bold text-miu-black">{t(label)}</p>
           <p className="mt-1 text-star" aria-hidden="true">
             {"★".repeat(filled)}
-            <span className="text-[#d1d5db]">{"★".repeat(empty)}</span>
+            <span className="text-[color:var(--theme-border)]">{"★".repeat(empty)}</span>
           </p>
           <p className="mt-1 text-sm text-ink-secondary">
             {count} {t("reviews")}

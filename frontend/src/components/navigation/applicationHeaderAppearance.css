@@ -50,7 +50,7 @@
   line-height: 16px;
 }
 .application-language-toggle[aria-pressed="true"] .theme-toggle-track > span:last-child {
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 .application-navigation--landing {
   width: min(1568px, 100%);

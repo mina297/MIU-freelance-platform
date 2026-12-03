@@ -136,7 +136,7 @@
   touch-action: manipulation;
 }
 .profile-work__footer button {
-  color: #fff;
+  color: var(--theme-on-primary);
   background: var(--brand-red, #a00018);
   border-color: transparent;
   cursor: pointer;

@@ -19,7 +19,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: #fff;
+  color: var(--theme-on-primary);
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -32,7 +32,7 @@
 }
 .project-create__hero {
   padding: 60px 0 72px;
-  color: white;
+  color: var(--theme-on-primary);
   background:
     radial-gradient(
       ellipse at 90% 80%,
@@ -164,7 +164,7 @@
 .project-create__steps li[aria-current] > span {
   background: var(--brand-red, #b91c2b);
   border-color: var(--theme-border, var(--brand-red, #b91c2b));
-  color: white;
+  color: var(--theme-on-primary);
 }
 .project-create__columns {
   display: grid;

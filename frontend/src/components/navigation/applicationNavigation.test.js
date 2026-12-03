@@ -92,6 +92,12 @@ test("both placements render the same permitted links with one account utility s
         assert.equal((html.match(/aria-label="Dark mode"/g) ?? []).length, 1);
         assert.equal((html.match(/name="navigation-layout"/g) ?? []).length, 2);
         assert.match(html, /aria-haspopup="dialog"/);
+        assert.doesNotMatch(html, /application-profile-link/);
+        if (["student", "client"].includes(role)) {
+          assert.match(html, /href="\/profile"/);
+          assert.match(html, /My profile/);
+          assert.match(html, /application-avatar__initial/);
+        }
       }
       assert.deepEqual(top.match(/href="[^"]+"/g), side.match(/href="[^"]+"/g));
       if (["student", "client"].includes(role)) {
@@ -176,6 +182,35 @@ test("both placements render the same permitted links with one account utility s
         }
       }
     }
+  } finally {
+    await vite.close();
+  }
+});
+
+test("account avatar uses the matching profile photo and falls back for unknown owners", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+  });
+  try {
+    const { default: Avatar } = await vite.ssrLoadModule(
+      "/src/components/navigation/AccountAvatar.jsx",
+    );
+    const { getStudentProfileById } = await vite.ssrLoadModule(
+      "/src/features/profiles/utils/getStudentProfile.js",
+    );
+    const profile = getStudentProfileById("m5_sample_student_nour").profile;
+    assert.ok(profile.profileImage);
+    const photo = renderToStaticMarkup(React.createElement(Avatar, {
+      user: { id: profile.id, role: "student", displayName: profile.displayName },
+    }));
+    assert.match(photo, /<img/);
+    assert.ok(photo.includes(`src="${profile.profileImage}"`));
+    const fallback = renderToStaticMarkup(React.createElement(Avatar, {
+      user: { id: "missing-owner", role: "student", displayName: "Carol" },
+    }));
+    assert.doesNotMatch(fallback, /<img/);
+    assert.match(fallback, />C<\/div>/);
   } finally {
     await vite.close();
   }

@@ -1,7 +1,7 @@
 /* Reference-led MIU hero. Artwork stays separate from live interface content. */
 .landing-hero-story {
-  --hero-surface: #ffffff;
-  --hero-ink: #300510;
+  --hero-surface: var(--theme-surface);
+  --hero-ink: var(--theme-text);
   --hero-crimson: var(--brand-red, #b0001e);
   background: var(--hero-surface);
 }
@@ -75,7 +75,7 @@
   font-size: clamp(15px, 1.15vw, 17px);
   line-height: 1.65;
   text-align: start;
-  color: #403136;
+  color: var(--theme-secondary-text);
 }
 .landing .landing-hero .landing-mode-toggle {
   align-self: flex-start;
@@ -85,7 +85,7 @@
   border: 1px solid
     color-mix(in srgb, var(--brand-red, #8f5862) 16.86%, transparent);
   border-radius: 999px;
-  background: #ffffff70;
+  background: color-mix(in srgb, var(--theme-surface) 44%, transparent);
   box-shadow: none;
 }
 .landing .landing-hero .landing-mode-toggle button {
@@ -137,7 +137,7 @@
   height: 44px;
   border-radius: 10px;
   background: var(--brand-red, #b0001e);
-  color: #fff;
+  color: var(--theme-on-primary);
   cursor: pointer;
 }
 .miu-hero-search-submit:focus-visible {
@@ -163,11 +163,11 @@
   padding: 12px 23px;
   font-size: 13px;
   border-color: var(--brand-red, #a51535);
-  background: #fff9f270;
+  background: color-mix(in srgb, var(--theme-surface) 44%, transparent);
   color: var(--hero-crimson);
 }
 .landing .landing-hero .landing-pathways .primary {
-  color: white;
+  color: var(--theme-on-primary);
   background: linear-gradient(
     135deg,
     var(--brand-red, #dc0624),
@@ -176,12 +176,12 @@
   border: 1px solid var(--brand-red, #bf1230);
   box-shadow:
     0 7px 18px color-mix(in srgb, var(--brand-red, #d10829) 21.96%, transparent),
-    inset 0 1px 2px #ffffff70;
+    inset 0 1px 2px color-mix(in srgb, var(--theme-surface) 44%, transparent);
 }
 .landing .landing-hero .landing-mode-caption {
   order: 2;
   margin: -8px 0 0;
-  color: #796468;
+  color: var(--theme-muted-text);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -198,7 +198,7 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: #795c62;
+  color: var(--theme-muted-text);
   font-size: 12px;
 }
 .landing .landing-hero-media {
@@ -216,7 +216,12 @@
   z-index: 1;
   background:
     linear-gradient(transparent 88%, var(--hero-surface)),
-    linear-gradient(90deg, #ffffff70, #ffffff1a 35%, transparent 52%);
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--theme-surface) 44%, transparent),
+      color-mix(in srgb, var(--theme-surface) 10%, transparent) 35%,
+      transparent 52%
+    );
 }
 .landing-scene-frame {
   position: absolute;
@@ -328,7 +333,7 @@
 }
 @media (prefers-reduced-transparency: reduce) {
   .miu-scene-card {
-    background: #fffaf5;
+    background: var(--theme-surface);
     backdrop-filter: none;
   }
 }
@@ -439,10 +444,10 @@
   }
   .landing-hero-media::after {
     background: linear-gradient(
-      #ffffff 0%,
-      #ffffff00 18%,
-      #ffffff00 87%,
-      #ffffff 100%
+      var(--hero-surface) 0%,
+      transparent 18%,
+      transparent 87%,
+      var(--hero-surface) 100%
     );
   }
   .miu-scene-overlay {

@@ -1,6 +1,6 @@
 /* Reuse the foundation's neutral palette and existing theme tokens. */
 .miu-field {
-  --ui-white: #fff;
+  --ui-white: var(--theme-on-primary);
   --ui-border: var(--border-soft);
   --ui-muted-surface: var(--surface-muted);
   --ui-secondary-text: var(--ink-secondary);
@@ -74,8 +74,8 @@ select.miu-control[multiple] {
 }
 
 .miu-control:disabled {
-  background: var(--ui-muted-surface);
-  color: var(--ui-secondary-text);
+  background: var(--theme-disabled-surface);
+  color: var(--theme-disabled-text);
   cursor: not-allowed;
   opacity: 1;
 }

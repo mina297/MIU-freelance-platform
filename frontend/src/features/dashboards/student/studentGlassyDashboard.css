@@ -6,7 +6,6 @@
   --student-ink: var(--theme-text, var(--ink-primary, #35212c));
   --student-accent: var(--theme-accent, var(--brand-red));
   --student-focus: var(--theme-focus, var(--brand-red));
-  --student-scene-highlight: var(--brand-red-soft);
   --student-glass: color-mix(
     in srgb,
     var(--student-surface, #fff) 65%,
@@ -32,38 +31,6 @@
   isolation: isolate;
   min-height: 100dvh;
   background: var(--student-canvas, #faf7f8);
-}
-[data-student-dashboard]::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse at 4% 14%,
-      color-mix(in srgb, var(--brand-red) 21%, transparent),
-      transparent 48%
-    ),
-    radial-gradient(
-      ellipse at 95% 5%,
-      color-mix(in srgb, var(--student-scene-highlight) 80%, transparent),
-      transparent 46%
-    ),
-    radial-gradient(
-      ellipse at 76% 80%,
-      color-mix(in srgb, var(--brand-red-muted) 19%, transparent),
-      transparent 55%
-    ),
-    linear-gradient(
-      112deg,
-      transparent 12%,
-      color-mix(in srgb, var(--student-surface) 62%, transparent) 12.5% 26%,
-      transparent 26.5% 64%,
-      color-mix(in srgb, var(--student-surface) 70%, transparent) 64.5% 77%,
-      transparent 77.5%
-    ),
-    var(--student-canvas, #faf7f8);
 }
 [data-student-dashboard] .student-dashboard {
   background: transparent;
@@ -95,7 +62,7 @@
       color-mix(in srgb, var(--brand-red) 86%, transparent),
       color-mix(in srgb, var(--brand-red-deep) 92%, transparent)
     );
-  color: white;
+  color: var(--theme-on-primary);
   box-shadow:
     0 16px 36px -24px color-mix(in srgb, var(--brand-red) 65%, transparent),
     inset 0 1px 0 #ffffff50;
@@ -106,7 +73,7 @@
   font-weight: 700;
 }
 [data-student-dashboard] .sd-welcome p {
-  color: #fff;
+  color: var(--theme-on-primary);
   opacity: 0.88;
   font-size: 14px;
   line-height: 1.6;
@@ -150,10 +117,10 @@
     color-mix(in srgb, var(--brand-red) 88%, transparent),
     color-mix(in srgb, var(--brand-red-deep) 94%, transparent)
   );
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 [data-student-dashboard] .sd-stat:nth-child(3) :is(small, div) {
-  color: #fff;
+  color: var(--theme-on-primary);
 }
 [data-student-dashboard] .sd-stat:nth-child(3) .sd-icon {
   background: #ffffff24;
@@ -251,7 +218,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     align-items: stretch;
     border: 1px solid var(--student-glass-edge);
-    border-radius: 22px;
+    border-radius: 32px;
     background: color-mix(
       in srgb,
       var(--student-surface) 40%,
@@ -384,11 +351,6 @@
   }
 }
 :root[data-theme="dark"] [data-student-workspace] {
-  --student-scene-highlight: color-mix(
-    in srgb,
-    var(--brand-red) 28%,
-    var(--student-canvas)
-  );
   --student-glass: color-mix(in srgb, var(--student-surface) 80%, transparent);
   --student-glass-edge: color-mix(
     in srgb,
@@ -492,7 +454,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     border: 0;
-    border-radius: 14px;
+    border-radius: 32px;
     background: transparent;
     box-shadow: none;
     -webkit-backdrop-filter: none;
@@ -509,7 +471,8 @@
     z-index: -1;
     pointer-events: none;
     border: 1px solid var(--student-glass-edge);
-    border-radius: 20px;
+    /* Compensate for the collapsed backing's horizontal scale. */
+    border-radius: calc(32px / 0.351852) / 32px;
     background: color-mix(
       in srgb,
       var(--student-surface) 58%,
@@ -542,6 +505,7 @@
       :has([aria-expanded="true"])
     )::before {
     transform: scaleX(1);
+    border-radius: 32px;
   }
   [data-student-workspace][data-navigation-layout="side"]
     .application-navigation__brand {

@@ -63,7 +63,7 @@ export default function ReviewCard({ review }) {
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-star" aria-hidden="true">
               {"★".repeat(filled)}
-              <span className="text-[#d1d5db]">{"★".repeat(empty)}</span>
+              <span className="text-[color:var(--theme-border)]">{"★".repeat(empty)}</span>
             </span>
             <span className="font-semibold text-miu-black">{t(label)}</span>
             <span className="text-ink-secondary">{dateLabel}</span>

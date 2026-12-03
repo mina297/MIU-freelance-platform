@@ -1,3 +1,4 @@
+import { getThemeColor } from "./helpers/themeColors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -53,17 +54,14 @@ test("hero-derived light palette keeps actions, links and dark-banner copy reada
 });
 
 test("shared premium palette keeps readable text, visible fields and dark-header focus", () => {
-  const css = readFileSync(
-    new URL("../styles/premium-theme.css", import.meta.url),
-    "utf8",
-  );
-  const token = (name) => {
-    const value = css.match(
-      new RegExp(`--${name}:\\s*#([\\da-f]{6})`, "i"),
-    )?.[1];
-    assert.ok(value, `${name} must have a color`);
-    return value;
+  const aliases = {
+    "surface-page": "canvas",
+    "surface-muted": "subtle-surface",
+    "ink-primary": "text",
+    "ink-secondary": "secondary-text",
+    "border-control": "border",
   };
+  const token = (name) => getThemeColor(`theme-${aliases[name]}`);
   for (const background of [
     "ffffff",
     token("surface-page"),

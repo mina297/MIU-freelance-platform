@@ -26,7 +26,7 @@
 }
 .application-navigation__brand {
   flex-shrink: 0;
-  background: #fff;
+  background: var(--theme-surface);
   border-radius: 10px;
   padding: 4px;
 }
@@ -138,6 +138,17 @@
   padding: 4px;
   border: 1px solid var(--theme-divider, #e3d8de);
   border-radius: 50%;
+}
+.application-avatar__image,
+.application-avatar__initial {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.application-avatar__initial {
+  display: grid;
+  place-items: center;
 }
 .application-account__label {
   position: absolute;

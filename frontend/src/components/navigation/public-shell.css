@@ -1,9 +1,9 @@
 /* Scoped values from Figma 8:2657, 8:2952, 8:2927, and 8:3214. */
 :where(.miu-public-layout, .miu-public-header, .miu-public-footer) {
-  --public-white: #fff;
+  --public-white: var(--theme-on-primary);
   --public-border: var(--border-soft);
   --public-muted: var(--ink-secondary);
-  --public-footer-muted: #8d929a;
+  --public-footer-muted: var(--theme-footer-muted);
 
   font-family: var(--font-sans, "Inter", sans-serif);
   overflow-wrap: anywhere;
@@ -174,8 +174,8 @@ a.miu-public-link:hover {
 }
 
 .miu-public-footer {
-  background: var(--color-miu-black, #111111);
-  color: var(--public-white);
+  background: var(--theme-footer-surface);
+  color: var(--theme-footer-text);
 }
 
 .miu-public-footer__inner {
@@ -255,7 +255,7 @@ a.miu-public-link:hover {
   gap: 8px;
   margin-block-start: 28px;
   padding-block-start: 28px;
-  border-block-start: 1px solid #2c2c2c;
+  border-block-start: 1px solid var(--theme-footer-divider);
   color: var(--public-footer-muted);
   font-size: 11px;
   line-height: 1.4;

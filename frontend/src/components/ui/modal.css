@@ -26,7 +26,7 @@
 
 .miu-modal::backdrop {
   /* No backdrop opacity is specified by the isolated Figma specimen. */
-  background: rgb(44 18 32 / 55%);
+  background: var(--theme-scrim);
 }
 
 .miu-modal__header {

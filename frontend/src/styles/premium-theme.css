@@ -1,12 +1,5 @@
 /* Shared visual language derived from the Member 2 marketplace. */
 :root {
-  --surface-page: #efe9ed;
-  --surface-muted: #f5eff3;
-  --surface-raised: #fff;
-  --border-soft: #c7b3bf;
-  --border-control: #9f8191;
-  --ink-primary: #35212c;
-  --ink-secondary: #6a5864;
   --brand-gradient: linear-gradient(
     135deg,
     var(--brand-red, #bd1930),
@@ -18,10 +11,7 @@
       var(--brand-red, #84384f),
       transparent 75%
     ),
-    #391e2b;
-  --shadow-panel: 0 12px 32px -18px
-    color-mix(in srgb, var(--brand-red-deep, #482136) 25.1%, transparent);
-  --shadow-dialog: 0 24px 80px -24px #391e2b60;
+    var(--brand-red-deep);
   --radius-panel: 20px;
   --radius-control: 14px;
 }

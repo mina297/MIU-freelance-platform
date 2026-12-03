@@ -62,7 +62,7 @@
 }
 .landing-carousel-controls button:hover {
   background: var(--color-miu-red);
-  color: white;
+  color: var(--theme-on-primary);
 }
 .landing-categories {
   display: flex;
