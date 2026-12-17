@@ -7,7 +7,7 @@
  * catalogue and does not expose an empty-catalogue switch.
  *
  * Language comes from the lang query. Accept-Language is not a second
- * selector, and the application does not register a write route.
+ * selector. Unknown paths and writes use the shared JSON not-found response.
  */
 
 const assert = require("node:assert/strict");
@@ -273,18 +273,24 @@ test("the mounted Help Center rejects an invalid language", async () => {
   );
 });
 
-// The router is mounted at /api/v1/help. The prefix alone is Express's
-// default 404, not a JSON catalogue and not a Help Center error envelope.
+// The router is mounted at /help. The prefix alone is the shared JSON 404,
+// not a catalogue and not a Help Center validation error.
 test("the Help Center prefix without /articles is not the public list", async () => {
   const result = await getJson("/api/v1/help");
 
   assert.equal(result.status, 404);
-  assert.equal(result.body, null);
+  assert.deepEqual(result.body, {
+    error: {
+      code: "NOT_FOUND",
+      message: "Resource not found.",
+      details: [],
+    },
+  });
   assert.equal(result.contentLanguage, null);
 });
 
-// GET /articles is the only Help Center route. A POST must not return the
-// list or a catalogue error, because this module does not accept writes.
+// GET /articles is the only Help Center route. A write falls through to the
+// same shared not-found response.
 test("the mounted application does not serve the list for a write", async () => {
   const result = await withApplication((origin) =>
     readResponse(`${origin}/api/v1/help/articles`, {
@@ -293,6 +299,12 @@ test("the mounted application does not serve the list for a write", async () => 
   );
 
   assert.equal(result.status, 404);
-  assert.equal(result.body, null);
+  assert.deepEqual(result.body, {
+    error: {
+      code: "NOT_FOUND",
+      message: "Resource not found.",
+      details: [],
+    },
+  });
   assert.equal(result.contentLanguage, null);
 });
