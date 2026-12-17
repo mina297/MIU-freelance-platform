@@ -1,0 +1,174 @@
+# MIU Backend
+
+Initial Phase 2 Express application with a shared Prisma Client and initial User
+migration. Authentication and other feature APIs are not implemented yet.
+
+## Local setup
+
+From `backend/`, install the locked dependencies with `npm ci`, then run
+`npm start`. The default URL is `http://localhost:3099`. An optional `PORT`
+environment variable overrides port 3099. Stop the server with Ctrl+C.
+
+## Health check
+
+`GET /api/v1/health` returns HTTP 200 with:
+
+```json
+{
+  "status": "ok",
+  "message": "MIU backend is running"
+}
+```
+
+This public endpoint checks that the application responds. It does not check
+PostgreSQL connectivity or indicate production readiness.
+
+PowerShell manual check while the server is running:
+
+```powershell
+Invoke-RestMethod http://localhost:3099/api/v1/health
+```
+
+Run unit tests from `backend/` with `npm test`. These tests do not use PostgreSQL.
+Separate database integration tests are available below. Full API tests remain
+pending implementation of authentication and other feature endpoints.
+
+## Separate test database
+
+Copy `.env.test.example` to `.env.test` and replace the placeholder password with
+your local PostgreSQL password. `.env.test` is ignored by Git. Keep its variable
+named `TEST_DATABASE_URL`; no development URL fallback is used.
+
+From `backend/`:
+
+```powershell
+npm run db:generate
+npm run test:db:setup
+npm test
+npm run test:db
+```
+
+`test:db:setup` creates `miu_freelance_test` if missing, using the configured local
+PostgreSQL account, then applies the committed migrations with `migrate deploy`.
+The account needs database creation permission for the initial setup, or the
+database can be created beforehand in pgAdmin. Existing test databases are reused;
+setup never drops or resets them and does not seed demo users.
+
+`test:db` uses the explicit test URL in a child process, with NODE_ENV=test and
+DATABASE_URL set before Prisma is imported. Both setup and tests reject remote
+hosts, other database names (including `miu_freelance_dev`) and non-public schemas.
+The test file also checks its target before importing the client. The development
+`.env` remains unchanged.
+
+Integration tests use unique fictional emails and rolled-back transactions.
+They verify User creation/read, separate access/verification statuses and unique
+email rejection. They perform no global deletes. On 17 December 2026, all 4 unit
+tests and both integration tests passed. A final read-only isolation check found
+3 development users and 0 test users.
+
+## User schema and initial migration
+
+`prisma/schema.prisma` defines `User` and its role, account-status and
+verification-status enums. Migration `20261217150219_init_users` creates these
+types, the `User` table and its unique email index. It was applied to the local
+`miu_freelance_dev` database. A shared Prisma Client is available to backend
+features. Development seed accounts are available as described below. Existing
+frontend mock accounts remain until Register/Login are connected to APIs, as
+agreed with the user on 17 December 2026.
+
+After pulling the changes, copy `.env.example` to `.env` if needed, configure
+your own local PostgreSQL credentials and create `miu_freelance_dev`. From
+`backend/`, apply the committed migration and inspect its status:
+
+```powershell
+npx prisma migrate dev
+npx prisma migrate status
+```
+
+Commit the migration directory, including `migration_lock.toml`. Do not edit an
+applied migration; future schema changes require a new migration.
+
+## Local development seed accounts
+
+After migrations and client generation, run `npm run db:seed`. This creates only
+three fictional users, not projects, orders or real identities:
+
+| Role | Email | Account | Verification |
+| --- | --- | --- | --- |
+| Student | `seed.student@example.test` | ACTIVE | PENDING |
+| Client | `seed.client@example.test` | ACTIVE | PENDING |
+| Admin (Super Admin) | `seed.admin@example.test` | ACTIVE | APPROVED |
+
+The development-only password is `MiuLocalDemo2026!`, a public fictional demo
+value, not a real credential. Each stored password uses an independent 16-byte
+random salt and Node's scrypt with N=131072, r=8, p=1 and a 64-byte key. Its
+format is `scrypt$N$r$p$saltHex$keyHex`. Future login must verify this format;
+backend login is not implemented yet. Reserved `.test` emails assert no MIU
+affiliation. Admin's approved status is explicitly seeded for development, not
+a claim of actual identity verification. No agreement timestamp is fabricated.
+
+Seeding refuses non-local databases, database names other than
+`miu_freelance_dev`/`miu_freelance_test`, and non-development/test NODE_ENV values.
+All three inserts use a transaction and fixed UUIDs. Reruns preserve existing
+records, password hashes, verification decisions and account suspensions. A
+conflicting email on another ID fails without promoting or overwriting accounts.
+
+Verification on 17 December 2026: seed execution succeeded; repeated execution
+kept the total at 3 and preserved existing records/hashes/statuses. Admin was
+explicitly corrected from PENDING to APPROVED after the user's clarification;
+future reruns do not reset statuses. All 3 focused automated tests passed.
+Frontend mock accounts will be replaced during API integration; no frontend
+fixtures have been deleted in this step.
+
+## Shared Prisma Client
+
+After installing dependencies and applying migrations, generate the client and
+run the read-only database check from `backend/`:
+
+```powershell
+npm run db:generate
+npm run db:check
+```
+
+The generator is `prisma-client-js`, supported by the installed Prisma 7, to
+produce JavaScript for this CommonJS application without a TypeScript build.
+Generated files in `src/generated/prisma/` are ignored by Git and must be
+regenerated after pulling schema changes. Changing the generator does not change
+the database schema or require another migration.
+
+Features should require `src/config/prisma.js` rather than create their own
+clients. It loads `backend/.env` independently of the working directory, honors
+existing environment variables, and exports one cached client using the
+PostgreSQL adapter. Callers that own a short-lived script must disconnect in
+`finally`; request handlers must not disconnect the shared client per request.
+
+`db:check` reads only the User count, prints no account details or credentials,
+and disconnects afterward. It passed locally with a count of 0 on 17 December
+2026. This is a manual integration check, not a full automated backend test suite.
+The health endpoint remains independent of database availability.
+
+The current backend roles are `STUDENT`, `CLIENT` and `ADMIN`. `ADMIN` means the
+existing Super Admin; a future API adapter must map it to frontend `super_admin`
+and map the other roles/statuses to the existing lowercase frontend values.
+Committee roles are deferred. There is no default role; the registration service
+must explicitly allow only Student and Client.
+
+Names use the current registration fields `firstName` and `lastName`; derive
+`displayName` when returning a safe account summary. Country is nullable to allow
+privately provisioned staff accounts, but public registration must validate the
+selected country. Email subscriptions default to false. `termsAcceptedAt` records
+an actual agreement event only; it has no automatic timestamp default and does
+not imply approved policy wording.
+
+The future account service must trim/lowercase email before storage and lookup,
+validate names and email, hash passwords before assigning `passwordHash`, and
+exclude that field from responses/logs. The unique email constraint alone does
+not provide case-insensitive email validation. Account access and verification
+are separate; default active/pending values grant no marketplace eligibility by
+themselves. Public writes must not accept role or status overrides.
+
+Validate the definition without creating database tables:
+
+```powershell
+npx prisma validate
+```
