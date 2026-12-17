@@ -405,19 +405,33 @@ test("catalogue records are frozen and contain no ticket or FAQ fields", () => {
   }
 });
 
-test("the static catalogue does not query Prisma or enable an empty demo switch", () => {
+test("the Help Center module does not query a database or enable an empty demo switch", () => {
   const moduleDirectory = path.resolve(__dirname, "../src/modules/help");
-  const sources = fs
+  // The HTTP layer may name the application framework. No Help Center file may
+  // load a database client or turn on an empty-catalogue switch.
+  const httpFiles = new Set(["help.http.js", "help.routes.js"]);
+  const fileNames = fs
     .readdirSync(moduleDirectory)
-    .filter((fileName) => fileName.endsWith(".js"))
-    .map((fileName) =>
-      fs.readFileSync(path.join(moduleDirectory, fileName), "utf8"),
-    );
+    .filter((fileName) => fileName.endsWith(".js"));
 
-  for (const source of sources) {
-    assert.equal(source.includes("prisma"), false);
-    assert.equal(source.includes("HELP_CATALOG"), false);
-    assert.equal(source.includes("express"), false);
+  assert.ok(fileNames.includes("help.routes.js"));
+
+  for (const fileName of fileNames) {
+    const source = fs.readFileSync(
+      path.join(moduleDirectory, fileName),
+      "utf8",
+    );
+    const lowered = source.toLowerCase();
+
+    assert.equal(lowered.includes("prisma"), false, fileName);
+    assert.equal(source.includes("HELP_CATALOG"), false, fileName);
+    assert.equal(source.includes("DATABASE_URL"), false, fileName);
+    assert.equal(source.includes("require(\"pg\")"), false, fileName);
+    assert.equal(source.includes("require('pg')"), false, fileName);
+
+    if (!httpFiles.has(fileName)) {
+      assert.equal(lowered.includes("express"), false, fileName);
+    }
   }
 });
 
