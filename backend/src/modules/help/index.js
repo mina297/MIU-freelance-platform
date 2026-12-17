@@ -2,7 +2,7 @@
  * Static bilingual Help Center catalogue.
  *
  * Member 4, Stage 1 of M4-01. Requirements: FR-V01 and FR-V05.
- * Visitors will eventually read these public articles without an account.
+ * Visitors read these public articles without an account.
  * Language direction follows English (ltr) or Arabic (rtl).
  *
  * Loading this module confirms the approved source catalogue. That check does
