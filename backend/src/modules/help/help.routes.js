@@ -1,10 +1,10 @@
 /**
  * Public Help Center article route for Member 4 (M4-01).
  *
- * Mount the returned router at `/api/v1/help`. The list is
+ * The central router mounts this router at `/help`. The list is
  * `GET /articles`, so the public path is `/api/v1/help/articles`.
- * backend/src/app.js registers this router. The response envelope follows
- * the draft API contract until Member 1 confirms the shared convention.
+ * Validation failures become AppError values. The shared error handler
+ * writes the error envelope, including unknown paths and unexpected failures.
  *
  * Visitors can read the list without an account. The approved catalogue is
  * static. An injected empty article list is returned as a successful empty
@@ -19,12 +19,8 @@ const {
   HelpCatalogueMappingError,
   mapHelpCatalogue,
 } = require("./mapHelpResponse");
-const {
-  helpError,
-  parseHelpLanguage,
-  sendHelpError,
-  sendHelpSuccess,
-} = require("./help.http");
+const { AppError } = require("../../shared/errors");
+const { parseHelpLanguage, sendHelpSuccess } = require("./help.http");
 
 /**
  * Create the Help Center router.
@@ -47,11 +43,11 @@ function createHelpRouter(options = {}) {
   const mapCatalogue = options.mapCatalogue ?? mapHelpCatalogue;
   const router = express.Router();
 
-  router.get("/articles", (req, res) => {
+  router.get("/articles", (req, res, next) => {
     const selection = parseHelpLanguage(req.query);
 
     if (!selection.ok) {
-      sendHelpError(res, 400, selection.error);
+      next(toAppError(selection.error));
       return;
     }
 
@@ -63,7 +59,7 @@ function createHelpRouter(options = {}) {
         categories,
       });
     } catch (error) {
-      sendMappedFailure(res, error);
+      next(toMappingFailure(error));
       return;
     }
 
@@ -74,33 +70,31 @@ function createHelpRouter(options = {}) {
 }
 
 /**
- * Turn a mapping failure into the documented error envelope.
- * A catalogue mapping error stays a 400 validation response. Any other
- * failure uses a fixed 500 message so the thrown text is not returned.
+ * Turn a language-selection failure into the shared operational error.
+ * The status, code, message, and field details are preserved for the
+ * central handler.
  *
- * @param {import("node:http").ServerResponse} res
- * @param {unknown} error Value caught from the mapper.
- * @returns {void}
+ * @param {{ code: string, message: string, details?: object[] }} error
+ * @returns {AppError}
  */
-function sendMappedFailure(res, error) {
+function toAppError(error) {
+  return new AppError(400, error.code, error.message, error.details ?? []);
+}
+
+/**
+ * Turn a mapping failure into a shared error.
+ * A catalogue mapping error stays a 400 validation response. Any other
+ * failure is passed on so the central handler can hide its message.
+ *
+ * @param {unknown} error Value caught from the mapper.
+ * @returns {AppError | unknown}
+ */
+function toMappingFailure(error) {
   if (error instanceof HelpCatalogueMappingError) {
-    sendHelpError(
-      res,
-      400,
-      helpError("VALIDATION_ERROR", error.message, []),
-    );
-    return;
+    return new AppError(400, "VALIDATION_ERROR", error.message, []);
   }
 
-  sendHelpError(
-    res,
-    500,
-    helpError(
-      "INTERNAL_ERROR",
-      "Help Center articles could not be prepared.",
-      [],
-    ),
-  );
+  return error;
 }
 
 module.exports = {

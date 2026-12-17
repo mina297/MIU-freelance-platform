@@ -9,23 +9,28 @@ const {
   HELP_CATEGORIES,
   validateHelpCatalogue,
 } = require("../src/modules/help");
-const {
-  helpError,
-  parseHelpLanguage,
-  sendHelpError,
-} = require("../src/modules/help/help.http");
+const { parseHelpLanguage } = require("../src/modules/help/help.http");
 const { createHelpRouter } = require("../src/modules/help/help.routes");
+const {
+  notFoundHandler,
+  errorHandler,
+} = require("../src/middleware/errorHandler");
 
 /**
- * Mount the Help Center router the way the application will, without editing
- * the shared application entry.
+ * Mount the Help Center router at the public path, then use the shared
+ * not-found and error handlers. Production registers the same router under
+ * `/help` on the central `/api/v1` router.
  *
  * @param {ReturnType<typeof createHelpRouter>} helpRouter
+ * @returns {import("express").Express}
  */
 function createTestApp(helpRouter) {
   const app = express();
 
+  app.use(express.json());
   app.use("/api/v1/help", helpRouter);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
@@ -295,35 +300,30 @@ test("a record the mapper rejects is returned as a validation error", async () =
   assert.equal(Object.hasOwn(result.body, "data"), false);
 });
 
-// A caller that omits details still receives the documented empty array.
-test("a structured error includes an empty details list when none are provided", () => {
-  let statusCode;
-  let body;
-  const response = {
-    set() {
-      throw new Error("A rejected language response must not set Content-Language.");
-    },
-    status(code) {
-      statusCode = code;
-      return this;
-    },
-    json(payload) {
-      body = payload;
-    },
-  };
+// Paths the Help Center router does not register use the shared JSON 404.
+test("an unknown Help Center path uses the shared not-found response", async () => {
+  const result = await getJson(
+    createTestApp(createHelpRouter()),
+    "/api/v1/help",
+  );
 
-  sendHelpError(response, 400, {
-    code: "VALIDATION_ERROR",
-    message: helpError("VALIDATION_ERROR", "Review the language.").message,
+  assert.equal(result.status, 404);
+  assert.deepEqual(result.body, {
+    error: {
+      code: "NOT_FOUND",
+      message: "Resource not found.",
+      details: [],
+    },
   });
-
-  assert.equal(statusCode, 400);
-  assert.deepEqual(body.error.details, []);
-  assert.equal(Object.hasOwn(body, "data"), false);
+  assert.equal(result.contentLanguage, null);
+  assert.equal(Object.hasOwn(result.body, "data"), false);
 });
 
 // Unexpected mapper failures stay structured and do not echo the internal message.
-test("an unexpected mapping failure returns a fixed internal error", async () => {
+// The shared handler replaces that message and logs only the error name.
+test("an unexpected mapping failure returns a fixed internal error", async (t) => {
+  t.mock.method(console, "error", () => {});
+
   const result = await getJson(
     createTestApp(
       createHelpRouter({
@@ -337,10 +337,7 @@ test("an unexpected mapping failure returns a fixed internal error", async () =>
 
   assert.equal(result.status, 500);
   assert.equal(result.body.error.code, "INTERNAL_ERROR");
-  assert.equal(
-    result.body.error.message,
-    "Help Center articles could not be prepared.",
-  );
+  assert.equal(result.body.error.message, "Something went wrong.");
   assert.equal(result.body.error.message.includes("secret"), false);
   assert.deepEqual(result.body.error.details, []);
 });

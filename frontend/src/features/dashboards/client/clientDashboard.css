@@ -80,8 +80,8 @@
   color: var(--theme-success-text, #1e7536);
 }
 .cd-in-progress {
-  background: var(--theme-info-surface, #eff6ff);
-  color: var(--theme-info-text, #2563eb);
+  background: var(--theme-info-surface, #f2f2f2);
+  color: var(--theme-info-text, #000000);
 }
 .cd-table-footer {
   padding: 16px;
@@ -231,7 +231,7 @@
 .cd-dialog button:focus-visible,
 .cd-dialog textarea:focus-visible,
 .cd-stars label:has(input:focus-visible) {
-  outline: 3px solid var(--theme-focus, #2563eb);
+  outline: 3px solid var(--theme-focus, #000000);
   outline-offset: 3px;
 }
 .cd-dialog button {
