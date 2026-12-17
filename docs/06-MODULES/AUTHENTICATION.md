@@ -8,6 +8,11 @@ tags: [MIU, authentication, accounts]
 
 # Authentication Module
 
+The [Member 1 Task 1 review](../07-HANDOVER/MEMBER1_BACKEND_TASK1.md) records
+foundation verification: 6 unit/HTTP tests, 2 local PostgreSQL integration tests,
+local fictional seed checks and a successful read-only Supabase connection.
+Task 2 authentication work has not started.
+
 ## Initial backend account schema — 17 December 2026
 
 Supabase connection configuration is prepared with separate runtime and migration
