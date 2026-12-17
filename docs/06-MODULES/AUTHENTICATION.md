@@ -8,6 +8,41 @@ tags: [MIU, authentication, accounts]
 
 # Authentication Module
 
+## Initial backend account schema — 17 December 2026
+
+The Phase 2 `User` definition exists in `backend/prisma/schema.prisma`, with
+Student, Client and Admin (Super Admin) roles for the current increment.
+Committee implementation is deferred by current team direction. Account activity
+and verification status are modeled separately, matching the frontend concepts.
+Registration name/country/email preference fields are represented; agreement time
+is nullable and must only be set for an actual agreement event. Password storage
+is a required hash field, not a hashing implementation.
+
+Initial migration `20261217150219_init_users` creates the `User` table, its enum
+types and unique email index, and has been applied to the local development
+database. A shared JavaScript/CommonJS Prisma Client now exists at
+`backend/src/config/prisma.js`; the read-only `npm run db:check` verified User
+access on 17 December 2026. Local seeds now create fictional Student, Client and
+Admin accounts with salted scrypt password hashes and stable UUIDs. By explicit
+user direction the Admin is ACTIVE/APPROVED; Student and Client are
+ACTIVE/PENDING. This does not establish real identity verification. Repeated
+seeding kept 3 users and preserved existing credentials and statuses. See
+[seed setup](../../backend/README.md#local-development-seed-accounts).
+
+A separate `miu_freelance_test` database now supports explicit integration tests
+without using development data. Four unit tests and two database integration
+tests passed on 17 December 2026; database test writes were rolled back. See
+[backend test setup](../../backend/README.md#separate-test-database).
+
+Backend authentication, session handling, authorization or frontend API integration is
+implemented by this increment. Public registration must later enforce Student/Client only,
+normalize and validate emails, hash passwords and reject privileged status/role
+overrides. Existing frontend mock behavior remains until Register/Login API
+integration, when mock accounts will be replaced as requested by the user.
+
+Requirements checked: FR-V03, FR-S01, FR-C01, FR-A01, FR-X01, BR-03,
+NFR-06–NFR-08. No requirement is marked complete by this schema definition.
+
 ## Owner settings security — 3 December 2026
 
 Student profile settings reuse the existing local account store. The owner-only
