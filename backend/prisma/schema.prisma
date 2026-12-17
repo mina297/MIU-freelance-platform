@@ -45,6 +45,7 @@ model User {
   country            String?
   emailSubscription  Boolean            @default(false)
   termsAcceptedAt    DateTime?
+  projects           Project[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -53,15 +54,54 @@ model User {
 // fixtures (e.g. "web_development", "react") so projects, services and
 // profiles can reference them without translation.
 model Category {
-  id        String   @id
+  id        String    @id
   label     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }
 
 model Skill {
-  id        String   @id
+  id        String    @id
   label     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// Proposed workflow statuses mirror the Phase 1 frontend vocabulary. They are not
+// an approved state machine. UNDER_REVIEW and SELECTED are set by the proposals and
+// orders modules, not by this module.
+enum ProjectStatus {
+  DRAFT
+  OPEN
+  UNDER_REVIEW
+  SELECTED
+  CLOSED
+  CANCELLED
+}
+
+// Drafts may be incomplete, so brief fields are empty or null until publication.
+// Budget is stored as integer piastres (EGP minor units, a proposal pending team
+// approval); the API converts at the boundary.
+model Project {
+  id             String        @id @default(uuid()) @db.Uuid
+  clientId       String        @db.Uuid
+  client         User          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  title          String        @default("")
+  description    String        @default("")
+  scope          String        @default("")
+  deliverables   String[]      @default([])
+  categoryId     String?
+  category       Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  skills         Skill[]
+  budgetPiastres Int?
+  deadline       DateTime?     @db.Date
+  status         ProjectStatus @default(DRAFT)
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, categoryId])
+  @@index([clientId, status])
 }
