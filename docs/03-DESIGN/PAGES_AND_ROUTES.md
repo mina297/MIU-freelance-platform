@@ -9,6 +9,11 @@ tags: [MIU, pages, routing]
 
 ### Email registration confirmation — 18 December 2026
 
+Part 11 update, requested by the user: confirmed email sign-up now automatically
+signs in, confirms the cookie session and opens `/profile` for Student and Client.
+The confirmation and manual Sign in link below are now only the fallback when the
+account was saved but automatic sign-in could not finish. No new route is added.
+
 `/register?role=student` and `/register?role=client` now save through the Express
 Register API and show a confirmation on the same route. Email registration does
 not open `/profile` or start a session. The confirmation offers Sign in and Home.

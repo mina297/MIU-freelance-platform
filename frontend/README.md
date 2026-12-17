@@ -6,10 +6,11 @@ with Phase 1 previews and incremental Phase 2 API connections.
 ## Email registration API — Task 2 part 9, 18 December 2026
 
 Student/client email registration now calls `POST /api/v1/auth/register`. It saves
-through the configured Express backend and shows an Account created confirmation
-on the existing registration route. It does not start a session, create a local
-profile or copy credentials/accounts into browser storage. The confirmation now
-links to Login for the saved account. Google registration remains a separate preview.
+through the configured Express backend, then automatically signs in and opens
+`/profile` after confirming the HttpOnly cookie session. Account creation and Login
+use separate existing endpoints; credentials never enter browser storage. If
+automatic sign-in fails after creation, a saved-account confirmation offers manual
+Sign in without retrying registration. Google registration remains a separate preview.
 
 Start the backend on its default port 3099 and restart Vite after pulling the proxy
 config. From the repository root, use separate terminals:
@@ -72,6 +73,12 @@ not run because optional isolated `.env.test` is absent. Existing database test
 guards remain local-only; never point them at the runtime remote database. Browser
 acceptance remains blocked by the Computer Use initialization issue noted above.
 The earlier full-suite footer mismatch and build chunk-size warning remain open.
+
+Part 11 validation: the same 38 focused tests, lint and build passed after adding
+automatic sign-in. Provider checks assert Register → Login → current-user → profile
+destination, safe fallback after failed Login, and no Login after duplicate-email
+failure. Browser interaction acceptance remains pending; no remote test accounts
+were created.
 See [Authentication](../docs/06-MODULES/AUTHENTICATION.md) for current boundaries.
 
 The public `/projects` route still displays the fictional Projects Catalogue preview. Other unimplemented features remain labeled placeholders. See the [current route snapshot](../docs/03-DESIGN/PAGES_AND_ROUTES.md#3-current-implementation-snapshot).
