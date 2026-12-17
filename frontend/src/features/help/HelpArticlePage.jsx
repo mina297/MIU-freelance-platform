@@ -1,12 +1,24 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import {
-  getHelpArticleBySlug,
-  helpCategories,
-} from "../../data/fixtures/help.js";
+  findHelpArticleBySlug,
+  findHelpCategoryById,
+} from "./filterHelpArticles.js";
+import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
  * Help article detail.
  * Expected route: `/help/:articleSlug`
+ *
+ * The article is taken from the same public catalogue as the Help Center
+ * list. Title, summary, body, and category label are API text for the
+ * current language. Tag tokens are shown unchanged. Arabic tag labels
+ * are deferred. A missing article is reported only after the catalogue
+ * has loaded, so a language change is not mistaken for an unknown slug.
+ * Changing the slug does not start another request: the catalogue is the
+ * full list for the current language.
+ *
+ * Loading, error, and retry sentences are dictionary keys. Their Arabic
+ * copy is deferred.
  *
  * @param {{
  *   articleSlug: string,
@@ -20,8 +32,53 @@ export default function HelpArticlePage({
   onContactSupport,
 }) {
   const { t } = useLanguage();
+  const { status, catalogue, error, retry } = useHelpArticles();
 
-  const article = getHelpArticleBySlug(articleSlug);
+  // Wait until this language's catalogue is ready. Slug matching is exact.
+  const article =
+    status === "ready" && catalogue
+      ? findHelpArticleBySlug(catalogue.articles, articleSlug)
+      : null;
+  const category = article
+    ? findHelpCategoryById(catalogue.categories, article.categoryId)
+    : null;
+
+  // Loading and error run before the not-found state. An in-flight
+  // language change must not say the slug is missing.
+  if (status === "loading") {
+    return (
+      <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
+        <p
+          role="status"
+          className="rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-8 text-sm text-ink-secondary"
+        >
+          {t("Loading help articles…")}
+        </p>
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
+        <div
+          role="alert"
+          className="rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-8 text-center"
+        >
+          <p className="text-sm text-ink-secondary">
+            {error?.message || t("Help articles could not be loaded.")}
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-4 text-sm font-semibold text-[var(--theme-accent,var(--color-miu-red))]"
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!article) {
     return (
@@ -51,11 +108,12 @@ export default function HelpArticlePage({
     );
   }
 
-  const category = helpCategories.find((c) => c.id === article.categoryId);
-
   return (
     <div className="w-full bg-surface-page">
-      <article className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-5 py-8 sm:px-8 md:px-[120px] md:py-12">
+      <article
+        className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-5 py-8 sm:px-8 md:px-[120px] md:py-12"
+        dir={catalogue.direction}
+      >
         {onBack ? (
           <button
             type="button"
@@ -67,28 +125,35 @@ export default function HelpArticlePage({
         ) : null}
 
         <header className="space-y-2">
-          {category ? (
+          {category?.label ? (
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--theme-accent,var(--color-miu-red))]">
-              {t(category.label)}
+              {category.label}
             </p>
           ) : null}
           <h1 className="text-3xl font-bold text-miu-black">
-            {t(article.title)}
+            {/* A missing translation is null. Show the slug, not an English fixture title. */}
+            {article.title ?? article.slug}
           </h1>
-          <p className="text-[15px] text-ink-secondary">{t(article.summary)}</p>
+          {article.summary ? (
+            <p className="text-[15px] text-ink-secondary">{article.summary}</p>
+          ) : null}
         </header>
 
         <div className="space-y-4 rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-5 shadow-[var(--shadow-panel)] sm:p-6">
-          {article.body.map((paragraph) => (
-            <p
-              key={paragraph.slice(0, 32)}
-              className="text-[15px] leading-relaxed text-ink-secondary"
-            >
-              {t(paragraph)}
-            </p>
-          ))}
+          {/* Null paragraphs are omitted. The original index stays in the key because a missing sentence must not shift the remaining paragraphs. */}
+          {article.body.map((paragraph, index) =>
+            paragraph ? (
+              <p
+                key={`${article.id}-${index}`}
+                className="text-[15px] leading-relaxed text-ink-secondary"
+              >
+                {paragraph}
+              </p>
+            ) : null,
+          )}
         </div>
 
+        {/* Tokens are rendered as returned. Arabic tag labels are deferred, so these are not passed through t(). */}
         {article.tags?.length ? (
           <ul className="flex flex-wrap gap-2">
             {article.tags.map((tag) => (
@@ -96,7 +161,7 @@ export default function HelpArticlePage({
                 key={tag}
                 className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-miu-black"
               >
-                {t(tag)}
+                {tag}
               </li>
             ))}
           </ul>
