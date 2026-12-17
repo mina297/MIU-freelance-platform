@@ -46,6 +46,7 @@ model User {
   emailSubscription  Boolean            @default(false)
   termsAcceptedAt    DateTime?
   projects           Project[]
+  proposals          Proposal[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -95,6 +96,7 @@ model Project {
   categoryId     String?
   category       Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   skills         Skill[]
+  proposals      Proposal[]
   budgetPiastres Int?
   deadline       DateTime?     @db.Date
   status         ProjectStatus @default(DRAFT)
@@ -104,4 +106,34 @@ model Project {
 
   @@index([status, categoryId])
   @@index([clientId, status])
+}
+
+// Proposed workflow statuses mirror the Phase 1 frontend vocabulary. ACCEPTED is set
+// only by the orders module, atomically with order creation.
+enum ProposalStatus {
+  SUBMITTED
+  SHORTLISTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+// One proposal per student and project. The unique constraint makes a repeated or
+// concurrent submission resolve to the same record. Price is integer piastres.
+model Proposal {
+  id            String         @id @default(uuid()) @db.Uuid
+  projectId     String         @db.Uuid
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  studentId     String         @db.Uuid
+  student       User           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  pricePiastres Int
+  deliveryDays  Int
+  coverMessage  String
+  status        ProposalStatus @default(SUBMITTED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([projectId, studentId])
+  @@index([projectId, status])
+  @@index([studentId, status])
 }
