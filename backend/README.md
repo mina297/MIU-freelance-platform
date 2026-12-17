@@ -3,11 +3,18 @@
 Initial Phase 2 Express application with a shared Prisma Client and initial User
 migration. Authentication and other feature APIs are not implemented yet.
 
+See the [Member 1 Task 1 review](../docs/07-HANDOVER/MEMBER1_BACKEND_TASK1.md)
+for the current foundation checklist, executed checks and remaining boundaries.
+
 ## Local setup
 
 From `backend/`, install the locked dependencies with `npm ci`, then run
 `npm start`. The default URL is `http://localhost:3099`. An optional `PORT`
 environment variable overrides port 3099. Stop the server with Ctrl+C.
+
+Use `npm run dev` for automatic restarts through Node's built-in watch mode;
+no global `nodemon` installation is required. Use a supported Node version for
+the installed Prisma 7 dependencies (this workspace uses Node 24).
 
 ## Supabase connection preparation — 17 December 2026
 
@@ -100,6 +107,18 @@ Separate database integration tests are available below. Full API tests remain
 pending implementation of authentication and other feature endpoints.
 
 ## Separate test database
+
+### Example GET route for Members 4 and 5
+
+`src/app.js` contains the database-independent `/api/v1/health` GET handler.
+`tests/health.test.js` demonstrates the matching real HTTP test using Node's
+test runner, an ephemeral port and a server closed after the request. Run it
+with `node --test tests/health.test.js` or as part of `npm test`.
+Use these as the foundation example, not as a claim that Help or public profile
+APIs already exist. Future feature handlers must validate inputs, return only
+permitted public fields, and test unavailable/empty states as appropriate.
+
+### Setup commands
 
 Copy `.env.test.example` to `.env.test` and replace the placeholder password with
 your local PostgreSQL password. `.env.test` is ignored by Git. Keep its variable
