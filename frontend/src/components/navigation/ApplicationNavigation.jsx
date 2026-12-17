@@ -33,10 +33,13 @@ import {
   ApplicationShellContext,
 } from "./NavigationContext.js";
 import {
+  adminNavigationItems,
   navigationItems,
+  usesAdminWorkspaceShell,
   usesApplicationNavigation,
   studentSettingsNavigation,
 } from "./navigationModel.js";
+import { ADMIN_PRIMARY_SECTION_COUNT } from "../../features/dashboards/governance/adminNavigation.js";
 import "./publicHeader.css";
 import "./application-navigation.css";
 import "./publicHeaderAppearance.css";
@@ -45,6 +48,8 @@ import useScrollHeader from "./useScrollHeader.js";
 import AccountAvatar from "./AccountAvatar.jsx";
 import SettingsSectionLink from "./SettingsSectionLink.jsx";
 import { settingsSectionHeadings } from "../../features/profiles/freelancerSettingsModel.js";
+
+const DASHBOARD_THEME_ROLES = new Set(["student", "client", "super_admin"]);
 
 function iconFor(path) {
   const settingsSection = new URLSearchParams(path.split("?")[1]).get(
@@ -93,9 +98,10 @@ export default function ApplicationNavigation({ children }) {
   const navigate = useNavigate();
   const { layout, setLayout } = useNavigationLayout();
   const [drawer, setDrawer] = useState(null);
-  const adminWorkspace = ["/admin", "/superadmin"].includes(
-    location.pathname.toLowerCase(),
-  );
+  const adminShell = usesAdminWorkspaceShell(session, location.pathname);
+  const adminWorkspace =
+    !adminShell &&
+    ["/admin", "/superadmin"].includes(location.pathname.toLowerCase());
   const active =
     !adminWorkspace && usesApplicationNavigation(session, location.pathname);
   const landingHeader = layout === "top";
@@ -115,21 +121,29 @@ export default function ApplicationNavigation({ children }) {
     media.addEventListener("change", close);
     return () => media.removeEventListener("change", close);
   }, []);
-  const links = navigationItems(session);
+  const links = adminShell ? adminNavigationItems() : navigationItems(session);
   const profileSettings = studentSettingsNavigation(session, location);
   const navigationLabel = profileSettings
     ? "Settings sections"
     : "Main navigation";
   const sectionLinks = links.filter((item) => item.section);
   const helpLink = { to: "/help", label: "Help Center" };
-  const moreLinks = profileSettings ? [] : [...sectionLinks, helpLink];
+  const moreLinks = profileSettings
+    ? []
+    : adminShell
+      ? links.slice(ADMIN_PRIMARY_SECTION_COUNT)
+      : [...sectionLinks, helpLink];
   const routeLinks = links.filter(
     (item) => !item.section && item.to !== "/help",
   );
-  const primaryLinks = profileSettings?.items ?? routeLinks.slice(0, 5);
+  const primaryLinks =
+    profileSettings?.items ??
+    (adminShell
+      ? links.slice(0, ADMIN_PRIMARY_SECTION_COUNT)
+      : routeLinks.slice(0, 5));
   function renderLinks(close = () => {}, items = links) {
-    return items.map(({ to, label, section, settingsSection }) => {
-      const Icon = iconFor(to);
+    return items.map(({ to, label, section, settingsSection, icon }) => {
+      const Icon = icon ?? iconFor(to);
       const targetPath = to.split("?")[0];
       const requestedSection = new URLSearchParams(location.search).get(
         "section",
@@ -178,22 +192,20 @@ export default function ApplicationNavigation({ children }) {
       );
     });
   }
+  // Student, client and Super Admin workspaces share one dashboard theme.
+  const dashboardWorkspace =
+    active && DASHBOARD_THEME_ROLES.has(session.user.role);
+  const dashboardHome =
+    dashboardWorkspace &&
+    (adminShell || location.pathname === `/${session.user.role}/dashboard`);
   return (
     <ApplicationShellContext.Provider value={active}>
       <div
         className={active ? "application-shell" : undefined}
         data-navigation-layout={active ? layout : undefined}
         data-profile-settings={active && profileSettings ? "" : undefined}
-        data-student-workspace={
-          active && session.user.role === "student" ? "" : undefined
-        }
-        data-student-dashboard={
-          active &&
-          session.user.role === "student" &&
-          location.pathname === "/student/dashboard"
-            ? ""
-            : undefined
-        }
+        data-dashboard-workspace={dashboardWorkspace ? "" : undefined}
+        data-dashboard-home={dashboardHome ? "" : undefined}
       >
         {active && (
           <header

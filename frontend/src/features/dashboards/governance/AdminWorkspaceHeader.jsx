@@ -12,6 +12,10 @@ export default function AdminWorkspaceHeader({
   onShowOverview,
   searchResults,
   searchValue,
+  // In the shared workspace shell, preferences and the account avatar live in
+  // the sidebar, so the header keeps only search and notifications.
+  showPreferences = true,
+  showProfile = true,
 }) {
   const { t } = useLanguage();
   const [openPanel, setOpenPanel] = useState(null);
@@ -100,8 +104,12 @@ export default function AdminWorkspaceHeader({
         )}
       </div>
 
-      <LanguageControl />
-      <ThemeToggle />
+      {showPreferences && (
+        <>
+          <LanguageControl />
+          <ThemeToggle />
+        </>
+      )}
 
       <div className="ac-header-menu">
         <button
@@ -175,59 +183,61 @@ export default function AdminWorkspaceHeader({
         )}
       </div>
 
-      <div className="ac-header-menu">
-        <button
-          type="button"
-          className="ac-profile-button"
-          aria-label={t("Super Admin account menu")}
-          aria-expanded={openPanel === "profile"}
-          aria-controls={`${searchId}-profile`}
-          onClick={() =>
-            setOpenPanel((current) =>
-              current === "profile" ? null : "profile",
-            )
-          }
-        >
-          <span className="ac-profile-avatar" aria-hidden="true">
-            SA
-          </span>
-          <span className="ac-profile-copy">
-            <strong>{t("Super Admin")}</strong>
-            <small>{t("Platform administrator")}</small>
-          </span>
-        </button>
-        {openPanel === "profile" && (
-          <section
-            id={`${searchId}-profile`}
-            className="ac-header-popover ac-profile-popover"
+      {showProfile && (
+        <div className="ac-header-menu">
+          <button
+            type="button"
+            className="ac-profile-button"
             aria-label={t("Super Admin account menu")}
+            aria-expanded={openPanel === "profile"}
+            aria-controls={`${searchId}-profile`}
+            onClick={() =>
+              setOpenPanel((current) =>
+                current === "profile" ? null : "profile",
+              )
+            }
           >
-            <div className="ac-profile-detail">
-              <span className="ac-profile-avatar" aria-hidden="true">
-                SA
-              </span>
-              <div>
-                <strong>{t("Super Admin")}</strong>
-                <small>
-                  <ShieldCheck size={13} aria-hidden="true" />
-                  {t("Platform-wide oversight")}
-                </small>
-              </div>
-              <UserRound size={17} aria-hidden="true" />
-            </div>
-            <button
-              type="button"
-              className="ac-profile-overview"
-              onClick={() => {
-                setOpenPanel(null);
-                onShowOverview();
-              }}
+            <span className="ac-profile-avatar" aria-hidden="true">
+              SA
+            </span>
+            <span className="ac-profile-copy">
+              <strong>{t("Super Admin")}</strong>
+              <small>{t("Platform administrator")}</small>
+            </span>
+          </button>
+          {openPanel === "profile" && (
+            <section
+              id={`${searchId}-profile`}
+              className="ac-header-popover ac-profile-popover"
+              aria-label={t("Super Admin account menu")}
             >
-              {t("Open overview")}
-            </button>
-          </section>
-        )}
-      </div>
+              <div className="ac-profile-detail">
+                <span className="ac-profile-avatar" aria-hidden="true">
+                  SA
+                </span>
+                <div>
+                  <strong>{t("Super Admin")}</strong>
+                  <small>
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    {t("Platform-wide oversight")}
+                  </small>
+                </div>
+                <UserRound size={17} aria-hidden="true" />
+              </div>
+              <button
+                type="button"
+                className="ac-profile-overview"
+                onClick={() => {
+                  setOpenPanel(null);
+                  onShowOverview();
+                }}
+              >
+                {t("Open overview")}
+              </button>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   );
 }
