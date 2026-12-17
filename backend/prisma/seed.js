@@ -1,7 +1,4 @@
-const { randomBytes, scrypt } = require("node:crypto");
-const { promisify } = require("node:util");
-
-const scryptAsync = promisify(scrypt);
+const { hashPassword: hashDemoPassword } = require("../src/features/auth/passwords");
 const DEMO_PASSWORD = "MiuLocalDemo2026!";
 const SEED_USERS = Object.freeze([
   {
@@ -41,18 +38,6 @@ function assertDevelopmentTarget(connectionString, environment) {
   ) {
     throw new Error("Seed users are restricted to local development/test databases.");
   }
-}
-
-async function hashDemoPassword(password) {
-  const salt = randomBytes(16);
-  const key = await scryptAsync(password, salt, 64, {
-    N: 131072,
-    r: 8,
-    p: 1,
-    maxmem: 256 * 1024 * 1024,
-  });
-
-  return `scrypt$131072$8$1$${salt.toString("hex")}$${key.toString("hex")}`;
 }
 
 async function seedUsers(prisma) {

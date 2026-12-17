@@ -8,6 +8,12 @@ Task 2 part 1 adds database-independent registration validation under
 does not create accounts or expose a Register API yet. See the
 [module status](../docs/06-MODULES/AUTHENTICATION.md#task-2-part-1--registration-validation-only).
 
+Task 2 part 2 provides shared async `hashPassword` and `verifyPassword` helpers in
+`src/features/auth/passwords.js`. They retain the existing salted scrypt seed
+format, and seeding reuses the helper. All 19 unit/HTTP tests passed. Password
+helpers do not create accounts, expose Login or change database records. See
+[password helper details](../docs/06-MODULES/AUTHENTICATION.md#task-2-part-2--password-hashing-and-verification).
+
 See the [Member 1 Task 1 review](../docs/07-HANDOVER/MEMBER1_BACKEND_TASK1.md)
 for the current foundation checklist, executed checks and remaining boundaries.
 
@@ -192,8 +198,8 @@ three fictional users, not projects, orders or real identities:
 The development-only password is `MiuLocalDemo2026!`, a public fictional demo
 value, not a real credential. Each stored password uses an independent 16-byte
 random salt and Node's scrypt with N=131072, r=8, p=1 and a 64-byte key. Its
-format is `scrypt$N$r$p$saltHex$keyHex`. Future login must verify this format;
-backend login is not implemented yet. Reserved `.test` emails assert no MIU
+format is `scrypt$N$r$p$saltHex$keyHex`. The shared password verifier supports
+this format; backend login is not implemented yet. Reserved `.test` emails assert no MIU
 affiliation. Admin's approved status is explicitly seeded for development, not
 a claim of actual identity verification. No agreement timestamp is fabricated.
 
