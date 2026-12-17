@@ -272,6 +272,91 @@ Requirements advanced: FR-S01, FR-C01, FR-X01, NFR-06/NFR-07. Role/ownership gua
 on other modules, password recovery/security settings, audits, global revocation,
 cleanup and frontend integration remain pending; Task 2 is not marked complete.
 
+## Task 2, part 9 — Frontend email registration
+
+On 18 December 2026, AuthProvider.register was connected to registrationApi.js and
+the real Register API. The browser validates the existing role/email/consent rules,
+the current Egypt country list and backend-compatible name/email/password bounds,
+then sends an explicit field allowlist. Email/name normalization preserves the
+password exactly. Browser-local registration/profile/session creation is not used
+for email registration. Existing demo sessions are not overwritten by registration.
+
+Success requires HTTP 201 with matching safe account confirmation and shows
+RegistrationSuccess on the same route, focusing its heading and announcing status.
+It does not call Login, open a protected profile, write local account storage or
+claim authentication/verification. The page explicitly says saved-account sign-in
+is not connected yet. Confirmation data contains only account ID/email. The shared
+form supports field maxLength and a server-persistence notice, with disabled/busy
+submission and cleared password fields. Email text wraps for narrow layouts.
+
+Duplicate and validation errors appear in the form. Operational errors are generic;
+timeouts/lost or invalid responses say registration could not be confirmed, since
+the server may already have saved. Requests are aborted after 20 seconds, with no
+automatic POST retry or local mock fallback. New copy has draft Arabic translations.
+Google preview, Login, recovery and account-management flows remain local; their
+existing credentials and audit records are not migrated or deleted by this step.
+
+Vite proxies `/api` to the configured default development backend at 127.0.0.1:3099,
+preserving the browser Origin. Production needs its own same-origin reverse proxy.
+Database secrets stay in the backend. See [frontend setup](../../frontend/README.md).
+
+Validation: all 30 focused registration API/proxy/provider/render, route, language
+and Google-preview tests passed; lint and build passed (existing bundle-size advisory
+remains). The full suite found the documented existing public-footer mismatch and
+two stale/missing registration/localization assertions, both corrected and retested
+in the focused run. No claim of a fully green full-suite rerun is made. Computer Use
+browser and native fallback initialization failed with `failed to write kernel assets`
+and `The system cannot find the path specified`; live keyboard/mobile/visual checks
+remain pending. Test HTTP calls used an isolated local backend response stub; no
+Supabase account/session writes were performed by these frontend tests. Backend
+persistence was covered by the preceding increment's PostgreSQL tests.
+
+Requirements advanced: FR-V03, FR-S01, FR-C01, NFR-02/NFR-03 and NFR-06/NFR-07.
+Frontend Login/session hydration/Logout, recovery, role/ownership backend guards,
+security settings, audits and remaining Task 2 work are not marked complete.
+
+## Task 2, part 10 — Frontend Login, restoration and Logout
+
+18 December 2026: this increment supersedes part 9's pending Login limitation and
+older local credential/session instructions. Requirements checked: FR-V03, FR-S01,
+FR-C01, role permissions and NFR-06/NFR-07. No complete authentication/recovery
+requirement is claimed; verification, recovery and account administration remain
+separate work.
+
+`authApi.js` sends Login to Express with same-origin cookies, maps safe active
+server accounts, and exposes current-user and Logout requests. `serverSession.js`
+is the single session controller consumed by AuthProvider. Login must confirm the
+issued cookie with `/api/v1/users/me` before granting frontend access. Passwords,
+session tokens and database credentials are not stored in browser storage. Runtime
+database data uses the configured Supabase connection; local PostgreSQL is not
+required to run the website.
+
+Refresh restores the server session. Route changes and returning to the visible
+tab recheck it. Protected pages wait during checks and fail closed with a retry
+alert on operational errors; public pages remain accessible. Cookie mutations are
+serialized and stale reads cannot restore a logged-out identity. Logout clears
+frontend access immediately, revokes the server session, and offers revocation
+Retry if completion cannot be confirmed rather than silently restoring it.
+
+Registration still confirms creation without auto-login, now with a Sign in link.
+Student/client Login opens `/profile`; provisioned Admin uses an authorized return
+route or its workspace. Ordinary Login does not accept local fixture credentials.
+Google completion is an explicit local preview and first revokes the server cookie.
+Saved accounts cannot use simulated recovery, password changes, account status or
+country administration. Profiles, portfolios and marketplace features remain
+prototype stores; creating an empty profile presentation does not persist a remote
+profile. Future feature APIs must authorize independently through the backend.
+
+Validation: all 38 focused frontend API/controller/provider/render/proxy/route and
+Google-preview tests passed, as did lint/build. Read-only Supabase connectivity
+passed with 0 users; no remote accounts or test sessions were created. A new
+frontend client/controller-to-HTTP/PostgreSQL integration test is present but was
+not run because optional isolated `.env.test` is absent. Existing database test
+guards remain local-only and must not target Supabase runtime data. Live browser
+acceptance remains blocked by the Computer Use kernel-assets initialization issue;
+SSR tests do not establish keyboard/mobile acceptance. The earlier full-suite
+footer-copy mismatch and build chunk-size warning remain open.
+
 ## Initial backend account schema — 17 December 2026
 
 Supabase connection configuration is prepared with separate runtime and migration
