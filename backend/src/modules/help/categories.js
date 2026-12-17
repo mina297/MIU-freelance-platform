@@ -19,6 +19,11 @@
 
 const { localizedText } = require("./contentStatus");
 
+/**
+ * Category order matches the Phase 1 Help Center filter chips.
+ * Labels carry an Arabic draft. Descriptions do not, so their Arabic value
+ * stays null instead of receiving newly written copy.
+ */
 const HELP_CATEGORIES = Object.freeze([
   Object.freeze({
     id: "getting-started",
@@ -63,13 +68,17 @@ const HELP_CATEGORIES = Object.freeze([
 ]);
 
 /**
+ * Find one category by its stable ID.
+ * The comparison is exact. An unknown ID returns null so the caller can tell
+ * a missing category from a category whose Arabic description is missing.
+ *
  * @param {string} categoryId
  * @returns {(typeof HELP_CATEGORIES)[number] | null}
  */
 function getHelpCategoryById(categoryId) {
-  return (
-    HELP_CATEGORIES.find((category) => category.id === categoryId) ?? null
-  );
+  const match = HELP_CATEGORIES.find((category) => category.id === categoryId);
+
+  return match ?? null;
 }
 
 module.exports = {

@@ -5,8 +5,10 @@
  * Visitors will eventually read these public articles without an account.
  * Language direction follows English (ltr) or Arabic (rtl).
  *
- * This entry point exposes the catalogue and confirms its shape on load.
- * It does not start Express, query Prisma, or choose an empty demo catalogue.
+ * Loading this module confirms the approved source catalogue. That check does
+ * not inspect a public response, so a later empty article list can still
+ * succeed. This module does not start a server, query the database, or choose
+ * an empty demo catalogue.
  */
 
 const {
@@ -32,10 +34,12 @@ module.exports = {
   HELP_LANGUAGES,
   HELP_LANGUAGE_DIRECTION,
   HELP_TRANSLATION_STATUS,
+
   HELP_CATEGORIES,
   HELP_ARTICLE_IDS,
   HELP_ARTICLES,
   HELP_TAG_LABELS,
+
   localizedText,
   readLocalizedText,
   getHelpCategoryById,
