@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { createServer } from "vite";
+
+test("email registration and confirmation use truthful persistence copy and Arabic translations", async () => {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+  });
+  try {
+    const { default: RegisterPage } = await vite.ssrLoadModule(
+      "/src/features/auth/RegisterPage.jsx",
+    );
+    const { default: RegistrationSuccess } = await vite.ssrLoadModule(
+      "/src/features/auth/RegistrationSuccess.jsx",
+    );
+    const { default: AuthProvider } = await vite.ssrLoadModule(
+      "/src/contexts/AuthProvider.jsx",
+    );
+    const { LanguageContext } = await vite.ssrLoadModule(
+      "/src/i18n/LanguageContext.js",
+    );
+    const { translate } = await vite.ssrLoadModule("/src/i18n/translate.js");
+    const render = (element, language = "en") =>
+      renderToStaticMarkup(
+        React.createElement(
+          LanguageContext.Provider,
+          {
+            value: {
+              language,
+              t: (key, values) => translate(language, key, values),
+            },
+          },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ["/register?role=client"] },
+            React.createElement(AuthProvider, null, element),
+          ),
+        ),
+      );
+    const form = render(React.createElement(RegisterPage));
+    assert.match(form, /Email registration saves your account on the server/);
+    assert.doesNotMatch(form, /Accounts stay in this browser/);
+    assert.match(
+      form,
+      /<input(?=[^>]*name="firstName")(?=[^>]*maxLength="100")[^>]*>/,
+    );
+    assert.match(
+      form,
+      /<input(?=[^>]*name="email")(?=[^>]*maxLength="254")[^>]*>/,
+    );
+    assert.match(
+      form,
+      /<input(?=[^>]*name="password")(?=[^>]*maxLength="128")[^>]*>/,
+    );
+    const confirmation = render(
+      React.createElement(RegistrationSuccess, { email: "demo@example.test" }),
+    );
+    assert.match(confirmation, /Account created/);
+    assert.match(confirmation, /role="status"/);
+    assert.match(confirmation, /tabindex="-1"/);
+    assert.match(confirmation, /Sign in to continue/);
+    assert.doesNotMatch(confirmation, /<form|password|verificationStatus/);
+    const arabic = render(
+      React.createElement(RegistrationSuccess, { email: "demo@example.test" }),
+      "ar",
+    );
+    assert.match(arabic, /تم إنشاء الحساب/);
+    assert.match(arabic, /تم حفظ حسابك/);
+
+    const { AuthContext } = await vite.ssrLoadModule(
+      "/src/contexts/AuthContext.js",
+    );
+    let auth;
+    function CaptureAuth() {
+      auth = React.useContext(AuthContext);
+      return null;
+    }
+    render(React.createElement(CaptureAuth));
+    const originalFetch = globalThis.fetch;
+    const input = {
+      firstName: "Demo",
+      lastName: "Client",
+      email: "demo@example.test",
+      role: "client",
+      country: "Egypt",
+      acceptTerms: true,
+      password: "Fictional123!",
+      confirmPassword: "Fictional123!",
+    };
+    try {
+      let calls = 0;
+      globalThis.fetch = async (url) => {
+        calls++;
+        assert.equal(url, "/api/v1/auth/register");
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            user: {
+              id: "server-account",
+              email: input.email,
+              role: "CLIENT",
+              accountStatus: "ACTIVE",
+              verificationStatus: "PENDING",
+            },
+          }),
+          { status: 201 },
+        );
+      };
+      const registered = await auth.register(input);
+      assert.equal(calls, 1);
+      assert.equal(registered.requiresSignIn, true);
+      assert.equal(registered.user.id, "server-account");
+      globalThis.fetch = async () => {
+        throw new Error("Offline");
+      };
+      const failed = await auth.register(input);
+      assert.equal(failed.ok, false);
+      assert.match(failed.errors.form, /could not confirm registration/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  } finally {
+    await vite.close();
+  }
+});

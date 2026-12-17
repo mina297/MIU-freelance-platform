@@ -627,11 +627,25 @@ test("all five authentication routes render labeled forms or role selection", as
         assert.match(html, /class="auth-card auth-card--wide"/);
       }
       if (html.includes('class="auth-prototype-note"')) {
-        assert.match(
-          html,
-          /Accounts stay in this browser until site data is cleared/,
-        );
-        assert.match(html, /Sign in again after refresh/);
+        if (path.startsWith("/register") && !path.includes("method=google")) {
+          assert.match(
+            html,
+            /Email registration saves your account on the server/,
+          );
+          assert.doesNotMatch(
+            html,
+            /Accounts stay in this browser until site data is cleared/,
+          );
+        } else if (path.startsWith("/login")) {
+          assert.match(html, /Sign in with your saved account/);
+          assert.doesNotMatch(html, /Demo password|admin_001@example.test/);
+        } else {
+          assert.match(
+            html,
+            /Accounts stay in this browser until site data is cleared/,
+          );
+          assert.match(html, /Sign in again after refresh/);
+        }
       }
       assert.doesNotMatch(html, /routing placeholder only/i);
       if (/^\/(login|register)\b/.test(path)) {
@@ -664,7 +678,8 @@ test("all five authentication routes render labeled forms or role selection", as
       ) {
         assert.match(html, /<form/);
         assert.match(html, /<label[^>]+for=/);
-        assert.match(html, /Sign in again after refresh/);
+        if (!path.startsWith("/register") && !path.startsWith("/login"))
+          assert.match(html, /Sign in again after refresh/);
         assert.doesNotMatch(html.replace(/<[^>]*>/g, " "), /Prototype|Phase 1/);
         assert.match(html, /class="auth-input"/);
         assert.match(html, /required=""/);

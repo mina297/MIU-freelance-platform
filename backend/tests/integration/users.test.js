@@ -381,3 +381,57 @@ test("Login, users/me and Logout use real cookie sessions and preserve other ses
   assert.equal(await prisma.user.count({ where: { email } }), 0);
   assert.equal(await prisma.session.count({ where: { userId } }), 0);
 });
+
+test("frontend auth client/controller sign in, restore and sign out through real HTTP/PostgreSQL", async () => {
+  const { createAuthApi } = await import("../../../frontend/src/features/auth/authApi.js");
+  const { createServerSession } = await import("../../../frontend/src/features/auth/serverSession.js");
+  const email = `frontend-auth-${randomUUID()}@example.test`;
+  let userId;
+  await withRollback(async tx => {
+    const input = registration(email);
+    const account = await registerUser(input, tx);
+    userId = account.user.id;
+    const database = { user: tx.user, session: tx.session, $transaction: work => work(tx) };
+    const server = createApp({ getPrisma: () => database }).listen(0, "127.0.0.1");
+    try {
+      await once(server, "listening");
+      const base = `http://127.0.0.1:${server.address().port}`;
+      let cookie;
+      // Node-only test harness models the browser cookie jar; app JavaScript never reads Set-Cookie.
+      const api = createAuthApi({ fetchImpl: async (path, options) => {
+        const response = await fetch(`${base}${path}`, { ...options,
+          headers: { ...options.headers, Origin: "http://localhost:5173", ...(cookie ? { Cookie: cookie } : {}) },
+        });
+        const setCookie = response.headers.get("set-cookie");
+        if (setCookie) {
+          const pair = setCookie.split(";")[0];
+          cookie = pair.split("=")[1] ? pair : undefined;
+        }
+        return response;
+      } });
+      const controller = createServerSession({ api });
+      await controller.restore();
+      assert.equal(controller.getSnapshot().session.status, "anonymous");
+      const result = await controller.login({ email: ` ${email.toUpperCase()} `, password: input.password });
+      assert.equal(result.ok, true);
+      assert.equal(controller.getSnapshot().session.user.id, userId);
+      assert.equal(controller.getSnapshot().session.user.role, "client");
+      assert.equal(controller.getSnapshot().accountInformation.email, email);
+      const token = cookie.split("=")[1];
+      assert.ok(!JSON.stringify(controller.getSnapshot()).includes(token));
+      assert.ok(!JSON.stringify(controller.getSnapshot()).includes(input.password));
+      const refreshed = createServerSession({ api });
+      await refreshed.restore();
+      assert.equal(refreshed.getSnapshot().session.user.id, userId);
+      await refreshed.logout();
+      assert.equal(cookie, undefined);
+      await controller.restore();
+      assert.equal(controller.getSnapshot().session.status, "expired");
+      assert.equal(await tx.session.count({ where: { userId, revokedAt: null } }), 0);
+    } finally {
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  }, 15000);
+  assert.equal(await prisma.user.count({ where: { email } }), 0);
+  assert.equal(await prisma.session.count({ where: { userId } }), 0);
+});

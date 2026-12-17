@@ -7,6 +7,25 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Incremental server authentication — 18 December 2026
+
+Email Register, Login, session restoration and Logout now use Express with the
+configured Supabase database. Registration confirms creation without auto-login.
+Ordinary Login no longer accepts browser fixture accounts. Google completion stays
+an explicit preview and revokes the server cookie first. Secure recovery/password
+changes and administration of saved accounts remain unavailable. Profiles,
+portfolios and marketplace data still use prototype stores; server accounts are
+not automatically synchronized to local admin directories.
+
+The known footer-copy test below still fails in the full frontend suite; no footer
+source or assertion was changed by this authentication task. Focused authentication
+checks (38 tests), lint and build pass. The read-only Supabase connection passed
+with 0 users. A new HTTP/database integration check is unrun because the optional
+isolated `.env.test` is absent; running the website does not require that file or
+local PostgreSQL. No remote test records were created. Manual browser/mobile/
+keyboard acceptance is pending because both Computer Use runtimes failed to start
+with a missing kernel-assets path. No backend credentials are needed in the frontend.
+
 ## Public footer test mismatch — 26 November 2026
 
 The full automated run during the profile workspace update flags
