@@ -387,3 +387,47 @@ profile; no other account data is exposed.
 **Unverified until a real database is available:** applying the migration, real
 transaction rollback on a failed edit (the fake does not roll back), real filter, sort
 and pagination queries, and live endpoints.
+
+## Dashboard API (M3) — 18 December 2026
+
+Read-only summaries, mounted in `src/modules/dashboard`. Roles use the session
+`req.user` contract; until the accounts module sets it, every route answers 401.
+
+| Route | Role | Content |
+| --- | --- | --- |
+| `GET /api/v1/client/dashboard` | Client | Own projects by status, proposals received by status, 5 recent projects |
+| `GET /api/v1/student/dashboard` | Student | Own proposals and services by status, 5 recent proposals |
+| `GET /api/v1/admin/dashboard` | Super Admin | Aggregate counts of users (role, account, verification), projects, proposals, services |
+
+Client and student data is always filtered by the session user id, never by a
+request parameter. Every status is returned (0 when empty). Money is EGP, converted
+from piastres at the boundary. No committee dashboard endpoints exist, by design.
+
+Super Admin only (403 for every other role, 401 for visitors):
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/v1/admin/committee-accounts` | List with `committee`, `status`, `page`, `pageSize` filters |
+| `POST /api/v1/admin/committee-accounts` | Create a committee user + account (the only way to create one) |
+| `PATCH /api/v1/admin/committee-accounts/:id` | Suspend/reactivate or change committee; a `reason` is required |
+| `GET /api/v1/admin/audit-events` | Search by `actorId`, `action`, `targetType`, `targetId`, `from`, `to` |
+
+Each change and its audit event are written in one transaction. Created committee
+accounts have no usable password until an activation flow exists, so they cannot
+sign in yet.
+
+Not implemented yet, listed in each response's `pending` array instead of returning
+invented numbers: orders, payments, earnings, escrow (need M2 orders and M3 payments).
+
+### Pending sync with M1/M2
+
+New migration `20261218130000_add_committee_accounts_and_audit` adds placeholders marked
+`TODO: sync with M1`: the `COMMITTEE` value in `Role`, `CommitteeAccount`,
+`AuditEvent`, and `src/modules/audit` (a minimal audit writer). M1 should replace or
+adopt these, and provide the committee activation/password flow. No order tables were
+added; M2 owns orders and payments are the next M3 task.
+
+Verification: `npm test` passed all 104 unit tests, including role-access,
+own-records-only, rollback and audit tests with an in-memory Prisma stand-in. The new
+migration SQL was generated with `prisma migrate diff` but was **not applied** to a
+database, so real SQL, persistence after restart and the frontend connection are untested.
