@@ -10,6 +10,15 @@ tags: [MIU, authentication, accounts]
 
 ## Initial backend account schema — 17 December 2026
 
+Supabase connection configuration is prepared with separate runtime and migration
+URLs using the existing Prisma 7 config. A read-only runtime connection check passed
+against Supabase with User count 0 after configuring the Supabase CA and full TLS
+verification. Migration deployment was reported successful by the user; no local
+users have been transferred. Tests force both URLs to the local
+test database. This supports NFR-06/NFR-16 infrastructure preparation and does not
+implement authentication or complete FR-S01/FR-C01. See
+[Supabase setup](../../backend/README.md#supabase-connection-preparation--17-december-2026).
+
 The Phase 2 `User` definition exists in `backend/prisma/schema.prisma`, with
 Student, Client and Admin (Super Admin) roles for the current increment.
 Committee implementation is deferred by current team direction. Account activity
