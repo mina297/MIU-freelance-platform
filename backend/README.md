@@ -342,3 +342,48 @@ users service when it exists.
 **Verified:** `prisma validate`, client generation and 60 database-free unit tests.
 **Unverified until a real database is available:** applying the migration, the unique
 constraint and race behavior, real query semantics and live endpoints.
+
+## Student services API
+
+Branch `feat/m2-services-api` adds `Service`, `ServicePackage` and `ServiceExtra`,
+the `ServiceStatus` enum and migration `20261218120000_add_services` (SRS FR-S07,
+FR-V01, FR-V02, FR-C07):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/v1/services` | Public | Published services. Query: `q`, `category`, `skill`, `priceMin`, `priceMax` (EGP, on the starting price), `sort` (`newest`, `price_asc`, `price_desc`, `delivery_asc`), `page`, `pageSize`. |
+| `GET /api/v1/services/:id` | Public | A published service with packages and extras. Owners can also open their drafts and paused listings; everyone else gets 404. |
+| `GET /api/v1/services/mine` | Student | Own listings in every status. Optional `status`. |
+| `POST /api/v1/services` | Student | Save a draft. Packages and extras may be supplied, but each row must be complete. |
+| `PATCH /api/v1/services/:id` | Owner | Edit. A supplied `packages` or `extras` list replaces the whole list. A published listing must stay complete. |
+| `POST /api/v1/services/:id/publish` | Owner | Publish a complete draft or resume a paused one (repeat is safe). |
+| `POST /api/v1/services/:id/pause` | Owner | Hide a published listing (repeat is safe). |
+
+Rules: ownership and status come from the session, never the body. Other students'
+listings return the same 404 as missing ones. Rows sent with an `id` keep their
+identity (a foreign id is a 400); rows without an `id` are created; omitted rows are
+**archived, not deleted**, so later orders and quotes can reference the exact terms
+they came from. The starting package is the cheapest active package (ties: fewer
+days, then first listed); its price and delivery are stored on the service so
+catalogue filters and sorting run in the database. Prices are stored as integer
+piastres (a proposal pending approval) and exposed as EGP. The public response shows
+`providerId` (the student's user ID) so clients can reach the student's public
+profile; no other account data is exposed.
+
+**Not included (deliberately):**
+- **Removing a listing.** FR-S07 allows removal only of an uncommitted listing, so it
+  ships with the orders module that can prove no order references the service.
+- **Blocking edits when orders exist.** Orders will store a snapshot of the agreed
+  terms, so listing edits cannot change them; the demo's extra edit block is not
+  replicated.
+- **Quotes and stale-selection checks** (`feat/m2-quotes-api`).
+- **Portfolio links.** Portfolio belongs to the profiles module (M1).
+- **A verification gate for publishing.** One injected function currently allows any
+  active student (BR-06 versus the undecided gates).
+- **Package rules.** Only technical bounds apply (at most 20 packages and 50 extras,
+  text lengths from the frontend); names, tiers and pricing rules are undecided (OD-09).
+
+**Verified:** `prisma validate`, client generation and 82 database-free unit tests.
+**Unverified until a real database is available:** applying the migration, real
+transaction rollback on a failed edit (the fake does not roll back), real filter, sort
+and pagination queries, and live endpoints.
