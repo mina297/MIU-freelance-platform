@@ -10,6 +10,12 @@ tags: [MIU, React, frontend]
 
 ### Server Login and session integration — 18 December 2026
 
+Part 11 update: AuthProvider.register now composes the unchanged registration API
+with server.login. Confirmed creation is followed by cookie-confirmed Login, then
+RegisterPage opens `/profile`. If Login fails after creation, confirmation data
+with `requiresSignIn` preserves the manual sign-in fallback without retrying account
+creation. Passwords are used only during submission and never persisted.
+
 Task 2 part 10 supersedes earlier local Login/session notes. `authApi.js` owns the
 same-origin JSON Login/current-user/Logout transport and projects safe account
 fields. `serverSession.js` owns the single session snapshot consumed by AuthProvider

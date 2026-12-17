@@ -10,7 +10,9 @@ tags: [MIU, issues, decisions]
 ## Incremental server authentication — 18 December 2026
 
 Email Register, Login, session restoration and Logout now use Express with the
-configured Supabase database. Registration confirms creation without auto-login.
+configured Supabase database. Registration now automatically signs in and opens
+`/profile` after confirming the cookie session. If only creation succeeds, it shows
+a saved-account confirmation and manual Sign in link instead of retrying creation.
 Ordinary Login no longer accepts browser fixture accounts. Google completion stays
 an explicit preview and revokes the server cookie first. Secure recovery/password
 changes and administration of saved accounts remain unavailable. Profiles,
