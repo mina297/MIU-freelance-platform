@@ -16,6 +16,9 @@ enum Role {
   STUDENT
   CLIENT
   ADMIN
+  // Committee members are created only by the Super Admin (BR-04).
+  // TODO: sync with M1 (accounts) - M1 owns Role and committee account provisioning.
+  COMMITTEE
 }
 
 enum AccountStatus {
@@ -48,6 +51,8 @@ model User {
   projects           Project[]
   proposals          Proposal[]
   services           Service[]
+  committeeAccount   CommitteeAccount?
+  auditEvents        AuditEvent[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -208,4 +213,47 @@ model ServiceExtra {
   updatedAt               DateTime  @updatedAt
 
   @@index([serviceId, archivedAt])
+}
+
+// TODO: sync with M1 - minimal placeholder so the Super Admin can manage committee
+// accounts. M1 owns account provisioning; keep this shape or replace it when merging.
+// Suspension is stored on User.accountStatus, not duplicated here.
+enum CommitteeType {
+  VERIFICATION
+  MARKETPLACE_OPERATIONS
+  FINANCE
+  SUPPORT_DISPUTES
+  AI_QUALITY
+}
+
+model CommitteeAccount {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @unique @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  committee   CommitteeType
+  createdById String        @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([committee])
+}
+
+// TODO: sync with M1 - M1 owns the shared audit writer. This is the minimal record
+// (actor, target, reason, time, outcome) from the Phase 2 plan. It must never hold
+// sensitive evidence, only identifiers and a short reason.
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @db.Uuid
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  targetType String
+  targetId   String
+  reason     String?
+  outcome    String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([action, createdAt])
 }
