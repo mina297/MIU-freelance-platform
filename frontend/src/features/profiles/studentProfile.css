@@ -36,11 +36,11 @@
   backdrop-filter: blur(16px) saturate(120%);
 }
 @media (min-width: 1280px) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .student-profile-page {
     padding-inline: 8px 24px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .student-profile-shell {
     max-width: none;
     margin-inline: 0;

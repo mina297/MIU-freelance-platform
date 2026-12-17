@@ -1,5 +1,14 @@
 # Client Dashboard — Phase 1 frontend
 
+## Shared dashboard theme — 17 December 2026
+
+The client workspace and `/client/dashboard` use the student dashboard theme
+from `shared/dashboardTheme.css` and `shared/dashboardThemePalette.css`, scoped
+by `data-dashboard-workspace` and `data-dashboard-home`. This covers the glass
+navigation rail, canvas, panels, welcome card, highlighted third stat and the
+`cd-table-head`/`cd-job-row` table surfaces. Components, content, layout and
+behavior are unchanged. See [Student Dashboard](STUDENT_DASHBOARD.md).
+
 ## Consolidated navigation — 26 November 2026
 
 The client dashboard now follows the student dashboard's navigation arrangement.

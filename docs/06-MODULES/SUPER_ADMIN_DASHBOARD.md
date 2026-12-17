@@ -1,5 +1,42 @@
 # Super Admin Platform Control Center
 
+## Shared workspace shell — 17 December 2026
+
+An active Super Admin on `/admin` now uses the same `ApplicationNavigation`
+shell as the Student and Client workspaces (`usesAdminWorkspaceShell` in
+`navigationModel.js`). It provides the same top/side layout preference, the
+floating collapsible side rail with the MIU logo, the preferences popover
+(Light/Dark, EN/AR) and the account avatar menu. The avatar shows the
+two-letter "SA" mark. Sections come from `governance/adminNavigation.js`.
+Overview, Users, Committees, Roles & permissions and Reviews & approvals are
+primary links. Financial overview, Jobs & Services, Platform Settings,
+Registration settings and Reports & audit are under "More navigation". The
+links use the existing `?section=` URLs. Filters reset when the section
+changes, whether by a sidebar link or an in-page action.
+
+In this shell, `SuperAdminDashboard` renders `DashboardLayout` with
+`contentOnly`, so the `ac-sidebar`, "Accountable by design" card and boxed
+`ac-topbar` are not rendered. A minimal `ac-toolbar` row keeps the breadcrumb,
+global search and notifications. `AdminWorkspaceHeader` hides its language,
+theme and profile controls through `showPreferences`/`showProfile`. The public
+`/SuperAdmin` preview, committee workspaces and all section content,
+permissions and dialogs are unchanged. ESLint and the production build pass.
+The focused navigation, admin access, layout and governance tests pass. The
+full suite has one failing test, the public footer test, which also fails on
+`main` without these changes. Browser checks confirmed the five primary links,
+the five "More navigation" links, section switching, the preferences popover,
+light/dark themes and both navigation layouts.
+
+## Shared dashboard theme — 17 December 2026
+
+`shared/adminDashboardTheme.css`, loaded after `admin.css`, maps the
+student/client dashboard theme onto the `admin-center` shell. It covers the
+canvas, glass sidebar, top bar and panels, the selected navigation item, the
+welcome heading (a pale wash in light mode, a red gradient in dark mode), the
+highlighted third stat and the table surfaces. The `ac-` layout, components,
+content and breakpoints are unchanged. Reduced-transparency, high-contrast and
+no-backdrop-filter fallbacks use solid surfaces.
+
 ## Account and finance controls — 27 November 2026
 
 The directory at `/admin?section=users` shows Account, Email, Role and Action.

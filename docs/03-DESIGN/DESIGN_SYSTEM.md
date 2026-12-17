@@ -121,9 +121,10 @@ red and `#fef2f3` pale red wash. Secondary copy uses warm gray `#706c65` for
 readability (4.87:1 against the canvas); white on the primary red is 6.45:1.
 The welcome card uses a pale wash/red edge and the third stat uses a red value
 and edge on white, keeping saturated red for actions and emphasis. Tokens are
-scoped to the student workspace's light mode in `studentDashboardPalette.css`,
+scoped to the student and client workspaces' light mode in `shared/dashboardThemePalette.css`
+(Super Admin mapping: `shared/adminDashboardTheme.css`, 17 December 2026),
 including its navbar/profile. Glass, rounded corners, sidebar resizing and all
-components/workflows remain. Dark mode and other roles keep their current palette.
+components/workflows remain. Dark mode keeps its current palette.
 Browser inspection confirmed the sampled red/border/canvas and no desktop
 overflow. Production build passed.
 

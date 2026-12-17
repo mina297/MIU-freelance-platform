@@ -10,6 +10,17 @@ export default function AccountAvatar({ user }) {
       ? getClientProfileById(user.id)?.profile
       : null;
   const name = profile?.displayName || user.displayName || "";
+  // The Super Admin keeps its established two-letter "SA" mark.
+  const initials =
+    user.role === "super_admin"
+      ? name
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((word) => word.slice(0, 1))
+          .join("")
+          .toUpperCase() || "SA"
+      : name.trim().slice(0, 1).toUpperCase();
   return (
     <span className="application-avatar" aria-hidden="true">
       <SafeImage
@@ -18,7 +29,7 @@ export default function AccountAvatar({ user }) {
         alt=""
         className="application-avatar__image"
         placeholderClassName="application-avatar__initial"
-        placeholderLabel={name.trim().slice(0, 1).toUpperCase()}
+        placeholderLabel={initials}
         width={36}
         height={36}
       />
