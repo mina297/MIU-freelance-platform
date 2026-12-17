@@ -301,3 +301,44 @@ remain a proposal pending team approval.
 database is available:** applying the migration, real filter/sort/pagination queries,
 the `update` guard on `{ id, clientId, status }` under concurrent requests, and live
 endpoints.
+
+## Proposals API
+
+Branch `feat/m2-proposals-api` adds the `Proposal` model, `ProposalStatus` enum and
+migration `20261218110000_add_proposals` (SRS FR-S05, FR-S06, FR-C05):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/projects/:id/proposals` | Student | Submit `priceEGP`, `deliveryDays`, `coverMessage`. Returns 201, or 200 with the existing record when repeated. |
+| `GET /api/v1/proposals/mine` | Student | Own proposals with a project summary. Query: `q`, `status`, `page`, `pageSize`. |
+| `PATCH /api/v1/proposals/:id` | Owner student | Change price, days or message while `SUBMITTED`/`SHORTLISTED` on an open project. |
+| `POST /api/v1/proposals/:id/withdraw` | Owner student | Withdraw (repeat is safe). |
+| `GET /api/v1/projects/:id/proposals` | Owning client | Review proposals. Query: `q`, `status`, `sort` (`newest`, `price_asc`, `delivery_asc`), `page`, `pageSize`. Includes the student's id and display name only. |
+| `POST /api/v1/proposals/:id/shortlist`, `/unshortlist`, `/reject` | Owning client | Decisions on an open project. Repeating the same action is safe. |
+
+Rules: one proposal per student and project (database unique constraint; a repeated
+or concurrent submission returns the existing record, even a withdrawn one, which is
+never silently revived). Student, project and status come from the session and URL,
+never from the body. Other users' proposals return the same 404 as missing ones. All
+state changes are status-guarded writes, so a concurrent change gives 409 instead of
+overwriting. The proposals module reads projects only through the projects service
+(`getProjectState`, `findSummaries`).
+
+**Not included (deliberately):**
+- **Acceptance.** It must create exactly one order atomically, so it ships with the
+  orders module (`feat/m2-orders-core-api`). `ACCEPTED` is never set here.
+- **Project close and cancel.** They need the order and accepted-proposal commitment
+  checks, so they also ship with the orders module.
+- **Attachments.** File handling belongs to the files module (M1).
+- **A budget ceiling.** Out-of-budget handling is undecided (OD-08).
+- **A verification gate.** The eligibility policy is a single injected function that
+  currently allows any active student (BR-06 versus the undecided gates).
+- **Proposal limits** per student or project (undecided).
+
+`src/modules/proposals/index.js` contains a temporary adapter that reads only first
+and last name for the client's review list; replace it with the accounts module's
+users service when it exists.
+
+**Verified:** `prisma validate`, client generation and 60 database-free unit tests.
+**Unverified until a real database is available:** applying the migration, the unique
+constraint and race behavior, real query semantics and live endpoints.
