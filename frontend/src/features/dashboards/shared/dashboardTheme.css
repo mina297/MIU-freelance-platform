@@ -356,9 +356,11 @@
   [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__sections
     .disclosure-panel {
-    top: auto;
-    bottom: 0;
-    max-height: min(65dvh, 440px);
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+    box-sizing: border-box;
+    max-height: min(50dvh, 360px);
   }
   [data-dashboard-workspace][data-navigation-layout="side"]
     .application-account
@@ -609,6 +611,9 @@
     .disclosure-panel
     a
     > span {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow: visible;
     max-inline-size: none;
     opacity: 1;
     transform: none;
