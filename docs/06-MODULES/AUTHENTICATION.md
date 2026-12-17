@@ -357,6 +357,27 @@ acceptance remains blocked by the Computer Use kernel-assets initialization issu
 SSR tests do not establish keyboard/mobile acceptance. The earlier full-suite
 footer-copy mismatch and build chunk-size warning remain open.
 
+## Task 2, part 11 — Automatic sign-in after registration
+
+By explicit user request, successful student/client email sign-up now signs in
+automatically and opens `/profile`. This supersedes the separate sign-in screen
+described in parts 9–10. Requirements: FR-V03, FR-S01, FR-C01 and NFR-06/NFR-07;
+pending identity verification and role restrictions remain unchanged.
+
+AuthProvider first awaits confirmed Register success, then calls the existing
+server session Login with the submitted password and confirmed email. The existing
+Login controller confirms the HttpOnly cookie through current-user before success.
+Only the newly created account's confirmed identity opens the profile. Passwords
+remain submission-local and are cleared by AuthForm; no credential storage added.
+Register HTTP remains creation-only and its API contract is unchanged.
+
+If account creation succeeds but automatic sign-in fails, the existing confirmation
+now explicitly explains the failure and offers manual Sign in. Registration is
+never retried automatically. Validation/duplicate failures never attempt Login.
+All 38 focused frontend tests, lint and build passed, including provider checks for
+the automatic flow, fallback and duplicate-email rejection. No remote test data was
+written. Browser interaction acceptance remains pending.
+
 ## Initial backend account schema — 17 December 2026
 
 Supabase connection configuration is prepared with separate runtime and migration

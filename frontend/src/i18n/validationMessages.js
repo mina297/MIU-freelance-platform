@@ -20,6 +20,8 @@ export default {
     "تغييرات أمان الحسابات المحفوظة غير متاحة بعد.",
   "Checking your session…": "جارٍ التحقق من جلستك…",
   "Sign in to continue.": "سجّل الدخول للمتابعة.",
+  "Automatic sign-in could not be completed. Your account is already saved.":
+    "تعذّر تسجيل الدخول تلقائيًا. حسابك محفوظ بالفعل.",
   "Email registration saves your account on the server. Use test details only.":
     "يحفظ التسجيل بالبريد الإلكتروني حسابك على الخادم. استخدم بيانات اختبار فقط.",
   "Account created": "تم إنشاء الحساب",

@@ -95,7 +95,18 @@ export default function AuthProvider({ children }) {
             user: accounts.findUser(userId),
           })),
         register: async (values) => {
-          return registerAccount(values);
+          const created = await registerAccount(values);
+          if (!created.ok) return created;
+          const signedIn = await server.login({
+            email: created.user.email,
+            password: values.password,
+          });
+          if (signedIn.ok && signedIn.user.id === created.user.id)
+            return signedIn;
+          if (signedIn.ok) await server.logout();
+          // Account creation succeeded even if the separate session request failed.
+          // Do not retry registration or ask the user to create the account again.
+          return created;
         },
         registerGoogle: (values) =>
           server.preview(() => accounts.registerGoogle(values)),
