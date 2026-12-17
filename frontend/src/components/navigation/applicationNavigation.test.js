@@ -91,6 +91,7 @@ test("both placements render the same permitted links with one account utility s
             'href="/admin?section=reviews"',
           ]);
           assert.match(more, /More navigation/);
+          assert.doesNotMatch(more.split("</nav>")[0], /section=settings/);
           assert.match(primary, /aria-current="page"[^>]*href="\/admin"/);
           assert.doesNotMatch(html, /href="\/profile"/);
         }
@@ -118,7 +119,19 @@ test("both placements render the same permitted links with one account utility s
         assert.match(html, /value="Existing draft"/);
         assert.equal((html.match(/aria-label="Dark mode"/g) ?? []).length, 1);
         assert.equal((html.match(/name="navigation-layout"/g) ?? []).length, 2);
+        assert.doesNotMatch(
+          html.split('class="application-navigation__sections')[1]?.split("</nav>")[0] ?? "",
+          /section=settings/,
+        );
         assert.match(html, /aria-haspopup="dialog"/);
+        if (role === "client") {
+          const primary = html
+            .split('class="application-navigation__links')[1]
+            .split("application-navigation__sections")[0];
+          assert.match(primary, /href="\/client\/payments"/);
+          const accountMenu = html.split('class="application-account__content"')[1];
+          assert.doesNotMatch(accountMenu.split("</nav>")[0], /href="\/client\/payments"/);
+        }
         assert.doesNotMatch(html, /application-profile-link/);
         if (["student", "client"].includes(role)) {
           assert.match(html, /href="\/profile"/);
