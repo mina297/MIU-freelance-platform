@@ -10,6 +10,56 @@ tags: [MIU, testing, QA]
 
 ### Initial Phase 2 backend checks — 17 December 2026
 
+Task 2 part 8: all 54 unit/HTTP and 11 local PostgreSQL tests pass. New session route
+tests cover cookie-only identity, owner resolution, invalid session states, repeated
+Logout, origins/transport and safe failures. A real HTTP/database journey verifies
+Login → users/me → Logout → 401, independent sessions and suspended-account denial,
+with full rollback. Existing Register/Login regressions pass after extracting shared
+origin/HTTPS checks. No remote operation or browser/frontend change was performed.
+
+Task 2 part 7: all 46 unit/HTTP tests and 10 local database tests pass. Login checks
+cover cookie flags, simulated trusted HTTPS proxy behavior, token replacement,
+failed/inactive credentials, origins, malformed JSON, fixed-window throttling,
+forwarded-IP spoof rejection under default settings and safe storage errors.
+The integration flow verifies persisted cookies, rotation/revocation and rollback.
+Auth-table metadata checks verify RLS, no browser policies and revoked grants.
+The three reviewed session/security migrations were applied to Supabase after
+local verification. Remote read-only checks confirmed backend connectivity, zero
+account/session rows, RLS and denied anon/authenticated privileges. No remote
+credential/session test writes or live browser acceptance were performed.
+
+Task 2 part 6: all 39 unit/HTTP tests and 8 local PostgreSQL tests pass. The new
+Session migration was applied only by guarded local-test setup. Unit checks cover
+token/hash generation, invalid input, inactivity/absolute expiry, conditional
+activity updates, revocation and storage failures. Integration checks verify actual
+hash-only persistence, token-specific revocation, expiry/inactivity and suspended
+accounts; all account/session writes roll back. No remote migration, cookies or
+Login/session HTTP journey is claimed. Earlier counts below are historical snapshots.
+
+Task 2 part 5 adds credential-check tests for invalid input, safe normalized account
+responses, missing/wrong/inactive accounts, role/verification preservation and
+operational failures. The local PostgreSQL test checks real persisted credentials,
+unchanged records after login and denied suspension, then rolls back all writes.
+No Login HTTP endpoint or session behavior is tested/claimed by this increment.
+All 32 unit/HTTP tests and 6 local PostgreSQL integration tests passed.
+
+Task 2 part 4 update: all 27 unit/HTTP tests and 5 local PostgreSQL tests pass.
+Register route checks use real HTTP requests for success, validation, duplicate
+conflicts, sanitized errors, JSON parsing, content type/encoding and body limits.
+The HTTP-to-PostgreSQL integration test creates and rereads one fictional account,
+checks a normalized duplicate and rolls back all writes. No test targets Supabase.
+Login and browser integration remain pending. Counts below are earlier snapshots.
+
+Task 2 incremental update: `npm test` now passes 22 unit/HTTP tests, including
+registration validation, frontend/backend email parity, scrypt verification and
+registration service early rejection/duplicate/error checks. `npm run test:db`
+passes 4 local PostgreSQL tests. The new service persistence checks verify Student
+and Client defaults, hashed credentials, safe returned fields, consent timestamps,
+unchanged duplicate accounts and a real unique conflict after a simulated stale
+lookup. Transactions roll back and target guards still exclude Supabase. This
+does not test an HTTP Register/Login workflow; those endpoints remain pending.
+The counts below describe the earlier Task 1 snapshot.
+
 From `backend/`, `npm test` runs 4 database-independent tests for seed roles,
 development seed target restrictions, salted password hashing and test database
 target restrictions. All passed. `npm run test:db:setup` creates/reuses the local
