@@ -23,6 +23,11 @@ export default function RegistrationSuccess({ email, role }) {
           <bdi>{email}</bdi>
         </p>
         <p>{t("Sign in to continue.")}</p>
+        <p>
+          {t(
+            "Automatic sign-in could not be completed. Your account is already saved.",
+          )}
+        </p>
         <div className="auth-links">
           <Link
             to={

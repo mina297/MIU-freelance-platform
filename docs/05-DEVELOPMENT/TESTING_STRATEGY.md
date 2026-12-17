@@ -8,6 +8,13 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+18 December, Task 2 part 11: all 38 focused frontend tests, lint and build passed
+after enabling automatic sign-in following registration. Provider checks exercise
+Register → Login → current-user and the profile destination, confirmed creation
+with failed automatic Login, and duplicate-email rejection without a Login attempt.
+Fallback confirmation has English/Arabic copy. No remote test data was written;
+browser interaction acceptance remains pending.
+
 18 December, Task 2 part 10: all 38 focused frontend tests pass across authApi,
 serverSession, authSessionRendering, registrationApi, registrationApiRendering,
 routeRendering and Google preview checks. Lint/build pass. Checks cover safe
