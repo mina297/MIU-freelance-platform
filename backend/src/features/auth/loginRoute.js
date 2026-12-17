@@ -1,0 +1,52 @@
+const express = require("express");
+const { authJsonRequest } = require("./authJsonRequest");
+const { validateLogin } = require("./loginValidation");
+const { loginUser } = require("./loginUser");
+const { createSession, revokeSession } = require("./sessions");
+const { createLoginLimiter } = require("./loginLimiter");
+const { sessionCookieName, sessionCookieOptions, readSessionCookie, enforceSessionTransport } = require("./sessionCookie");
+
+function createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimit }) {
+  const router = express.Router();
+  const name = sessionCookieName(secureCookies);
+  const options = sessionCookieOptions(secureCookies);
+
+  router.post("/login", ...authJsonRequest(allowedOrigins), enforceSessionTransport(secureCookies), createLoginLimiter(loginLimit), async (req, res) => {
+    const clearCookie = () => res.clearCookie(name, options);
+    const validation = validateLogin(req.body);
+    if (!validation.ok) {
+      clearCookie();
+      return res.status(400).json(validation);
+    }
+    try {
+      const prisma = getPrisma();
+      const oldToken = readSessionCookie(req, name);
+      const result = await loginUser(req.body, prisma);
+      if (!result.ok) {
+        if (oldToken) await revokeSession(oldToken, prisma);
+        clearCookie();
+        return res.status(401).json(result);
+      }
+      // Session creation and replacement are committed together.
+      const session = await prisma.$transaction(async (tx) => {
+        const created = await createSession(result.user.id, tx);
+        if (!created) return null;
+        if (oldToken) await revokeSession(oldToken, tx);
+        return created;
+      });
+      if (!session) {
+        clearCookie();
+        return res.status(401).json({ ok: false, code: "INVALID_CREDENTIALS",
+          errors: { form: "Email or password is incorrect, or the account is unavailable." } });
+      }
+      res.cookie(name, session.token, { ...options, expires: session.expiresAt });
+      return res.status(200).json(result);
+    } catch (error) {
+      clearCookie();
+      throw error;
+    }
+  });
+  return router;
+}
+
+module.exports = { createLoginRouter };
