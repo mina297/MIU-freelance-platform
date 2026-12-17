@@ -29,7 +29,7 @@ Optional email subscription must be a boolean and defaults to false. Unknown
 fields, including IDs, password hashes, access/verification statuses and agreement
 timestamps, are rejected. Successful data is private service input containing the
 password and must never be echoed in an HTTP response or log. Failed results
-contain field errors only. Hashing, duplicate-email checks, server agreement
+contain field errors only. Duplicate-email checks, server agreement
 timestamps, persistence and API/React wiring are pending subsequent parts.
 
 No registration endpoint, session or database write is introduced by this part.
@@ -45,6 +45,31 @@ uppercase/outer whitespace, malformed values and lookalike university domains.
 All 8 registration tests passed. Backend additionally limits email to 254
 characters. Duplicate-email lookup/unique-error handling remains pending the
 registration persistence step; this validator does not query the database.
+
+## Task 2, part 2 — Password hashing and verification
+
+`backend/src/features/auth/passwords.js` exports async `hashPassword(password)`
+and `verifyPassword(password, storedHash)`. Both use Node's built-in scrypt with
+the existing seed parameters N=131072, r=8, p=1, a random 16-byte salt and a 64-byte
+key. Stored format remains `scrypt$131072$8$1$saltHex$keyHex`; existing seed records
+need no conversion. The seed script now reuses the shared hashing helper while
+preserving its existing export and local-only target guard. No seed was executed.
+
+Helpers preserve password spaces/Unicode and accept non-empty strings up to 128
+characters; registration validation remains responsible for strength rules.
+Verification parses only the supported fixed format and parameters before doing
+expensive work, returns false for malformed/unsupported hashes and uses
+`timingSafeEqual` for equal-length derived keys. Crypto operational errors propagate
+to future callers rather than being treated as a wrong password. This is not a
+claim that an entire future Login response is timing-safe. See
+[Node crypto documentation](https://nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback).
+
+All 19 backend unit/HTTP tests passed, including 5 new password tests covering
+correct/incorrect passwords, independent salts, old format compatibility, Unicode,
+whitespace, size limits, corrupted hashes and unsupported work parameters.
+No dependencies, schema changes, database writes, endpoints, sessions or frontend
+changes were introduced. Requirements supported: NFR-06 and future FR-S01/FR-C01.
+Account persistence and Login remain pending the next user-approved parts.
 
 ## Initial backend account schema — 17 December 2026
 
