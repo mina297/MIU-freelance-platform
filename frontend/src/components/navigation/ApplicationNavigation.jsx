@@ -49,6 +49,7 @@ import AccountAvatar from "./AccountAvatar.jsx";
 import SettingsSectionLink from "./SettingsSectionLink.jsx";
 import { settingsSectionHeadings } from "../../features/profiles/freelancerSettingsModel.js";
 
+const PAYMENTS_PATH = "/client/payments";
 const DASHBOARD_THEME_ROLES = new Set(["student", "client", "super_admin"]);
 
 function iconFor(path) {
@@ -128,19 +129,26 @@ export default function ApplicationNavigation({ children }) {
     : "Main navigation";
   const sectionLinks = links.filter((item) => item.section);
   const helpLink = { to: "/help", label: "Help Center" };
-  const moreLinks = profileSettings
-    ? []
-    : adminShell
-      ? links.slice(ADMIN_PRIMARY_SECTION_COUNT)
-      : [...sectionLinks, helpLink];
+  // Settings has its own entry points and is intentionally kept out of "More".
+  const moreLinks = (
+    profileSettings
+      ? []
+      : adminShell
+        ? links.slice(ADMIN_PRIMARY_SECTION_COUNT)
+        : [...sectionLinks, helpLink]
+  ).filter((item) => item.section !== "settings");
   const routeLinks = links.filter(
     (item) => !item.section && item.to !== "/help",
   );
+  const mainRouteLinks = routeLinks.slice(0, 5);
+  const paymentsLink = routeLinks.find(({ to }) => to === PAYMENTS_PATH);
   const primaryLinks =
     profileSettings?.items ??
     (adminShell
       ? links.slice(0, ADMIN_PRIMARY_SECTION_COUNT)
-      : routeLinks.slice(0, 5));
+      : paymentsLink && !mainRouteLinks.includes(paymentsLink)
+        ? [...mainRouteLinks, paymentsLink]
+        : mainRouteLinks);
   function renderLinks(close = () => {}, items = links) {
     return items.map(({ to, label, section, settingsSection, icon }) => {
       const Icon = icon ?? iconFor(to);
@@ -262,6 +270,7 @@ export default function ApplicationNavigation({ children }) {
                       {t("More navigation")}
                     </span>
                   }
+                  openOnHover={false}
                   triggerProps={{ title: t("More navigation") }}
                   className="application-navigation__sections"
                 >
@@ -291,7 +300,7 @@ export default function ApplicationNavigation({ children }) {
                         </>
                       }
                     >
-                      {() => (
+                      {(close) => (
                         <div className="public-preferences-content">
                           <div className="application-preferences__row">
                             <span>{t("Appearance")}</span>
@@ -319,6 +328,45 @@ export default function ApplicationNavigation({ children }) {
                               </span>
                             </button>
                           </div>
+                          <div className="application-preferences__divider" role="separator" />
+                          <fieldset>
+                            <legend>{t("Navigation layout")}</legend>
+                            {[
+                              ["top", "Top navigation"],
+                              ["side", "Side navigation"],
+                            ].map(([value, label]) => (
+                              <label key={value} className="navigation-choice">
+                                <input
+                                  type="radio"
+                                  name="navigation-layout"
+                                  value={value}
+                                  checked={layout === value}
+                                  onChange={(event) => {
+                                    const trigger = event.currentTarget
+                                      .closest(".public-preferences")
+                                      ?.querySelector(".disclosure-trigger");
+                                    trigger?.focus({ preventScroll: true });
+                                    close();
+                                    setLayout(value);
+                                  }}
+                                />
+                                <span className="navigation-choice__card">
+                                  <span
+                                    className={`navigation-miniature navigation-miniature--${value}`}
+                                    aria-hidden="true"
+                                  >
+                                    <i />
+                                    <b />
+                                    <em />
+                                  </span>
+                                  <span className="navigation-choice__caption">
+                                    {t(label)}
+                                    <Check size={14} aria-hidden="true" />
+                                  </span>
+                                </span>
+                              </label>
+                            ))}
+                          </fieldset>
                         </div>
                       )}
                     </Dropdown>
@@ -344,44 +392,6 @@ export default function ApplicationNavigation({ children }) {
                             <strong>{session.user.displayName}</strong>
                           </div>
                         </div>
-                        <fieldset>
-                          <legend>{t("Navigation layout")}</legend>
-                          {[
-                            ["top", "Top navigation"],
-                            ["side", "Side navigation"],
-                          ].map(([value, label]) => (
-                            <label key={value} className="navigation-choice">
-                              <input
-                                type="radio"
-                                name="navigation-layout"
-                                value={value}
-                                checked={layout === value}
-                                onChange={(event) => {
-                                  const trigger = event.currentTarget
-                                    .closest(".application-account")
-                                    ?.querySelector(".disclosure-trigger");
-                                  trigger?.focus({ preventScroll: true });
-                                  close();
-                                  setLayout(value);
-                                }}
-                              />
-                              <span className="navigation-choice__card">
-                                <span
-                                  className={`navigation-miniature navigation-miniature--${value}`}
-                                  aria-hidden="true"
-                                >
-                                  <i />
-                                  <b />
-                                  <em />
-                                </span>
-                                <span className="navigation-choice__caption">
-                                  {t(label)}
-                                  <Check size={14} aria-hidden="true" />
-                                </span>
-                              </span>
-                            </label>
-                          ))}
-                        </fieldset>
                         <nav aria-label={t("More navigation")}>
                           {["student", "client"].includes(
                             session.user.role,
@@ -395,7 +405,10 @@ export default function ApplicationNavigation({ children }) {
                             close,
                             routeLinks
                               .slice(5)
-                              .filter(({ to }) => to !== "/profile/edit"),
+                              .filter(
+                                ({ to }) =>
+                                  to !== "/profile/edit" && to !== PAYMENTS_PATH,
+                              ),
                           )}
                         </nav>
                         <button

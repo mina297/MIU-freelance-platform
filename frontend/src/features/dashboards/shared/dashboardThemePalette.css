@@ -111,3 +111,16 @@
     background: var(--theme-surface);
   }
 }
+
+/* Blue "info" accents inside dashboards use the website's black (#000000).
+   Only the info tokens change; every other color is untouched. */
+:root:not([data-theme="dark"]) [data-dashboard-workspace] {
+  --theme-info-text: #000000;
+  --theme-info-surface: #f2f2f2;
+  --color-info: #000000;
+}
+:root[data-theme="dark"] [data-dashboard-workspace] {
+  --theme-info-text: #ffffff;
+  --theme-info-surface: #000000;
+  --color-info: #ffffff;
+}
