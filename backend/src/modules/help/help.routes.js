@@ -3,8 +3,8 @@
  *
  * Mount the returned router at `/api/v1/help`. The list is
  * `GET /articles`, so the public path is `/api/v1/help/articles`.
- * This module is not mounted by the application entry until the shared
- * route convention is confirmed.
+ * backend/src/app.js registers this router. The response envelope follows
+ * the draft API contract until Member 1 confirms the shared convention.
  *
  * Visitors can read the list without an account. The approved catalogue is
  * static. An injected empty article list is returned as a successful empty
