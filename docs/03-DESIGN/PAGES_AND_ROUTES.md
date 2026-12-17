@@ -7,6 +7,22 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+### Email registration confirmation — 18 December 2026
+
+`/register?role=student` and `/register?role=client` now save through the Express
+Register API and show a confirmation on the same route. Email registration does
+not open `/profile` or start a session. The confirmation offers Sign in and Home.
+Login now authenticates through Express and confirms the cookie with `/users/me`.
+Student/client accounts open `/profile`; staff use an authorized return destination
+or role workspace. Refresh restores the server session. Protected pages wait for
+checks and fail closed with Retry on errors; public pages remain available.
+Logout revokes the backend session before reporting confirmed completion.
+Forgot/reset-password do not change saved accounts and report unavailable.
+No new route is introduced;
+existing public/protected route restrictions remain unchanged. Google preview
+completion retains its explicitly local session/profile behavior. This supersedes
+earlier notes that every registration automatically opens the participant profile.
+
 ### Integrated freelancer settings — 3 December 2026
 
 The student owner's Profile settings button now opens `?settings=account` inside

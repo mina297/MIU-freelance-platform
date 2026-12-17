@@ -1,17 +1,47 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { mockUsers } from "../data/fixtures/users.js";
-import { INITIAL_SESSION, sessionReducer } from "../features/auth/session.js";
+import { INITIAL_SESSION } from "../features/auth/session.js";
 import { AuthContext } from "./AuthContext.js";
 import { createLocalAuthStore } from "../features/auth/localAuthStore.js";
+import { registerAccount } from "../features/auth/registrationApi.js";
+import { createServerSession } from "../features/auth/serverSession.js";
+import SessionFeedback from "../features/auth/SessionFeedback.jsx";
 import { createRegistrationProfile } from "../features/profiles/registrationProfiles.js";
 import { savedWorkspacePreferences } from "../features/profiles/freelancerSettingsModel.js";
 import { useTheme } from "../theme/ThemeContext.js";
 import { useLanguage } from "../i18n/LanguageContext.js";
 
 export default function AuthProvider({ children }) {
-  const [session, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
+  const [server] = useState(() =>
+    createServerSession({ onAuthenticated: createRegistrationProfile }),
+  );
+  const auth = useSyncExternalStore(
+    server.subscribe,
+    server.getSnapshot,
+    server.getSnapshot,
+  );
+  const { session } = auth;
+  const previewSession = auth.source === "preview" ? session : INITIAL_SESSION;
+  const unavailable = () => ({
+    ok: false,
+    errors: {
+      form: "Account security changes for saved accounts are not available yet.",
+    },
+  });
   const { setAppearance } = useTheme();
   const { setLanguage } = useLanguage();
+  useEffect(() => {
+    void server.restore();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void server.restore();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [server]);
   const ownerId =
     session.status === "authenticated" && session.user?.role === "student"
       ? session.user.id
@@ -33,60 +63,59 @@ export default function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         session,
-        accountInformation: accounts.getOwnAccountInformation(session),
-        listAccounts: () => accounts.listUsers(session),
-        accountAudit: accounts.getAudit(session),
+        sessionPhase: auth.phase,
+        sessionSource: auth.source,
+        refreshSession: server.restore,
+        accountInformation:
+          auth.source === "server"
+            ? auth.accountInformation
+            : accounts.getOwnAccountInformation(previewSession),
+        listAccounts: () => accounts.listUsers(previewSession),
+        accountAudit: accounts.getAudit(previewSession),
         updateAccountStatus: (values) => {
-          const result = accounts.updateAccountStatus(session, values);
+          if (auth.source !== "preview") return unavailable();
+          const result = accounts.updateAccountStatus(previewSession, values);
           if (result.ok) refreshAccounts();
           return result;
         },
         registrationSettings,
         addRegistrationCountry: (values) => {
-          const result = accounts.addRegistrationCountry(session, values);
+          if (auth.source !== "preview") return unavailable();
+          const result = accounts.addRegistrationCountry(
+            previewSession,
+            values,
+          );
           if (result.ok)
             setRegistrationSettings(accounts.getRegistrationSettings());
           return result;
         },
         startDemoSession: (userId) =>
-          dispatch({
-            type: "start",
+          server.preview(async () => ({
+            ok: true,
             user: accounts.findUser(userId),
-          }),
+          })),
         register: async (values) => {
-          const result = await accounts.register(values);
-          if (result.ok) {
-            createRegistrationProfile(result.user);
-            dispatch({ type: "start", user: result.user });
-          }
-          return result;
+          return registerAccount(values);
         },
-        registerGoogle: async (values) => {
-          const result = await accounts.registerGoogle(values);
-          if (result.ok) {
-            createRegistrationProfile(result.user);
-            dispatch({ type: "start", user: result.user });
-          }
-          return result;
-        },
-        login: async (values) => {
-          const result = await accounts.login(values);
-          // Failed attempts must not preserve a previous privileged session.
-          dispatch(
-            result.ok
-              ? { type: "start", user: result.user }
-              : { type: "logout" },
-          );
-          return result;
-        },
-        forgotPassword: (email) => accounts.forgotPassword(email),
-        resetPassword: (values) => accounts.resetPassword(values),
+        registerGoogle: (values) =>
+          server.preview(() => accounts.registerGoogle(values)),
+        login: server.login,
+        forgotPassword: unavailable,
+        resetPassword: unavailable,
         changeOwnPassword: (values) =>
-          accounts.changeOwnPassword(session, values),
-        logout: () => dispatch({ type: "logout" }),
-        expireSession: () => dispatch({ type: "expire" }),
+          auth.source === "preview"
+            ? accounts.changeOwnPassword(previewSession, values)
+            : unavailable(),
+        logout: () => server.logout(),
+        expireSession: () => server.logout(true),
       }}
     >
+      <SessionFeedback
+        message={auth.error}
+        onRetry={() => {
+          void server.retry();
+        }}
+      />
       {children}
     </AuthContext.Provider>
   );

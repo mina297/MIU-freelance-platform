@@ -4,7 +4,7 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import CountryDropdown from "./CountryDropdown.jsx";
 import "./authForm.css";
 
-/** Feature-local form presentation; validation and account logic live in mockAuth. */
+/** Feature-local presentation; callers own validation and account operations. */
 export default function AuthForm({
   title,
   fields,
@@ -17,6 +17,7 @@ export default function AuthForm({
   pillSubmit = false,
   intro,
   focusTitle = false,
+  notice = "Local demo · Accounts stay in this browser until site data is cleared. Sign in again after refresh. Use test details only.",
 }) {
   const { t } = useLanguage();
 
@@ -90,6 +91,7 @@ export default function AuthForm({
               options,
               required = true,
               revealPassword,
+              maxLength,
             }) => {
               const fieldId = `${id}-${name}`;
               const checkbox = type === "checkbox";
@@ -99,6 +101,7 @@ export default function AuthForm({
                 name,
                 required,
                 autoComplete,
+                maxLength,
                 disabled: submitting,
                 "aria-invalid": Boolean(errors[name]),
                 "aria-describedby":
@@ -223,9 +226,7 @@ export default function AuthForm({
           {afterSubmit}
         </form>
         <div className="auth-links">{children}</div>
-        <p className="auth-prototype-note">
-          {t("Local demo · Accounts stay in this browser until site data is cleared. Sign in again after refresh. Use test details only.")}
-        </p>
+        <p className="auth-prototype-note">{t(notice)}</p>
       </section>
     </div>
   );
