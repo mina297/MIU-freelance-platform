@@ -154,6 +154,15 @@ describe("projects service", () => {
     }
   });
 
+  test("other modules get a narrow project view: drafts and malformed IDs are reported as missing", async () => {
+    const draft = await service.createDraft(owner, complete);
+    assert.equal(await service.getProjectState(draft.id), null);
+    assert.equal(await service.getProjectState("nope"), null);
+    await service.publishProject(owner, draft.id);
+    assert.equal((await service.getProjectState(draft.id)).status, "OPEN");
+    assert.deepEqual(await service.findSummaries([]), []);
+  });
+
   test("my projects shows only the caller's projects, including drafts", async () => {
     await service.createDraft(owner, { title: "mine" });
     await service.createDraft(other, { title: "theirs" });
