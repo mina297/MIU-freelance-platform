@@ -14,6 +14,7 @@ const {
   getHelpArticleById,
   getHelpArticleBySlug,
   getHelpCategoryById,
+  localizedText,
   readLocalizedText,
   validateHelpCatalogue,
 } = require("../src/modules/help");
@@ -212,6 +213,26 @@ const EXPECTED_CATEGORIES = [
   },
 ];
 
+/**
+ * Build a source-catalogue snapshot for a validation failure.
+ * The copy is independent of the frozen approved records. This is not a
+ * public response, and an empty copy is not a successful empty article list.
+ *
+ * @param {object} [overrides]
+ */
+function catalogueWith(overrides = {}) {
+  return {
+    languages: HELP_LANGUAGES,
+    translationStatus: HELP_TRANSLATION_STATUS,
+    categories: HELP_CATEGORIES,
+    articleIds: [...HELP_ARTICLE_IDS],
+    articles: structuredClone(HELP_ARTICLES),
+    tagLabels: HELP_TAG_LABELS,
+    ...overrides,
+  };
+}
+
+// English is the approved source. Arabic remains a draft awaiting review.
 test("English stays approved and Arabic stays an unapproved draft", () => {
   assert.deepEqual(HELP_LANGUAGES, ["en", "ar"]);
   assert.equal(HELP_TRANSLATION_STATUS.en.status, "approved");
@@ -225,6 +246,7 @@ test("English stays approved and Arabic stays an unapproved draft", () => {
   assert.equal(validateHelpCatalogue(), true);
 });
 
+// One record carries both languages, so the ID cannot change with language.
 test("article IDs are stable across English and Arabic", () => {
   assert.deepEqual(
     HELP_ARTICLES.map((article) => article.id),
@@ -249,6 +271,7 @@ test("article IDs are stable across English and Arabic", () => {
   }
 });
 
+// Slugs, categories, tags, and both language fields stay on the original sentences.
 test("articles preserve Phase 1 slugs, categories, tags, and wording", () => {
   assert.equal(HELP_ARTICLES.length, 5);
 
@@ -275,6 +298,7 @@ test("articles preserve Phase 1 slugs, categories, tags, and wording", () => {
   });
 });
 
+// The expected table must still be present in the Phase 1 files, not only in this test.
 test("the same wording still exists in the Phase 1 Help Center sources", () => {
   const fixture = fs.readFileSync(
     path.join(frontendRoot, "data/fixtures/help.js"),
@@ -303,6 +327,7 @@ test("the same wording still exists in the Phase 1 Help Center sources", () => {
   }
 });
 
+// Labels reuse existing Arabic drafts. Descriptions stay missing instead of gaining new Arabic.
 test("categories keep their IDs, English copy, and existing Arabic labels", () => {
   assert.deepEqual(
     HELP_CATEGORIES.map((category) => category.id),
@@ -329,6 +354,7 @@ test("categories keep their IDs, English copy, and existing Arabic labels", () =
   );
 });
 
+// Tag values remain the original tokens. Arabic is only a display label.
 test("tag tokens stay unchanged and use their existing Arabic labels", () => {
   const expectedLabels = {
     profile: "ملف شخصي",
@@ -352,6 +378,7 @@ test("tag tokens stay unchanged and use their existing Arabic labels", () => {
   }
 });
 
+// Unknown identities resolve to null. An unsupported language is an error, not English.
 test("lookups miss unknown records and reject an unsupported language", () => {
   assert.equal(getHelpArticleById("help_article_missing"), null);
   assert.equal(getHelpArticleBySlug("missing-article"), null);
@@ -360,6 +387,7 @@ test("lookups miss unknown records and reject an unsupported language", () => {
   assert.throws(() => readLocalizedText(null, "en"));
 });
 
+// The static records cannot be edited in place, and they do not carry FAQ or ticket data.
 test("catalogue records are frozen and contain no ticket or FAQ fields", () => {
   assert.equal(Object.isFrozen(HELP_ARTICLES), true);
   assert.equal(Object.isFrozen(HELP_CATEGORIES), true);
@@ -382,11 +410,125 @@ test("the static catalogue does not query Prisma or enable an empty demo switch"
   const sources = fs
     .readdirSync(moduleDirectory)
     .filter((fileName) => fileName.endsWith(".js"))
-    .map((fileName) => fs.readFileSync(path.join(moduleDirectory, fileName), "utf8"));
+    .map((fileName) =>
+      fs.readFileSync(path.join(moduleDirectory, fileName), "utf8"),
+    );
 
   for (const source of sources) {
     assert.equal(source.includes("prisma"), false);
     assert.equal(source.includes("HELP_CATALOG"), false);
     assert.equal(source.includes("express"), false);
   }
+});
+
+// A null Arabic value is an absent draft. A present Arabic value stays a draft.
+test("localized text records a draft or an explicit missing translation", () => {
+  const draft = localizedText("Approved English sentence.", "جملة عربية.");
+  const missing = localizedText("Approved English sentence.", null);
+
+  assert.equal(draft.arStatus, "draft");
+  assert.equal(draft.ar, "جملة عربية.");
+  assert.equal(Object.isFrozen(draft), true);
+
+  assert.equal(missing.arStatus, "missing");
+  assert.equal(missing.ar, null);
+  assert.equal(readLocalizedText(missing, "en"), "Approved English sentence.");
+  assert.equal(readLocalizedText(missing, "ar"), null);
+});
+
+// Blank text must not be stored as either an approved sentence or a draft.
+test("localized text rejects blank English and blank Arabic", () => {
+  assert.throws(() => localizedText("   ", "جملة عربية."));
+  assert.throws(() => localizedText("", null));
+  assert.throws(() => localizedText("Approved English sentence.", "   "));
+  assert.throws(() => localizedText("Approved English sentence.", 12));
+});
+
+// Body and summary use the same reader as titles. Letter case is not a language code.
+test("localized reading accepts only the catalogue languages", () => {
+  const article = getHelpArticleById("help_article_egp_payments");
+
+  assert.equal(readLocalizedText(article.summary, "en"), article.summary.en);
+  assert.equal(readLocalizedText(article.body[0], "ar"), article.body[0].ar);
+  assert.throws(() => readLocalizedText(article.title, "EN"));
+  assert.throws(() => readLocalizedText(article.title, ""));
+});
+
+// Lookups do not normalize case or treat an empty string as the first record.
+test("article and category lookups require the exact stored identity", () => {
+  assert.equal(getHelpArticleById(""), null);
+  assert.equal(getHelpArticleById("HELP_ARTICLE_CREATE_PROFILE"), null);
+  assert.equal(getHelpArticleBySlug("Create-Your-Profile"), null);
+  assert.equal(getHelpCategoryById("Getting-started"), null);
+  assert.equal(Object.isFrozen(HELP_TAG_LABELS.profile), true);
+  assert.equal(Object.isFrozen(HELP_LANGUAGE_DIRECTION), true);
+});
+
+// These failures belong to a damaged source catalogue. They do not forbid a
+// later public response whose article array is empty.
+test("source validation rejects a damaged catalogue and still accepts the approved one", () => {
+  const emptySource = catalogueWith({
+    articleIds: [],
+    articles: [],
+  });
+  const reorderedIds = catalogueWith({
+    articleIds: [...HELP_ARTICLE_IDS].reverse(),
+  });
+  const duplicateArticles = structuredClone(HELP_ARTICLES);
+
+  duplicateArticles[1].id = duplicateArticles[0].id;
+
+  const duplicateIds = [...HELP_ARTICLE_IDS];
+
+  duplicateIds[1] = duplicateIds[0];
+
+  const unknownCategory = structuredClone(HELP_ARTICLES);
+
+  unknownCategory[0].categoryId = "not-a-category";
+
+  const missingDraft = structuredClone(HELP_ARTICLES);
+
+  missingDraft[0].title = {
+    en: missingDraft[0].title.en,
+    ar: null,
+    arStatus: "missing",
+  };
+
+  const unknownTag = structuredClone(HELP_ARTICLES);
+
+  unknownTag[0].tags = ["not-a-tag"];
+
+  assert.throws(
+    () => validateHelpCatalogue(emptySource),
+    /approved Help Center catalogue/,
+  );
+  assert.throws(
+    () => validateHelpCatalogue(reorderedIds),
+    /must keep ID/,
+  );
+  assert.throws(
+    () =>
+      validateHelpCatalogue(
+        catalogueWith({
+          articleIds: duplicateIds,
+          articles: duplicateArticles,
+        }),
+      ),
+    /Duplicate Help Center article identity/,
+  );
+  assert.throws(
+    () => validateHelpCatalogue(catalogueWith({ articles: unknownCategory })),
+    /unknown category/,
+  );
+  assert.throws(
+    () => validateHelpCatalogue(catalogueWith({ articles: missingDraft })),
+    /missing its existing Arabic draft/,
+  );
+  assert.throws(
+    () => validateHelpCatalogue(catalogueWith({ articles: unknownTag })),
+    /unknown tag/,
+  );
+
+  assert.equal(validateHelpCatalogue(), true);
+  assert.equal(HELP_ARTICLES.length, 5);
 });
