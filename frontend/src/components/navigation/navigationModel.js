@@ -1,9 +1,32 @@
 import { matchRoutes } from "react-router-dom";
 import { routeConfig } from "../../app/routeConfig.js";
-import { getRouteAccess, isActiveUser } from "../../features/auth/session.js";
+import {
+  getRouteAccess,
+  isActiveUser,
+  ROLES,
+} from "../../features/auth/session.js";
 import { studentDashboardNavigation } from "../../features/dashboards/student/studentDashboardNavigation.js";
 import { clientDashboardNavigation } from "../../features/dashboards/client/clientDashboardNavigation.js";
+import { adminDashboardSections } from "../../features/dashboards/governance/adminNavigation.js";
 import { settingsTabs } from "../../features/profiles/freelancerSettingsModel.js";
+
+// An active Super Admin on /admin uses the shared workspace shell. The public
+// /SuperAdmin preview and every other role keep their existing layouts.
+export function usesAdminWorkspaceShell(session, pathname) {
+  return (
+    session.status === "authenticated" &&
+    isActiveUser(session.user) &&
+    session.user.role === ROLES.SUPER_ADMIN &&
+    pathname.toLowerCase() === "/admin"
+  );
+}
+export function adminNavigationItems() {
+  return adminDashboardSections.map(([id, label, icon]) =>
+    id === "overview"
+      ? { to: "/admin", label, icon }
+      : { to: `/admin?section=${id}`, label, icon, section: id },
+  );
+}
 
 // Settings temporarily replace workspace destinations only for the active owner.
 export function studentSettingsNavigation(session, location) {

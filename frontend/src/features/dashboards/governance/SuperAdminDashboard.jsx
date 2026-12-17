@@ -9,16 +9,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { usesAdminWorkspaceShell } from "../../../components/navigation/navigationModel.js";
+import { adminDashboardSections as sections } from "./adminNavigation.js";
 import {
-  Activity,
   BriefcaseBusiness,
-  Building2,
   ClipboardCheck,
-  Globe,
-  LayoutDashboard,
   ReceiptText,
-  Settings,
   ShieldCheck,
   Users,
   Wallet,
@@ -45,19 +42,10 @@ import { serviceStore } from "../../services/serviceStore.js";
 import { PROJECT_STATUS, SERVICE_STATUS } from "../../marketplace/constants.js";
 import logo from "../../../assets/figma/miu-anniversary-logo.png";
 import "./admin.css";
+import "../shared/dashboardTheme.css";
+import "../shared/dashboardThemePalette.css";
+import "../shared/adminDashboardTheme.css";
 
-const sections = [
-  ["overview", "Overview", LayoutDashboard],
-  ["users", "Users", Users],
-  ["committees", "Committees", Building2],
-  ["permissions", "Roles & permissions", ShieldCheck],
-  ["reviews", "Reviews & approvals", ClipboardCheck],
-  ["finance", "Financial overview", Wallet],
-  ["jobs", "Jobs & Services", BriefcaseBusiness],
-  ["settings", "Platform Settings", Settings],
-  ["registration", "Registration settings", Globe],
-  ["reports", "Reports & audit", Activity],
-];
 function formatAuditValue(value) {
   if (value === undefined || value === null || value === "") return "—";
   if (typeof value === "boolean") return value ? "On" : "Off";
@@ -78,6 +66,10 @@ export default function SuperAdminDashboard() {
     registrationSettings = { countries: [], audit: [] },
     addRegistrationCountry,
   } = useAuth();
+  const { pathname } = useLocation();
+  // Inside the shared workspace shell the sidebar, preferences and account
+  // menu come from ApplicationNavigation; only the content renders here.
+  const appShell = usesAdminWorkspaceShell(session, pathname);
   const canManageRegistration =
     getRouteAccess(session, {
       access: "roles",
@@ -290,8 +282,20 @@ export default function SuperAdminDashboard() {
           ? u.role.endsWith("committee")
           : u.role === filter.toLowerCase())),
   );
+  // Sidebar links change ?section= outside go(); reset filters the same way.
+  const [syncedSection, setSyncedSection] = useState(section);
+  if (syncedSection !== section) {
+    setSyncedSection(section);
+    resetFilters();
+  }
   function go(id) {
     navigateSection(id);
+    setSyncedSection(
+      availableSections.some(([available]) => available === id) ? id : section,
+    );
+    resetFilters();
+  }
+  function resetFilters() {
     setSearch("");
     setFilter("All");
     setReviewSearch("");
@@ -590,6 +594,7 @@ export default function SuperAdminDashboard() {
       }))}
       defaultSection="overview"
       mainId="admin-content"
+      contentOnly={appShell}
       navLabel="Super Admin sections"
       caption="PLATFORM CONTROL"
       brand={
@@ -623,26 +628,19 @@ export default function SuperAdminDashboard() {
       }
 
       headerAccount={
-        <AdminWorkspaceHeader
-          alerts={urgentAlerts}
-          onAlertSelect={selectAlert}
-          onSearchChange={setGlobalSearch}
-          onSearchSelect={selectGlobalResult}
-          onShowOverview={() => go("overview")}
-          searchResults={searchResults}
-          searchValue={globalSearch}
-        />
+        !appShell && (
+          <AdminWorkspaceHeader
+            alerts={urgentAlerts}
+            onAlertSelect={selectAlert}
+            onSearchChange={setGlobalSearch}
+            onSearchSelect={selectGlobalResult}
+            onShowOverview={() => go("overview")}
+            searchResults={searchResults}
+            searchValue={globalSearch}
+          />
+        )
       }
-      onSectionChange={() => {
-        setSearch("");
-        setFilter("All");
-        setReviewSearch("");
-        setMarketplaceSearch("");
-        setMarketplaceType("All");
-        setMarketplaceStatus("All");
-        setAuditSearch("");
-        setGlobalSearch("");
-      }}
+      onSectionChange={resetFilters}
 
       overlays={
         <>
@@ -761,6 +759,25 @@ export default function SuperAdminDashboard() {
         </>
       }
     >
+      {appShell && (
+        <div className="ac-toolbar">
+          <p className="ac-crumb">
+            {t("Administration")} <span aria-hidden="true">/</span>{" "}
+            <b>{t(title)}</b>
+          </p>
+          <AdminWorkspaceHeader
+            alerts={urgentAlerts}
+            onAlertSelect={selectAlert}
+            onSearchChange={setGlobalSearch}
+            onSearchSelect={selectGlobalResult}
+            onShowOverview={() => go("overview")}
+            searchResults={searchResults}
+            searchValue={globalSearch}
+            showPreferences={false}
+            showProfile={false}
+          />
+        </div>
+      )}
       {section !== "finance" && (
         <div className="ac-heading">
           <div>
