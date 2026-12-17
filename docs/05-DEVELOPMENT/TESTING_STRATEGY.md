@@ -8,6 +8,24 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+### Initial Phase 2 backend checks — 17 December 2026
+
+From `backend/`, `npm test` runs 4 database-independent tests for seed roles,
+development seed target restrictions, salted password hashing and test database
+target restrictions. All passed. `npm run test:db:setup` creates/reuses the local
+`miu_freelance_test` database and applies committed migrations; it does not reset
+data or run seed scripts. It requires `.env.test`, copied from the committed
+`.env.test.example`, with a local `TEST_DATABASE_URL`.
+
+`npm run test:db` runs 2 PostgreSQL integration tests for User persistence,
+separate account/verification status and duplicate email rejection. Both passed.
+Writes use unique fictional emails and transactions that roll back; the tests
+perform no global deletes. Target checks reject development/remote databases
+before importing Prisma. Final read-only verification found 3 development users
+and 0 test users. See [backend instructions](../../backend/README.md#separate-test-database).
+Authentication API, authorization and browser integration tests remain pending;
+these database checks do not claim those workflows are implemented.
+
 ### Current preview validation — 27 November 2026
 
 `src/tests/localAuthStore.test.js` checks reconstruction after reload, stable IDs,
