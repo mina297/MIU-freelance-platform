@@ -1,5 +1,45 @@
 // Draft interface feedback; stored model messages remain unchanged.
 export default {
+  "Sign in with your saved account. Your session uses a protected cookie.":
+    "سجّل الدخول بحسابك المحفوظ. تستخدم جلستك ملف ارتباط محميًا.",
+  "Enter your password (up to 128 characters).":
+    "أدخل كلمة المرور (حتى ١٢٨ حرفًا).",
+  "Email or password is incorrect, or the account is unavailable.":
+    "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو الحساب غير متاح.",
+  "Too many sign-in attempts. Please try again later.":
+    "محاولات تسجيل الدخول كثيرة. حاول مرة أخرى لاحقًا.",
+  "Sign-in is unavailable. Please try again.":
+    "تسجيل الدخول غير متاح حاليًا. حاول مرة أخرى.",
+  "We could not check your session. Try again.":
+    "تعذّر التحقق من جلستك. حاول مرة أخرى.",
+  "We could not confirm sign-out. Please try again.":
+    "تعذّر تأكيد تسجيل الخروج. حاول مرة أخرى.",
+  "Your sign-in could not be confirmed. Please try again.":
+    "تعذّر تأكيد تسجيل دخولك. حاول مرة أخرى.",
+  "Account security changes for saved accounts are not available yet.":
+    "تغييرات أمان الحسابات المحفوظة غير متاحة بعد.",
+  "Checking your session…": "جارٍ التحقق من جلستك…",
+  "Sign in to continue.": "سجّل الدخول للمتابعة.",
+  "Email registration saves your account on the server. Use test details only.":
+    "يحفظ التسجيل بالبريد الإلكتروني حسابك على الخادم. استخدم بيانات اختبار فقط.",
+  "Account created": "تم إنشاء الحساب",
+  "Back to home": "العودة للرئيسية",
+  "Your account has been saved.": "تم حفظ حسابك.",
+  "Sign-in for saved accounts is not available yet.":
+    "تسجيل الدخول للحسابات المحفوظة غير متاح بعد.",
+  "We could not confirm registration. Check your connection before trying again.":
+    "تعذّر تأكيد التسجيل. تحقق من اتصالك قبل المحاولة مرة أخرى.",
+  "Registration is unavailable. Please try again later.":
+    "التسجيل غير متاح حاليًا. حاول مرة أخرى لاحقًا.",
+  "Enter a name of up to 100 characters.": "أدخل اسمًا لا يزيد عن ١٠٠ حرف.",
+  "Use 8–128 characters, including a letter and a number.":
+    "استخدم من ٨ إلى ١٢٨ حرفًا، تشمل حرفًا ورقمًا.",
+  "8–128 characters, including a letter and a number.":
+    "من ٨ إلى ١٢٨ حرفًا، تشمل حرفًا ورقمًا.",
+  "Choose whether to subscribe to emails.":
+    "حدد ما إذا كنت ترغب في الاشتراك في رسائل البريد الإلكتروني.",
+  "Required to create an account. Policy content is a preview.":
+    "مطلوب لإنشاء الحساب. محتوى السياسات معروض للمعاينة.",
   "A fictional external client requested another identity review. Government ID evidence is represented by a placeholder; no identity documents are stored.":
     "طلب عميل خارجي افتراضي مراجعة هوية أخرى. تُعرض أدلة الهوية الحكومية كعنصر مؤقت؛ لا تُحفظ مستندات هوية.",
   "Add at least one complete package.": "أضف باقة كاملة واحدة على الأقل.",

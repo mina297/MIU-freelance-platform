@@ -8,7 +8,33 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+18 December, Task 2 part 10: all 38 focused frontend tests pass across authApi,
+serverSession, authSessionRendering, registrationApi, registrationApiRendering,
+routeRendering and Google preview checks. Lint/build pass. Checks cover safe
+account mapping, cookie transport, Login confirmation, refresh restoration, stale
+responses, serialized Logout, failed revocation/retry, public access during checks
+and explicit preview separation. Read-only runtime Supabase connection passed
+(0 users); no remote records were inserted. A new frontend client/controller to
+real HTTP/database journey is added to `backend/tests/integration/users.test.js`,
+but was not executed: optional local `.env.test` is absent. This isolated test
+configuration is not needed to run the remote-backed website. Do not change the
+test target guards to permit the runtime remote database. Browser acceptance and
+the earlier full-suite footer-copy failure remain unresolved. These checks do not
+claim the full frontend or database suite is green in the current checkout.
+
 ### Initial Phase 2 backend checks — 17 December 2026
+
+18 December frontend registration update: 30 focused tests pass across
+registrationApi, registrationApiRendering, routeRendering, language and Google
+completion. Checks include validation/no-request cases, safe payloads and outcomes,
+duplicate/server errors, ambiguous network loss, abort/no retry, the actual Vite
+proxy path, provider wiring and English/Arabic confirmation. Lint/build pass.
+The full frontend run was not green: the pre-existing footer-copy mismatch remained,
+and two new stale/missing auth/localization assertions were fixed then retested by
+the focused run. Live browser checks were blocked by kernel-assets initialization
+failure in both available Computer Use runtimes; SSR is not visual/keyboard/mobile
+acceptance. No remote test records were created. Earlier backend counts below are
+unchanged snapshots, not claims of rerunning backend tests for this frontend step.
 
 Task 2 part 8: all 54 unit/HTTP and 11 local PostgreSQL tests pass. New session route
 tests cover cookie-only identity, owner resolution, invalid session states, repeated
