@@ -1,9 +1,10 @@
 /**
  * HTTP language selection and response bodies for the public Help Center.
  *
- * Member 4, M4-01. Success and error bodies follow the documented envelopes:
- * `{ data }` and `{ error: { code, message, details } }`. This file does not
- * choose a route path, require a session, or read a database.
+ * Member 4, M4-01. A successful list is `{ data }` plus Content-Language.
+ * Language failures stay plain error bodies here. The route turns them into
+ * AppError, and the shared handler writes `{ error: { code, message, details } }`.
+ * This file does not choose a route path, require a session, or read a database.
  */
 
 /**
@@ -134,31 +135,8 @@ function sendHelpSuccess(res, catalogue) {
   });
 }
 
-/**
- * Send a structured error and no catalogue.
- * A missing details list is written as an empty array so the envelope stays
- * stable. No language header is set for a rejected request.
- *
- * @param {import("node:http").ServerResponse} res
- * @param {number} status HTTP status, such as 400 or 500.
- * @param {HelpErrorBody} error Error fields to place under `error`.
- * @returns {void}
- */
-function sendHelpError(res, status, error) {
-  const details = Array.isArray(error.details) ? error.details : [];
-
-  res.status(status).json({
-    error: {
-      code: error.code,
-      message: error.message,
-      details,
-    },
-  });
-}
-
 module.exports = {
   helpError,
   parseHelpLanguage,
   sendHelpSuccess,
-  sendHelpError,
 };

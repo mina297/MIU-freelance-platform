@@ -48,3 +48,20 @@ model User {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
+
+// Shared marketplace taxonomy. IDs are stable slugs that match the frontend
+// fixtures (e.g. "web_development", "react") so projects, services and
+// profiles can reference them without translation.
+model Category {
+  id        String   @id
+  label     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Skill {
+  id        String   @id
+  label     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
