@@ -11,4 +11,6 @@ router.get("/health", (req, res) => {
   });
 });
 
+router.use(require("./modules/taxonomy"));
+
 module.exports = router;
