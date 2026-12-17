@@ -154,6 +154,34 @@ a production persistence schema.
 
 ## 3. User
 
+### Session persistence — Task 2 part 6
+
+User.sessions now relates one user to many Session records in the backend schema.
+
+| Session field | Meaning |
+| --- | --- |
+| id | Server-generated UUID primary key |
+| userId | Required UUID foreign key to User; user deletion cascades to sessions |
+| tokenHash | Unique SHA-256 hash of a random 32-byte token; no raw token stored |
+| createdAt | Database creation timestamp |
+| lastSeenAt | Last successful server activity timestamp |
+| expiresAt | Server-assigned absolute expiry, initially 8 hours after creation |
+| revokedAt | Nullable server-side revocation timestamp |
+
+Indexes cover userId and expiresAt as well as unique tokenHash. Initial idle expiry
+is 30 minutes; refreshing lastSeenAt never extends expiresAt. Resolution reads current
+account fields instead of storing a second role/status snapshot. No device/IP or
+user-agent data is collected. This entity is never part of public profile data.
+Migration `20261217190000_add_sessions` was first applied to the local test database;
+remote deployment was completed in Task 2 part 7; local development remains pending.
+Part 7 also adds cookie issuance; protected-request HTTP middleware remains pending.
+Additional migrations `20261217200000_protect_auth_tables` and
+`20261217201000_restrict_auth_table_grants` enable RLS on User/Session and revoke
+PUBLIC/anon/authenticated table privileges. They add no browser access policies.
+The trusted backend role owns/bypasses RLS; all application authorization remains
+the responsibility of Express. Remote checks confirmed both flags and denied
+browser privileges without exposing records. No fields were added by these guards.
+
 ### Initial Phase 2 schema — 17 December 2026
 
 `backend/prisma/schema.prisma` defines a `User` model. Initial migration

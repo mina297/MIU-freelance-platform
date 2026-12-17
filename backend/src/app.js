@@ -1,14 +1,50 @@
 const express = require("express");
+const { createRegistrationRouter } = require("./features/auth/registerRoute");
+const { createLoginRouter } = require("./features/auth/loginRoute");
+const { createSessionRouter } = require("./features/auth/sessionRoutes");
 
-const app = express();
+function createApp({
+  getPrisma = () => require("./config/prisma"),
+  secureCookies = process.env.NODE_ENV === "production",
+  allowedOrigins = process.env.AUTH_ALLOWED_ORIGINS
+    ? process.env.AUTH_ALLOWED_ORIGINS.split(",").map(origin => origin.trim()).filter(Boolean)
+    : process.env.NODE_ENV === "production" ? [] : [
+      "http://localhost:5173", "http://127.0.0.1:5173",
+      "http://localhost:3099", "http://127.0.0.1:3099",
+    ],
+  loginLimit,
+} = {}) {
+  const app = express();
 
-app.use(express.json());
-
-app.get("/api/v1/health", (req, res) => {
-  res.status(200).json({
-    status: "ok",
-    message: "MIU backend is running",
+  app.get("/api/v1/health", (req, res) => {
+    res.status(200).json({
+      status: "ok",
+      message: "MIU backend is running",
+    });
   });
-});
 
-module.exports = app;
+  app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins }));
+  app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimit }));
+  app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
+
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    const knownErrors = {
+      "entity.parse.failed": [400, "Send a valid JSON object."],
+      "entity.too.large": [413, "The request body is too large."],
+      "encoding.unsupported": [415, "Use an uncompressed JSON request."],
+      "charset.unsupported": [415, "Use UTF-8 JSON."],
+    };
+    const known = Object.hasOwn(knownErrors, error.type) ? knownErrors[error.type] : undefined;
+    const [status, message] = known ||
+      [500, "Unable to complete the request. Try again later."];
+    // Never echo the parser body, database error, credentials or stack trace.
+    res.set("Cache-Control", "no-store");
+    res.status(status).json({ ok: false, errors: { form: message } });
+  });
+
+  return app;
+}
+
+module.exports = createApp();
+module.exports.createApp = createApp;
