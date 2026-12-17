@@ -155,10 +155,25 @@
 .application-navigation__sections .disclosure-panel {
   width: 240px;
   max-height: calc(100dvh - 140px);
+  overflow-x: hidden;
   overflow-y: auto;
+  box-sizing: border-box;
 }
 .application-navigation__sections nav {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Long labels (e.g. "Registration settings") wrap instead of clipping or scrolling. */
+.application-navigation__sections .disclosure-panel a {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.application-navigation__sections .disclosure-panel a > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  overflow: visible;
 }
 @media (min-width: 1280px) {
   [data-navigation-layout="top"] .application-navigation__links {
@@ -172,11 +187,12 @@
     font-size: 12px;
     width: 100%;
   }
+  /* "More navigation" expands directly below its button inside the rail. */
   [data-navigation-layout="side"] .application-navigation__sections .disclosure-panel {
-    inset-inline-start: 100%;
-    inset-inline-end: auto;
-    top: auto;
-    bottom: 0;
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+    box-sizing: border-box;
   }
 }
 .application-navigation a[aria-current="page"],
@@ -254,8 +270,6 @@
 .application-account__identity .application-avatar { width: 44px; height: 44px; border-radius: 14px; }
 .application-account__identity small { display: block; color: var(--theme-muted-text); font-size: 11px; margin-bottom: 4px; }
 .application-account__identity strong { display: block; font-size: 14px; line-height: 1.5; }
-.application-account__content fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; border: 0; padding: 0; }
-.application-account__content legend { font-size: 11px; font-weight: 650; color: var(--theme-muted-text); padding-bottom: 10px; }
 .navigation-choice { position: relative; cursor: pointer; min-width: 0; }
 .navigation-choice input { position: absolute; inset: 0; z-index: 1; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .navigation-choice__card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--theme-divider); border-radius: 14px; background: var(--theme-subtle-surface, #f7f4f6); }
@@ -499,3 +513,8 @@
 
 /* Programmatic route focus must not draw a box around the entire page. */
 .application-shell__content:focus:not(:focus-visible) { outline: none; }
+.application-preferences__divider { height: 1px; background: var(--theme-divider); }
+.application-navigation .public-preferences-content fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.application-navigation .public-preferences-content legend { font-size: 11px; font-weight: 650; color: var(--theme-muted-text); padding-bottom: 8px; }
+.application-navigation .public-preferences-content .navigation-choice__card { padding: 8px; gap: 8px; }
+.application-navigation .public-preferences-content .navigation-choice__caption { font-size: 11px; }
