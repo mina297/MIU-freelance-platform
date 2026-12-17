@@ -154,6 +154,36 @@ a production persistence schema.
 
 ## 3. User
 
+### Initial Phase 2 schema — 17 December 2026
+
+`backend/prisma/schema.prisma` defines a `User` model. Initial migration
+`20261217150219_init_users` creates the table, role/status enum types and unique
+email index, and has been applied to the local development database. It has a UUID ID, first/last names,
+unique email, required password hash, explicit role, separate account and
+verification statuses, optional country and agreement timestamp, email
+subscription preference and creation/update timestamps. Display name is derived
+from first/last names, rather than stored twice.
+
+Current user direction limits backend roles to `STUDENT`, `CLIENT`, `ADMIN`
+(Super Admin); committee implementation is deferred, not removed from the SRS.
+Account states mirror the current frontend concepts: active, suspended, banned,
+deactivated. Verification states mirror pending, approved, rejected,
+resubmission requested and escalated. Backend enums are uppercase; future API
+mapping must preserve frontend `super_admin` and lowercase status contracts.
+Defaults are active account and pending verification, with no default role.
+This defines vocabulary only, not approved status-transition policies.
+
+See [backend schema notes](../../backend/README.md#user-schema-and-initial-migration)
+for validation, privacy and registration-service requirements still to implement.
+The shared backend client uses the Prisma 7 `prisma-client-js` generator for
+CommonJS JavaScript. Client generation changes no database records; a read-only
+User count check initially passed with 0 users on 17 December 2026. The local
+seed now supplies 3 fictional users with fixed UUIDs and salted scrypt password
+hashes. Student/Client retain active/pending defaults; the seeded Admin is
+explicitly active/approved per current user direction. Repeated seeding preserves
+existing records, password hashes and statuses and creates no duplicates. This
+does not migrate existing frontend mock identities or marketplace references.
+
 Suggested attributes:
 - `id`
 - `email`
