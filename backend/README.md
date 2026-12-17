@@ -9,7 +9,73 @@ From `backend/`, install the locked dependencies with `npm ci`, then run
 `npm start`. The default URL is `http://localhost:3099`. An optional `PORT`
 environment variable overrides port 3099. Stop the server with Ctrl+C.
 
-## Health check
+## Supabase connection preparation — 17 December 2026
+
+Prisma 7.10 is already installed and initialized. Do not repeat `prisma init`
+or replace the existing schema/generator with Prisma 6 examples. Prisma 7 reads
+the CLI datasource URL from `prisma7.config.ts`, not `url`/`directUrl` fields in
+`schema.prisma`. The CLI uses `DIRECT_URL` when present and otherwise falls back
+to `DATABASE_URL`; the shared runtime client uses `DATABASE_URL` only.
+
+The project-specific `.env.supabase.example` contains password placeholders for
+the supplied Supabase endpoints. When ready to switch, retain the existing local
+settings privately and put both Supabase values in `backend/.env`. Replace the
+placeholder in both URLs with the URL-encoded database password. Keep SSL enabled
+and never commit actual URLs containing passwords. `.env.local` is not loaded by
+this backend. The subsequent verified remote connection is recorded below.
+
+Before applying migrations, disable Supabase's Data API if accessing application
+tables exclusively through Prisma, as recommended in the
+[Supabase Prisma guide](https://supabase.com/docs/guides/database/prisma).
+Then, from `backend/`, run each command separately:
+
+```powershell
+npx prisma validate --config prisma7.config.ts
+npx prisma migrate deploy --config prisma7.config.ts
+npm run db:generate
+npm run db:check
+npm start
+```
+
+Deploy applies existing migrations; it does not transfer local records. Local demo
+seeding remains restricted to local databases. Database tests override both URLs
+with the validated local test target so a remote `DIRECT_URL` cannot redirect
+test migrations. Supabase Auth, Storage uploads and Realtime integration remain
+separate work; this config does not connect frontend login to the database.
+Optional Supabase agent skills are not required for this connection setup and
+were not installed.
+
+Configuration validation: all 5 backend unit tests passed and
+`npx prisma validate --config prisma7.config.ts` passed. Remote migration deployment
+was reported successful by the user. The runtime connection check subsequently
+passed after the certificate fix below. Database integration tests were not rerun.
+
+## Supabase TLS troubleshooting
+
+If `db:check` reports P1011 and the underlying pg error is
+`SELF_SIGNED_CERT_IN_CHAIN`, download the project's CA certificate from Supabase
+Database Settings → SSL Configuration → Download certificate. Save it privately
+as `backend/certs/supabase-ca.crt`. In the runtime `DATABASE_URL`, replace
+`sslmode=require` with
+`sslmode=verify-full&sslrootcert=certs/supabase-ca.crt`, keeping all other parameters.
+Run `npm run db:check` from `backend/`; the relative certificate path is resolved
+from the process working directory. Use an absolute path on deployment, or provide
+the certificate at the same relative path. Do not disable certificate validation.
+See [Supabase SSL guidance](https://supabase.com/docs/guides/platform/ssl-enforcement).
+
+On 17 December 2026 the user reported successful remote migration deployment and
+client generation. A subsequent read-only connection diagnostic reproduced
+`SELF_SIGNED_CERT_IN_CHAIN`. The public CA was downloaded over verified HTTPS from
+`https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt`
+and saved in the ignored certificate directory. Its subject is Supabase Root 2021
+CA, expiry 26 April 2031, SHA-256 fingerprint
+`807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`.
+The private runtime URL now uses `verify-full` and an absolute local CA path.
+`npm run db:check` passed with User count 0 and no SSL warning. Certificate and
+hostname validation remain enabled; no records were written or migrations rerun.
+Other machines must supply their own certificate path when configuring `.env`.
+
+## Health endpoint
 
 `GET /api/v1/health` returns HTTP 200 with:
 
