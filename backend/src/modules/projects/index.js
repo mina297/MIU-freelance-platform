@@ -8,4 +8,7 @@ const lazyPrisma = {
   get skill() { return require("../../config/prisma").skill; },
 };
 
-module.exports = createProjectsRouter(createProjectsService({ prisma: lazyPrisma }));
+const service = createProjectsService({ prisma: lazyPrisma });
+
+// The service is exported so other modules can depend on it, never on its tables.
+module.exports = { service, router: createProjectsRouter(service) };
