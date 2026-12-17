@@ -16,7 +16,8 @@ const { localizedText } = require("./contentStatus");
 
 /**
  * Stable IDs in the same order as the Phase 1 article list.
- * Slugs stay the public article path keys used by /help/:articleSlug.
+ * The ID lives beside the localized fields, so English and Arabic cannot
+ * diverge onto two records. Slugs stay the public /help/:articleSlug keys.
  */
 const HELP_ARTICLE_IDS = Object.freeze([
   "help_article_create_profile",
@@ -44,6 +45,10 @@ const HELP_TAG_LABELS = Object.freeze({
   projects: localizedText("projects", "مشاريع"),
 });
 
+/**
+ * Approved articles in fixture order. Each localized field uses the English
+ * source sentence and the Arabic draft that already translates that sentence.
+ */
 const HELP_ARTICLES = Object.freeze([
   Object.freeze({
     id: "help_article_create_profile",
@@ -73,6 +78,7 @@ const HELP_ARTICLES = Object.freeze([
     ]),
     tags: Object.freeze(["profile", "students", "clients"]),
   }),
+
   Object.freeze({
     id: "help_article_reviews",
     slug: "how-reviews-work",
@@ -101,6 +107,7 @@ const HELP_ARTICLES = Object.freeze([
     ]),
     tags: Object.freeze(["reviews", "ratings"]),
   }),
+
   Object.freeze({
     id: "help_article_egp_payments",
     slug: "egp-payments-overview",
@@ -129,6 +136,7 @@ const HELP_ARTICLES = Object.freeze([
     ]),
     tags: Object.freeze(["payments", "egp"]),
   }),
+
   Object.freeze({
     id: "help_article_contact_support",
     slug: "contacting-support",
@@ -157,6 +165,7 @@ const HELP_ARTICLES = Object.freeze([
     ]),
     tags: Object.freeze(["support", "help"]),
   }),
+
   Object.freeze({
     id: "help_article_post_project",
     slug: "posting-a-project",
@@ -188,19 +197,30 @@ const HELP_ARTICLES = Object.freeze([
 ]);
 
 /**
+ * Find one approved article by its stable ID.
+ * Language is not part of the lookup. The same record holds both drafts.
+ * An unknown or differently cased ID returns null.
+ *
  * @param {string} articleId
  * @returns {(typeof HELP_ARTICLES)[number] | null}
  */
 function getHelpArticleById(articleId) {
-  return HELP_ARTICLES.find((article) => article.id === articleId) ?? null;
+  const match = HELP_ARTICLES.find((article) => article.id === articleId);
+
+  return match ?? null;
 }
 
 /**
+ * Find one approved article by the slug used in /help/:articleSlug.
+ * The comparison is exact and does not translate or normalize the slug.
+ *
  * @param {string} slug
  * @returns {(typeof HELP_ARTICLES)[number] | null}
  */
 function getHelpArticleBySlug(slug) {
-  return HELP_ARTICLES.find((article) => article.slug === slug) ?? null;
+  const match = HELP_ARTICLES.find((article) => article.slug === slug);
+
+  return match ?? null;
 }
 
 module.exports = {
