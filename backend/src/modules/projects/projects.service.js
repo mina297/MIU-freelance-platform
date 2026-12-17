@@ -75,6 +75,25 @@ function createProjectsService({ prisma, now = () => new Date() }) {
   });
 
   return {
+    // Narrow read API for other modules (e.g. proposals): they never query the
+    // Project table themselves. Drafts are reported as missing.
+    async getProjectState(id) {
+      if (!UUID.test(id)) return null;
+      const project = await prisma.project.findUnique({
+        where: { id },
+        select: { id: true, clientId: true, status: true, title: true },
+      });
+      return project && project.status !== "DRAFT" ? project : null;
+    },
+
+    async findSummaries(ids) {
+      if (!ids.length) return [];
+      return prisma.project.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, title: true, status: true },
+      });
+    },
+
     async createDraft(user, body) {
       const input = parseProjectInput(body, { partial: true });
       await assertReferences(input);
