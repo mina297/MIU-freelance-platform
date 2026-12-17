@@ -50,7 +50,8 @@ This documentation is intended for:
 
 | Document                                                        | Purpose                         |
 | --------------------------------------------------------------- | ------------------------------- |
-| [Work Distribution](05-DEVELOPMENT/PHASE1_WORK_DISTRIBUTION.md) | Member 1–5 responsibilities     |
+| [Phase 1 work distribution](05-DEVELOPMENT/PHASE1_WORK_DISTRIBUTION.md) | Frontend responsibilities |
+| [Phase 2 work distribution](05-DEVELOPMENT/PHASE2_WORK_DISTRIBUTION.md) | Proposed backend ownership and integration milestones |
 | [Coding Standards](05-DEVELOPMENT/CODING_STANDARDS.md)          | Code quality rules              |
 | [Git Workflow](05-DEVELOPMENT/GIT_WORKFLOW.md)                  | Collaboration and pull requests |
 | [Testing Strategy](05-DEVELOPMENT/TESTING_STRATEGY.md)          | QA and test expectations        |
