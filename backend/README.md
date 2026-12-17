@@ -172,3 +172,23 @@ Validate the definition without creating database tables:
 ```powershell
 npx prisma validate
 ```
+
+## Marketplace taxonomy (categories and skills)
+
+Branch `feat/m2-taxonomy-api` adds the `Category` and `Skill` models, migration
+`20261218090000_add_taxonomy` and two public, read-only endpoints (SRS FR-V02,
+FR-S04, FR-C04, FR-C07):
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/categories` | `{ "data": [{ "id": "web_development", "label": "Web Development" }] }` |
+| `GET /api/v1/skills` | `{ "data": [{ "id": "react", "label": "React" }] }` |
+
+IDs are stable lowercase slugs identical to the frontend fixtures, so listings can
+reference them directly. Items are sorted by label. `npm run db:seed` also ensures
+the initial taxonomy (`prisma/taxonomy.js`) idempotently, without deleting rows.
+The migration SQL was generated offline with `prisma migrate diff`.
+
+**Verified:** `prisma validate`, client generation and 13 database-free unit tests
+(service, routes, error handling, ID format). **Unverified until a real database is
+available:** applying the migration, the seed step and live `GET` responses.
