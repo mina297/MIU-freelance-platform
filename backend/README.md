@@ -2,8 +2,11 @@
 
 Phase 2 Express application with a shared Prisma Client, initial User migration
 and email registration/Login APIs with database-backed HttpOnly cookie sessions.
-Current-user session checks and Logout are implemented. Frontend integration and
-other feature APIs remain pending.
+Current-user session checks and Logout are implemented. Frontend email registration
+is connected in Task 2 part 9; Login/session/Logout UI is connected in part 10.
+Other feature APIs remain pending. The website uses the configured Supabase runtime
+database and does not require local PostgreSQL. Local `.env.test` is optional
+isolated integration-test configuration, never the website's data source.
 
 Task 2 part 1 adds database-independent registration validation under
 `src/features/auth/registrationValidation.js`, with focused tests. This helper

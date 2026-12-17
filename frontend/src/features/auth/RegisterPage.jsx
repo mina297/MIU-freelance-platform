@@ -1,4 +1,5 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
+import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { PUBLIC_REGISTRATION_ROLES, ROLES } from "./session.js";
@@ -8,6 +9,11 @@ import GoogleAuthButton from "./GoogleAuthButton.jsx";
 import { publicDestinations } from "../../app/publicDestinations.js";
 import { GOOGLE_PREVIEW_PROFILES } from "./mockAuth.js";
 import { getRegistrationDestination } from "./navigation.js";
+import RegistrationSuccess from "./RegistrationSuccess.jsx";
+import {
+  API_REGISTRATION_COUNTRIES,
+  REGISTRATION_NOTICE,
+} from "./registrationApi.js";
 
 const termsLinks = {
   "{terms}": ["Terms of Service", publicDestinations.terms],
@@ -24,9 +30,20 @@ export default function RegisterPage() {
   const { register, registerGoogle, registrationSettings } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const [createdAccount, setCreatedAccount] = useState(null);
   const role = params.get("role");
   if (!PUBLIC_REGISTRATION_ROLES.includes(role)) return <RoleSelectionPage />;
   const googleSignup = params.get("method") === "google";
+  if (createdAccount?.role === role && !googleSignup)
+    return (
+      <RegistrationSuccess
+        email={createdAccount.email}
+        role={createdAccount.role}
+      />
+    );
+  const countries = googleSignup
+    ? registrationSettings.countries
+    : API_REGISTRATION_COUNTRIES;
   const profile = GOOGLE_PREVIEW_PROFILES[role];
   const terms = t(
     "Yes, I understand and agree to the {terms}, including the {agreement} and {privacy}.",
@@ -48,6 +65,7 @@ export default function RegisterPage() {
             })
       }
       submitLabel={t(googleSignup ? "Create my account" : "Create account")}
+      notice={googleSignup ? undefined : REGISTRATION_NOTICE}
       focusTitle={googleSignup}
       intro={
         googleSignup && (
@@ -83,12 +101,23 @@ export default function RegisterPage() {
         )
       }
       fields={[
-        { name: "firstName", label: "First name", autoComplete: "given-name" },
-        { name: "lastName", label: "Last name", autoComplete: "family-name" },
+        {
+          name: "firstName",
+          label: "First name",
+          autoComplete: "given-name",
+          maxLength: 100,
+        },
+        {
+          name: "lastName",
+          label: "Last name",
+          autoComplete: "family-name",
+          maxLength: 100,
+        },
         {
           name: "email",
           label: role === ROLES.STUDENT ? "University Email" : "Email",
           type: "email",
+          maxLength: 254,
           autoComplete: "email",
           hint:
             role === ROLES.STUDENT
@@ -100,12 +129,14 @@ export default function RegisterPage() {
           label: "Password",
           type: "password",
           autoComplete: "new-password",
+          maxLength: 128,
           revealPassword: true,
-          hint: "8+ characters, with a letter and a number.",
+          hint: "8–128 characters, including a letter and a number.",
         },
         {
           name: "confirmPassword",
           label: "Confirm password",
+          maxLength: 128,
           type: "password",
           autoComplete: "new-password",
           revealPassword: true,
@@ -113,7 +144,7 @@ export default function RegisterPage() {
         {
           name: "country",
           label: "Country",
-          options: registrationSettings.countries.map((country) => ({
+          options: countries.map((country) => ({
             value: country,
             label: country,
           })),
@@ -142,7 +173,7 @@ export default function RegisterPage() {
             );
           }),
           type: "checkbox",
-          hint: "Required for this prototype. Policy links open in a new tab.",
+          hint: "Required to create an account. Policy content is a preview.",
         },
       ].filter(
         (field) =>
@@ -154,8 +185,11 @@ export default function RegisterPage() {
           ...values,
           role,
         });
-        if (result.ok)
+        if (result.ok && !googleSignup && result.requiresSignIn) {
+          setCreatedAccount({ ...result.user, role });
+        } else if (result.ok) {
           navigate(getRegistrationDestination(result.user), { replace: true });
+        }
         return result;
       }}
     >
