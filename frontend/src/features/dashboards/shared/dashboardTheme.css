@@ -1,54 +1,56 @@
-/* The video supplies the material and proportions; the website supplies color.
-   Only the student dashboard opts in. All content and interactions are retained. */
-[data-student-workspace] {
-  --student-surface: var(--theme-surface, var(--surface-raised, #fff));
-  --student-canvas: var(--theme-canvas, var(--surface-page, #efe9ed));
-  --student-ink: var(--theme-text, var(--ink-primary, #35212c));
-  --student-accent: var(--theme-accent, var(--brand-red));
-  --student-focus: var(--theme-focus, var(--brand-red));
-  --student-glass: color-mix(
+/* Shared glass dashboard theme for the student and client workspaces.
+   Scoped by data-dashboard-workspace (all workspace routes) and
+   data-dashboard-home (each role's /:role/dashboard). Theme only: colors,
+   surfaces, borders and shadows; components and content are unchanged. */
+[data-dashboard-workspace] {
+  --dashboard-surface: var(--theme-surface, var(--surface-raised, #fff));
+  --dashboard-canvas: var(--theme-canvas, var(--surface-page, #efe9ed));
+  --dashboard-ink: var(--theme-text, var(--ink-primary, #35212c));
+  --dashboard-accent: var(--theme-accent, var(--brand-red));
+  --dashboard-focus: var(--theme-focus, var(--brand-red));
+  --dashboard-glass: color-mix(
     in srgb,
-    var(--student-surface, #fff) 65%,
+    var(--dashboard-surface, #fff) 65%,
     transparent
   );
-  --student-glass-edge: color-mix(
+  --dashboard-glass-edge: color-mix(
     in srgb,
-    var(--student-surface, #fff) 84%,
+    var(--dashboard-surface, #fff) 84%,
     transparent
   );
-  --student-glass-line: color-mix(in srgb, var(--brand-red) 10%, transparent);
-  --student-glass-shadow:
+  --dashboard-glass-line: color-mix(in srgb, var(--brand-red) 10%, transparent);
+  --dashboard-glass-shadow:
     0 12px 36px -24px color-mix(in srgb, var(--brand-red-deep) 30%, transparent),
-    inset 0 1px 0 var(--student-glass-edge);
-  --student-glass-selected: color-mix(
+    inset 0 1px 0 var(--dashboard-glass-edge);
+  --dashboard-glass-selected: color-mix(
     in srgb,
-    var(--student-surface, #fff) 92%,
+    var(--dashboard-surface, #fff) 92%,
     transparent
   );
 }
-[data-student-dashboard] {
+[data-dashboard-home] {
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
-  background: var(--student-canvas, #faf7f8);
+  background: var(--dashboard-canvas, #faf7f8);
 }
-[data-student-dashboard] .student-dashboard {
+[data-dashboard-home] .student-dashboard {
   background: transparent;
 }
-[data-student-dashboard] .sd-main {
+[data-dashboard-home] .sd-main {
   max-width: 1440px;
   padding: 28px 32px 40px;
   gap: 22px;
 }
-[data-student-dashboard] :is(.sd-panel, .sd-welcome) {
-  border: 1px solid var(--student-glass-edge);
+[data-dashboard-home] :is(.sd-panel, .sd-welcome) {
+  border: 1px solid var(--dashboard-glass-edge);
   border-radius: 20px;
-  box-shadow: var(--student-glass-shadow);
+  box-shadow: var(--dashboard-glass-shadow);
 }
-[data-student-dashboard] .sd-panel {
-  background: var(--student-glass);
+[data-dashboard-home] .sd-panel {
+  background: var(--dashboard-glass);
 }
-[data-student-dashboard] .sd-welcome {
+[data-dashboard-home] .sd-welcome {
   padding: 32px;
   min-height: 156px;
   background:
@@ -67,51 +69,51 @@
     0 16px 36px -24px color-mix(in srgb, var(--brand-red) 65%, transparent),
     inset 0 1px 0 #ffffff50;
 }
-[data-student-dashboard] .sd-welcome h1 {
+[data-dashboard-home] .sd-welcome h1 {
   font-size: clamp(26px, 2.5vw, 36px);
   letter-spacing: -0.035em;
   font-weight: 700;
 }
-[data-student-dashboard] .sd-welcome p {
+[data-dashboard-home] .sd-welcome p {
   color: var(--theme-on-primary);
   opacity: 0.88;
   font-size: 14px;
   line-height: 1.6;
 }
-[data-student-dashboard] .sd-welcome .sd-primary {
-  background: var(--student-surface, #fff);
-  color: var(--student-accent);
+[data-dashboard-home] .sd-welcome .sd-primary {
+  background: var(--dashboard-surface, #fff);
+  color: var(--dashboard-accent);
   border-color: #ffffff90;
   box-shadow: 0 4px 12px #0000000d;
 }
-[data-student-dashboard] .sd-stats {
+[data-dashboard-home] .sd-stats {
   gap: 16px;
 }
-[data-student-dashboard] .sd-stat {
+[data-dashboard-home] .sd-stat {
   padding: 22px;
   gap: 12px;
   border-block-start-width: 1px;
   min-height: 148px;
 }
-[data-student-dashboard] .sd-stat > div {
+[data-dashboard-home] .sd-stat > div {
   align-items: center;
   font-size: 13px;
   font-weight: 550;
 }
-[data-student-dashboard] .sd-stat > div .sd-icon {
+[data-dashboard-home] .sd-stat > div .sd-icon {
   align-self: center;
   padding: 7px;
   box-sizing: content-box;
-  border: 1px solid var(--student-glass-edge);
+  border: 1px solid var(--dashboard-glass-edge);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--student-surface) 74%, transparent);
+  background: color-mix(in srgb, var(--dashboard-surface) 74%, transparent);
 }
-[data-student-dashboard] .sd-stat > strong {
+[data-dashboard-home] .sd-stat > strong {
   font-size: 32px;
   font-weight: 650;
   letter-spacing: -0.045em;
 }
-[data-student-dashboard] .sd-stat:nth-child(3) {
+[data-dashboard-home] .sd-stat:nth-child(3) {
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--brand-red) 88%, transparent),
@@ -119,74 +121,81 @@
   );
   color: var(--theme-on-primary);
 }
-[data-student-dashboard] .sd-stat:nth-child(3) :is(small, div) {
+[data-dashboard-home] .sd-stat:nth-child(3) :is(small, div) {
   color: var(--theme-on-primary);
 }
-[data-student-dashboard] .sd-stat:nth-child(3) .sd-icon {
+[data-dashboard-home] .sd-stat:nth-child(3) .sd-icon {
   background: #ffffff24;
   border-color: #ffffff55;
   filter: brightness(0) invert(1);
 }
-[data-student-dashboard] .sd-panel-heading {
+[data-dashboard-home] .sd-panel-heading {
   padding: 22px 24px 18px;
 }
-[data-student-dashboard] h2 {
+[data-dashboard-home] h2 {
   font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-[data-student-dashboard] .sd-table-head {
+[data-dashboard-home] :is(.sd-table-head, .cd-table-head) {
   background: color-mix(in srgb, var(--brand-red) 4%, transparent);
 }
-[data-student-dashboard] :is(.sd-table-row, .sd-table-footer, .sd-summary li) {
-  border-color: var(--student-glass-line);
+[data-dashboard-home]
+  :is(
+    .sd-table-row,
+    .sd-table-footer,
+    .sd-summary li,
+    .cd-job-row,
+    .cd-table-footer
+  ) {
+  border-color: var(--dashboard-glass-line);
 }
-[data-student-dashboard] .sd-table-row {
+[data-dashboard-home] .sd-table-row {
   min-height: 74px;
 }
-[data-student-dashboard] .sd-applications {
+[data-dashboard-home] .sd-applications {
   overflow: hidden;
 }
-[data-student-dashboard] .sd-more {
-  background: color-mix(in srgb, var(--student-surface) 55%, transparent);
-  border-color: var(--student-glass-edge);
+[data-dashboard-home] .sd-more {
+  background: color-mix(in srgb, var(--dashboard-surface) 55%, transparent);
+  border-color: var(--dashboard-glass-edge);
 }
-[data-student-dashboard] .sd-job {
+[data-dashboard-home] .sd-job {
   padding: 24px;
 }
-[data-student-dashboard] .sd-secondary {
-  background: color-mix(in srgb, var(--student-surface) 66%, transparent);
-  border-color: var(--student-glass-edge);
-  box-shadow: inset 0 1px 0 var(--student-glass-edge);
+[data-dashboard-home] .sd-secondary {
+  background: color-mix(in srgb, var(--dashboard-surface) 66%, transparent);
+  border-color: var(--dashboard-glass-edge);
+  box-shadow: inset 0 1px 0 var(--dashboard-glass-edge);
 }
-[data-student-dashboard]
+[data-dashboard-home]
   :is(
     .application-navigation,
     .application-navigation__links,
     .application-drawer
   ) {
-  background: var(--student-glass);
-  border: 1px solid var(--student-glass-edge);
-  box-shadow: var(--student-glass-shadow);
+  background: var(--dashboard-glass);
+  border: 1px solid var(--dashboard-glass-edge);
+  box-shadow: var(--dashboard-glass-shadow);
 }
-[data-student-dashboard] .application-navigation {
+[data-dashboard-home] .application-navigation {
   border-radius: 22px;
   width: calc(100% - 40px);
   margin: 16px auto 0;
   padding: 12px 20px;
   min-height: 84px;
 }
-[data-student-dashboard] .application-navigation__links {
-  background: color-mix(in srgb, var(--student-surface) 24%, transparent);
+[data-dashboard-home] .application-navigation__links {
+  background: color-mix(in srgb, var(--dashboard-surface) 24%, transparent);
 }
-[data-student-dashboard] .application-navigation :is(a, button):focus-visible {
-  outline: 3px solid var(--student-focus);
+[data-dashboard-home] .application-navigation :is(a, button):focus-visible {
+  outline: 3px solid var(--dashboard-focus);
   outline-offset: 3px;
 }
 @supports (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  [data-student-dashboard]
+  [data-dashboard-home]
     :is(.sd-panel, .application-navigation, .application-drawer) {
     -webkit-backdrop-filter: blur(16px) saturate(125%);
     backdrop-filter: blur(16px) saturate(125%);
@@ -195,17 +204,17 @@
 @supports (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     -webkit-backdrop-filter: blur(16px) saturate(125%);
     backdrop-filter: blur(16px) saturate(125%);
   }
 }
 @media (min-width: 1280px) {
-  [data-student-workspace][data-navigation-layout="side"] {
+  [data-dashboard-workspace][data-navigation-layout="side"] {
     padding-inline-start: 240px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     inset-block: 16px;
     inset-inline-start: 16px;
@@ -217,29 +226,29 @@
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     align-items: stretch;
-    border: 1px solid var(--student-glass-edge);
+    border: 1px solid var(--dashboard-glass-edge);
     border-radius: 32px;
     background: color-mix(
       in srgb,
-      var(--student-surface) 40%,
+      var(--dashboard-surface) 40%,
       color-mix(in srgb, var(--brand-red-muted) 16%, transparent)
     );
-    box-shadow: var(--student-glass-shadow);
+    box-shadow: var(--dashboard-glass-shadow);
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__brand {
     order: 0;
     grid-column: 1 / -1;
     padding: 0 12px 12px;
     background: transparent;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__brand
     img {
     width: 144px;
     height: 66px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links {
     order: 1;
     grid-column: 1 / -1;
@@ -254,7 +263,7 @@
     overflow: visible;
     min-height: 300px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a {
     flex-direction: row;
@@ -267,132 +276,160 @@
     font-size: 13px;
     text-align: start;
     font-weight: 550;
-    color: var(--student-ink);
+    color: var(--dashboard-ink);
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a[aria-current="page"] {
-    background: var(--student-glass-selected);
-    color: var(--student-accent);
+    background: var(--dashboard-glass-selected);
+    color: var(--dashboard-accent);
     border-radius: 11px;
     box-shadow:
       0 3px 12px color-mix(in srgb, var(--brand-red-deep) 6%, transparent),
-      inset 0 1px 0 var(--student-glass-edge);
+      inset 0 1px 0 var(--dashboard-glass-edge);
     font-weight: 700;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a[aria-current="page"]::before,
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a[aria-current="page"]::after {
     content: none;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__sections
     > .disclosure-trigger {
     padding: 11px 14px;
     font-size: 13px;
     text-align: start;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__tools {
     order: 2;
     grid-column: 1 / -1;
     align-items: stretch;
     padding-top: 12px;
-    border-top: 1px solid var(--student-glass-line);
+    border-top: 1px solid var(--dashboard-glass-line);
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-profile-link {
     order: 3;
     justify-self: center;
     align-self: center;
-    border-color: var(--student-glass-edge);
-    background: color-mix(in srgb, var(--student-surface) 40%, transparent);
+    border-color: var(--dashboard-glass-edge);
+    background: color-mix(in srgb, var(--dashboard-surface) 40%, transparent);
   }
-  [data-student-workspace][data-navigation-layout="side"] .application-account {
+  [data-dashboard-workspace][data-navigation-layout="side"] .application-account {
     order: 4;
     justify-self: center;
     align-self: center;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  /* Bottom rail controls stay borderless: no ring around the preferences
+     button or the avatar. A transparent border keeps their size and spacing;
+     hover backgrounds and keyboard focus outlines are unchanged. */
+  [data-dashboard-workspace][data-navigation-layout="side"]
+    :is(
+      .application-navigation__tools .public-preferences,
+      .application-account
+    )
+    > .disclosure-trigger {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  /* The preferences trigger is a compact circle matching the avatar button,
+     so its hover/active background is round rather than a full-width oval. */
+  [data-dashboard-workspace][data-navigation-layout="side"]
+    .application-navigation__tools
+    .public-preferences
+    > .disclosure-trigger {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    margin: 0 auto;
+    padding: 0;
+    border-radius: 50%;
+  }
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__sections
     .disclosure-panel {
     top: auto;
     bottom: 0;
     max-height: min(65dvh, 440px);
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-account
     .disclosure-panel {
     top: auto;
     bottom: 0;
     max-height: calc(100dvh - 48px);
   }
-  [data-student-workspace][data-navigation-layout="side"] .sd-main {
+  [data-dashboard-workspace][data-navigation-layout="side"] .sd-main {
     padding-inline: 24px 32px;
   }
 }
 @media (min-width: 1280px) and (max-height: 700px) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     padding-block: 12px;
     gap: 8px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__brand
     img {
     height: 44px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links {
     min-height: 280px;
   }
 }
-:root[data-theme="dark"] [data-student-workspace] {
-  --student-glass: color-mix(in srgb, var(--student-surface) 80%, transparent);
-  --student-glass-edge: color-mix(
+:root[data-theme="dark"] [data-dashboard-workspace] {
+  --dashboard-glass: color-mix(in srgb, var(--dashboard-surface) 80%, transparent);
+  --dashboard-glass-edge: color-mix(
     in srgb,
     var(--brand-red-soft) 20%,
     transparent
   );
-  --student-glass-line: color-mix(
+  --dashboard-glass-line: color-mix(
     in srgb,
     var(--brand-red-soft) 13%,
     transparent
   );
-  --student-glass-selected: color-mix(
+  --dashboard-glass-selected: color-mix(
     in srgb,
-    var(--student-surface) 90%,
+    var(--dashboard-surface) 90%,
     var(--brand-red-deep)
   );
-  --student-glass-shadow:
-    0 12px 36px -24px #0009, inset 0 1px 0 var(--student-glass-edge);
+  --dashboard-glass-shadow:
+    0 12px 36px -24px #0009, inset 0 1px 0 var(--dashboard-glass-edge);
 }
-:root[data-theme="dark"] [data-student-dashboard] .sd-welcome .sd-primary {
-  background: var(--student-surface);
-  color: var(--student-ink);
+:root[data-theme="dark"] [data-dashboard-home] .sd-welcome .sd-primary {
+  background: var(--dashboard-surface);
+  color: var(--dashboard-ink);
 }
 @media (max-width: 760px) {
-  [data-student-dashboard] .sd-main {
+  [data-dashboard-home] .sd-main {
     padding: 20px 16px 32px;
     gap: 18px;
   }
-  [data-student-dashboard] .sd-welcome {
+  [data-dashboard-home] .sd-welcome {
     padding: 24px;
   }
-  [data-student-dashboard] .sd-stat {
+  [data-dashboard-home] .sd-stat {
     padding: 16px;
     min-height: 144px;
   }
-  [data-student-dashboard] .sd-stat > strong {
+  [data-dashboard-home] .sd-stat > strong {
     font-size: 28px;
   }
-  [data-student-dashboard] .sd-stat > div {
+  [data-dashboard-home] .sd-stat > div {
     flex-wrap: wrap;
   }
-  [data-student-dashboard] .application-navigation {
+  [data-dashboard-home] .application-navigation {
     width: calc(100% - 24px);
     margin-top: 12px;
     padding: 10px 12px;
@@ -400,34 +437,34 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-student-workspace] {
-    --student-glass: var(--student-surface);
-    --student-glass-edge: var(--theme-border, var(--border-control));
+  [data-dashboard-workspace] {
+    --dashboard-glass: var(--dashboard-surface);
+    --dashboard-glass-edge: var(--theme-border, var(--border-control));
   }
-  [data-student-dashboard]
+  [data-dashboard-home]
     :is(.sd-panel, .application-navigation, .application-drawer) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
-    background: var(--student-surface);
+    background: var(--dashboard-surface);
   }
 }
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  [data-student-workspace] {
-    --student-glass: var(--student-surface);
+  [data-dashboard-workspace] {
+    --dashboard-glass: var(--dashboard-surface);
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
-    background: var(--student-surface);
+    background: var(--dashboard-surface);
   }
 }
 
@@ -435,10 +472,10 @@
    focus. The page reserves the open rail width while it is expanded; only the glass backing
    and labels animate, so text is never stretched. Coarse pointers stay open. */
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
-  [data-student-workspace][data-navigation-layout="side"] {
+  [data-dashboard-workspace][data-navigation-layout="side"] {
     padding-inline-start: 108px;
   }
-  [data-student-workspace][data-navigation-layout="side"]:has(
+  [data-dashboard-workspace][data-navigation-layout="side"]:has(
       .application-navigation:is(
         :hover,
         :has(:focus-visible),
@@ -447,7 +484,7 @@
     ) {
     padding-inline-start: 240px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     width: 76px;
     padding-inline: 12px;
@@ -461,7 +498,7 @@
     backdrop-filter: none;
     isolation: isolate;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation::before {
     content: "";
     position: absolute;
@@ -470,15 +507,15 @@
     width: 216px;
     z-index: -1;
     pointer-events: none;
-    border: 1px solid var(--student-glass-edge);
+    border: 1px solid var(--dashboard-glass-edge);
     /* Compensate for the collapsed backing's horizontal scale. */
     border-radius: calc(32px / 0.351852) / 32px;
     background: color-mix(
       in srgb,
-      var(--student-surface) 58%,
+      var(--dashboard-surface) 58%,
       color-mix(in srgb, var(--brand-red-muted) 16%, transparent)
     );
-    box-shadow: var(--student-glass-shadow);
+    box-shadow: var(--dashboard-glass-shadow);
     -webkit-backdrop-filter: blur(16px) saturate(125%);
     backdrop-filter: blur(16px) saturate(125%);
     transform: scaleX(0.351852);
@@ -486,11 +523,11 @@
     transition: transform 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   }
   [dir="rtl"]
-    [data-student-workspace][data-navigation-layout="side"]
+    [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation::before {
     transform-origin: right center;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:is(
       :hover,
       :has(:focus-visible),
@@ -498,7 +535,7 @@
     ) {
     width: 216px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:is(
       :hover,
       :has(:focus-visible),
@@ -507,7 +544,7 @@
     transform: scaleX(1);
     border-radius: 32px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__brand {
     display: flex;
     justify-content: center;
@@ -515,23 +552,23 @@
     min-height: 66px;
     padding: 0;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__brand
     img {
     width: 52px;
     height: 52px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a {
     gap: 0;
     padding-inline: 14px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a
     > span,
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__more-label {
     max-inline-size: 0;
     overflow: hidden;
@@ -542,7 +579,7 @@
       opacity 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
       transform 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:is(
       :hover,
       :has(:focus-visible),
@@ -552,7 +589,7 @@
     a {
     gap: 12px;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:is(
       :hover,
       :has(:focus-visible),
@@ -567,7 +604,7 @@
     transform: none;
   }
   /* Flyout labels remain visible independently of the rail's collapsed state. */
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__sections
     .disclosure-panel
     a
@@ -576,7 +613,7 @@
     opacity: 1;
     transform: none;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__sections
     > .disclosure-trigger {
     width: 100%;
@@ -585,45 +622,45 @@
     gap: 0;
     justify-content: space-between;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__tools
     .disclosure-trigger {
     justify-content: center;
     width: 100%;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__tools
     .disclosure-trigger
     > svg:last-child {
     display: none;
   }
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:has(:focus-visible)
     :is(
       .application-navigation__links a > span,
       .application-navigation__more-label
     ),
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation:has(:focus-visible)::before {
     transition: none;
   }
 }
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation::before,
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__links
     a
     > span,
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation__more-label {
     transition: none;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation::before {
-    background: var(--student-surface);
+    background: var(--dashboard-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -632,8 +669,8 @@
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation::before {
-    background: var(--student-surface);
+    background: var(--dashboard-surface);
   }
 }

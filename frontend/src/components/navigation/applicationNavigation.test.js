@@ -69,10 +69,37 @@ test("both placements render the same permitted links with one account utility s
       const top = render("top"),
         side = render("side");
       if (role === "super_admin") {
-        for (const html of [top, side]) {
-          assert.doesNotMatch(html, /application-navigation/);
+        // /admin uses the shared workspace shell: five primary sections, the
+        // rest under "More navigation", and one preferences/account set.
+        for (const [layout, html] of [
+          ["top", top],
+          ["side", side],
+        ]) {
+          assert.match(html, new RegExp(`data-navigation-layout="${layout}"`));
+          assert.match(html, /data-dashboard-workspace=""/);
+          assert.match(html, /data-dashboard-home=""/);
           assert.match(html, /value="Existing draft"/);
+          assert.equal((html.match(/aria-label="Dark mode"/g) ?? []).length, 1);
+          const [primary, more] = html
+            .split('class="application-navigation__links')[1]
+            .split("application-navigation__sections");
+          assert.deepEqual(primary.match(/href="[^"]+"/g), [
+            'href="/admin"',
+            'href="/admin?section=users"',
+            'href="/admin?section=committees"',
+            'href="/admin?section=permissions"',
+            'href="/admin?section=reviews"',
+          ]);
+          assert.match(more, /More navigation/);
+          assert.match(primary, /aria-current="page"[^>]*href="\/admin"/);
+          assert.doesNotMatch(html, /href="\/profile"/);
         }
+        const finance = render("side", "/admin?section=finance");
+        assert.match(
+          finance,
+          /aria-current="page"[^>]*href="\/admin\?section=finance"/,
+        );
+        assert.doesNotMatch(finance, /aria-current="page"[^>]*href="\/admin"/);
         continue;
       }
       for (const [layout, html] of [

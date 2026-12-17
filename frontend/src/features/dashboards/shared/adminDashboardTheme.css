@@ -1,0 +1,175 @@
+/* Maps the shared student/client dashboard theme (dashboardTheme.css and
+   dashboardThemePalette.css) onto the Super Admin shell. Theme only: the
+   ac- layout, components, content and breakpoints stay in admin.css. Load
+   after admin.css. */
+.admin-center {
+  --dashboard-surface: var(--theme-surface, var(--surface-raised, #fff));
+  --dashboard-canvas: var(--theme-canvas, var(--surface-page, #efe9ed));
+  --dashboard-ink: var(--theme-text, var(--ink-primary, #35212c));
+  --dashboard-accent: var(--theme-accent, var(--brand-red));
+  --dashboard-glass: color-mix(
+    in srgb,
+    var(--dashboard-surface) 86%,
+    transparent
+  );
+  --dashboard-glass-edge: var(--theme-divider);
+  --dashboard-glass-line: var(--theme-divider);
+  --dashboard-glass-shadow:
+    0 12px 32px -24px color-mix(in srgb, var(--theme-shadow) 15%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--dashboard-surface) 85%, transparent);
+  --dashboard-glass-selected: var(--dashboard-surface);
+  background: var(--dashboard-canvas);
+  color: var(--dashboard-ink);
+}
+:root[data-theme="dark"] .admin-center {
+  --dashboard-glass: color-mix(
+    in srgb,
+    var(--dashboard-surface) 80%,
+    transparent
+  );
+  --dashboard-glass-edge: color-mix(
+    in srgb,
+    var(--brand-red-soft) 20%,
+    transparent
+  );
+  --dashboard-glass-line: color-mix(
+    in srgb,
+    var(--brand-red-soft) 13%,
+    transparent
+  );
+  --dashboard-glass-selected: color-mix(
+    in srgb,
+    var(--dashboard-surface) 90%,
+    var(--brand-red-deep)
+  );
+  --dashboard-glass-shadow:
+    0 12px 36px -24px #0009, inset 0 1px 0 var(--dashboard-glass-edge);
+}
+
+/* Glass surfaces: sidebar, top bar and panels. */
+.admin-center :is(.ac-sidebar, .ac-topbar) {
+  background: var(--dashboard-glass);
+  border-color: var(--dashboard-glass-line);
+}
+.admin-center .ac-panel {
+  background: var(--dashboard-glass);
+  border: 1px solid var(--dashboard-glass-edge);
+  border-radius: 20px;
+  box-shadow: var(--dashboard-glass-shadow);
+}
+.admin-center .ac-sidebar nav button[aria-current] {
+  background: var(--dashboard-glass-selected);
+  color: var(--dashboard-accent);
+  box-shadow:
+    0 3px 12px color-mix(in srgb, var(--brand-red-deep) 6%, transparent),
+    inset 0 1px 0 var(--dashboard-glass-edge);
+  font-weight: 700;
+}
+
+/* Welcome heading: pale wash in light mode, red gradient in dark mode. */
+.admin-center .ac-heading {
+  background: linear-gradient(
+    100deg,
+    var(--theme-accent-surface),
+    var(--theme-subtle-surface)
+  );
+  color: var(--dashboard-ink);
+  border: 1px solid var(--theme-divider);
+  border-inline-start: 5px solid var(--dashboard-accent);
+  border-radius: 20px;
+  box-shadow: var(--dashboard-glass-shadow);
+}
+.admin-center .ac-heading h1 {
+  color: var(--dashboard-accent);
+}
+.admin-center .ac-heading :is(p:last-child, .ac-eyebrow) {
+  color: var(--theme-muted-text);
+}
+:root[data-theme="dark"] .admin-center .ac-heading {
+  background:
+    radial-gradient(
+      ellipse at 2% 0%,
+      color-mix(in srgb, var(--brand-red-soft) 30%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--brand-red) 86%, transparent),
+      color-mix(in srgb, var(--brand-red-deep) 92%, transparent)
+    );
+  color: var(--theme-on-primary);
+  border-color: var(--dashboard-glass-edge);
+  box-shadow:
+    0 16px 36px -24px color-mix(in srgb, var(--brand-red) 65%, transparent),
+    inset 0 1px 0 #ffffff50;
+}
+:root[data-theme="dark"]
+  .admin-center
+  .ac-heading
+  :is(h1, p:last-child, .ac-eyebrow) {
+  color: var(--theme-on-primary);
+}
+
+/* Stats: glass cards, with the third card highlighted as on the student
+   dashboard. */
+.admin-center .ac-stat {
+  border-block-start: 1px solid var(--dashboard-glass-edge);
+}
+.admin-center .ac-stats > .ac-stat:nth-child(3) {
+  border-inline-start: 3px solid var(--dashboard-accent);
+}
+.admin-center .ac-stats > .ac-stat:nth-child(3) strong {
+  color: var(--dashboard-accent);
+}
+:root[data-theme="dark"] .admin-center .ac-stats > .ac-stat:nth-child(3) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--brand-red) 88%, transparent),
+    color-mix(in srgb, var(--brand-red-deep) 94%, transparent)
+  );
+  border-inline-start: 1px solid var(--dashboard-glass-edge);
+}
+:root[data-theme="dark"]
+  .admin-center
+  .ac-stats
+  > .ac-stat:nth-child(3)
+  :is(div, small, strong, svg) {
+  color: var(--theme-on-primary);
+}
+
+/* Tables. */
+.admin-center .ac-table-wrap th {
+  background: var(--theme-subtle-surface);
+}
+:root[data-theme="dark"] .admin-center .ac-table-wrap th {
+  background: color-mix(in srgb, var(--brand-red) 4%, transparent);
+}
+.admin-center .ac-table-wrap td {
+  border-top-color: var(--dashboard-glass-line);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .admin-center :is(.ac-sidebar, .ac-topbar, .ac-panel) {
+    -webkit-backdrop-filter: blur(16px) saturate(125%);
+    backdrop-filter: blur(16px) saturate(125%);
+  }
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .admin-center {
+    --dashboard-glass: var(--dashboard-surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .admin-center {
+    --dashboard-glass: var(--dashboard-surface);
+    --dashboard-glass-edge: var(--theme-border, var(--border-control));
+  }
+  .admin-center :is(.ac-sidebar, .ac-topbar, .ac-panel) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -1,5 +1,18 @@
 # Student Dashboard — Phase 1 frontend
 
+## Shared dashboard theme — 17 December 2026
+
+At the user's request, the student dashboard theme now also applies to the
+Client and Super Admin dashboards. Only the theme is shared (colors, surfaces,
+borders, shadows and glass), not components, content or layout. The theme files
+moved to `shared/dashboardTheme.css` and `shared/dashboardThemePalette.css`, and
+their `--student-*` variables were renamed `--dashboard-*`.
+`ApplicationNavigation` now sets role-neutral `data-dashboard-workspace` (every
+student and client workspace route) and `data-dashboard-home` (the signed-in
+role's own `/:role/dashboard`), replacing `data-student-workspace` and
+`data-student-dashboard`. Statements below that the theme is student-only, or
+that other roles do not opt in, are superseded.
+
 ## Profile settings integration — 3 December 2026
 
 The student owner's Profile settings button now opens the eight-section settings
