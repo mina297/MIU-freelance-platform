@@ -14,6 +14,8 @@ import {
 import { DashboardDialog } from "../shared/DashboardUi.jsx";
 import "../dashboard.css";
 import "./clientDashboard.css";
+import "../shared/dashboardTheme.css";
+import "../shared/dashboardThemePalette.css";
 
 import { asset } from "./clientDashboardAssets.js";
 import { Icon, Badge } from "./ClientDashboardUi.jsx";

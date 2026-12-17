@@ -1,35 +1,36 @@
-/* Sampled from the user's admissions screenshot. Scope the approved light
-   palette to the student workspace; keep structure, behavior and dark mode. */
+/* Light palette for the shared student/client dashboard theme. Keeps
+   structure, behavior and dark mode; the Super Admin mapping lives in
+   adminDashboardTheme.css. */
 /* Workspace materials use the application palette; no role-specific theme. */
-[data-student-workspace] {
-  --student-glass: color-mix(in srgb, var(--theme-surface) 86%, transparent);
-  --student-glass-edge: var(--theme-divider);
-  --student-glass-line: var(--theme-divider);
-  --student-glass-shadow:
+[data-dashboard-workspace] {
+  --dashboard-glass: color-mix(in srgb, var(--theme-surface) 86%, transparent);
+  --dashboard-glass-edge: var(--theme-divider);
+  --dashboard-glass-line: var(--theme-divider);
+  --dashboard-glass-shadow:
     0 12px 32px -24px color-mix(in srgb, var(--theme-shadow) 15%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--theme-surface) 85%, transparent);
-  --student-glass-selected: var(--theme-surface);
+  --dashboard-glass-selected: var(--theme-surface);
 }
-:root:not([data-theme="dark"]) [data-student-dashboard] .sd-welcome {
+:root:not([data-theme="dark"]) [data-dashboard-home] .sd-welcome {
   background: linear-gradient(
     100deg,
     var(--theme-accent-surface),
     var(--theme-subtle-surface)
   );
-  color: var(--student-ink);
+  color: var(--dashboard-ink);
   border-color: var(--theme-divider);
-  border-inline-start: 5px solid var(--student-accent);
-  box-shadow: var(--student-glass-shadow);
+  border-inline-start: 5px solid var(--dashboard-accent);
+  box-shadow: var(--dashboard-glass-shadow);
 }
-:root:not([data-theme="dark"]) [data-student-dashboard] .sd-welcome h1 {
-  color: var(--student-accent);
+:root:not([data-theme="dark"]) [data-dashboard-home] .sd-welcome h1 {
+  color: var(--dashboard-accent);
 }
-:root:not([data-theme="dark"]) [data-student-dashboard] .sd-welcome p {
+:root:not([data-theme="dark"]) [data-dashboard-home] .sd-welcome p {
   color: var(--theme-muted-text);
   opacity: 1;
 }
 :root:not([data-theme="dark"])
-  [data-student-dashboard]
+  [data-dashboard-home]
   .sd-welcome
   .sd-primary {
   background: var(--brand-red);
@@ -37,61 +38,63 @@
   border-color: var(--brand-red);
   box-shadow: 0 3px 8px color-mix(in srgb, var(--brand-red) 12%, transparent);
 }
-:root:not([data-theme="dark"]) [data-student-dashboard] .sd-stat:nth-child(3) {
-  background: var(--student-glass);
-  color: var(--student-ink);
-  border-inline-start: 3px solid var(--student-accent);
+:root:not([data-theme="dark"]) [data-dashboard-home] .sd-stat:nth-child(3) {
+  background: var(--dashboard-glass);
+  color: var(--dashboard-ink);
+  border-inline-start: 3px solid var(--dashboard-accent);
 }
 :root:not([data-theme="dark"])
-  [data-student-dashboard]
+  [data-dashboard-home]
   .sd-stat:nth-child(3)
   :is(small, div) {
   color: var(--theme-muted-text);
 }
 :root:not([data-theme="dark"])
-  [data-student-dashboard]
+  [data-dashboard-home]
   .sd-stat:nth-child(3)
   > strong {
-  color: var(--student-accent);
+  color: var(--dashboard-accent);
 }
 :root:not([data-theme="dark"])
-  [data-student-dashboard]
+  [data-dashboard-home]
   .sd-stat:nth-child(3)
   .sd-icon {
   filter: none;
   background: var(--theme-accent-surface);
   border-color: var(--theme-divider);
 }
-:root:not([data-theme="dark"]) [data-student-dashboard] .sd-table-head {
+:root:not([data-theme="dark"])
+  [data-dashboard-home]
+  :is(.sd-table-head, .cd-table-head) {
   background: var(--theme-subtle-surface);
 }
 :root:not([data-theme="dark"])
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
   .application-navigation,
 :root:not([data-theme="dark"])
-  [data-student-workspace][data-navigation-layout="side"]
+  [data-dashboard-workspace][data-navigation-layout="side"]
   .application-navigation::before {
-  background: var(--student-glass);
+  background: var(--dashboard-glass);
 }
 /* The hover rail uses its existing backing pseudo-element, without a second fill. */
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
   :root:not([data-theme="dark"])
-    [data-student-workspace][data-navigation-layout="side"]
+    [data-dashboard-workspace][data-navigation-layout="side"]
     .application-navigation {
     background: transparent;
   }
 }
-:root:not([data-theme="dark"]) [data-student-workspace] .student-profile-shell {
+:root:not([data-theme="dark"]) [data-dashboard-workspace] .student-profile-shell {
   background: color-mix(in srgb, var(--theme-surface) 70%, transparent);
   border-color: var(--theme-divider);
-  box-shadow: var(--student-glass-shadow);
+  box-shadow: var(--dashboard-glass-shadow);
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:not([data-theme="dark"]) [data-student-workspace] {
-    --student-glass: var(--theme-surface);
+  :root:not([data-theme="dark"]) [data-dashboard-workspace] {
+    --dashboard-glass: var(--theme-surface);
   }
   :root:not([data-theme="dark"])
-    [data-student-workspace]
+    [data-dashboard-workspace]
     .student-profile-shell {
     background: var(--theme-surface);
   }
@@ -99,11 +102,11 @@
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  :root:not([data-theme="dark"]) [data-student-workspace] {
-    --student-glass: var(--theme-surface);
+  :root:not([data-theme="dark"]) [data-dashboard-workspace] {
+    --dashboard-glass: var(--theme-surface);
   }
   :root:not([data-theme="dark"])
-    [data-student-workspace]
+    [data-dashboard-workspace]
     .student-profile-shell {
     background: var(--theme-surface);
   }

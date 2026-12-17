@@ -16,9 +16,9 @@
 }
 .settings-heading-menu nav { display: grid; gap: 2px; }
 .settings-heading-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 10px; border-radius: 9px; color: var(--theme-accent); font-size: 13px; text-decoration: none; }
-[data-profile-settings][data-student-workspace] .settings-heading-menu nav a { color: var(--theme-accent); font-weight: 500; }
+[data-profile-settings][data-dashboard-workspace] .settings-heading-menu nav a { color: var(--theme-accent); font-weight: 500; }
 .settings-heading-menu nav a:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: -2px; background: var(--theme-accent-surface); }
-[data-profile-settings][data-student-workspace] .application-navigation__links .settings-heading-menu a { min-height: 38px; padding: 8px 10px; font-size: 12px; border-radius: 8px; white-space: normal; line-height: 1.4; }
+[data-profile-settings][data-dashboard-workspace] .application-navigation__links .settings-heading-menu a { min-height: 38px; padding: 8px 10px; font-size: 12px; border-radius: 8px; white-space: normal; line-height: 1.4; }
 @media (hover: hover) and (pointer: fine) {
   .settings-heading-menu nav a:hover { color: var(--theme-accent); background: var(--theme-accent-raised); }
 }
@@ -50,35 +50,35 @@
   [data-profile-settings] .application-navigation__brand img { width: 80px; }
 }
 @media (min-width: 1280px) {
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation {
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context {
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context {
     order: 1;
     grid-column: 1 / -1;
     min-width: 0;
     overflow: hidden;
   }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation__links { order: 2; }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context > span { flex: 1; }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation__links { order: 2; }
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings] .application-settings-context > span { flex: 1; }
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings]
     .application-navigation__links {
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: none;
   }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings]
     .application-navigation__links::-webkit-scrollbar { display: none; }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings]
     .application-navigation__links a {
     flex-shrink: 0;
   }
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings]
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings]
     .application-navigation__links a:focus-visible { outline-offset: -3px; }
 }
 @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
-  [data-student-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])) .application-settings-context > :is(span, .application-settings-context__back) { display: none; }
+  [data-dashboard-workspace][data-navigation-layout="side"][data-profile-settings] .application-navigation:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])) .application-settings-context > :is(span, .application-settings-context__back) { display: none; }
 }
 .application-shell {
   min-width: 0;
