@@ -258,3 +258,46 @@ The migration SQL was generated offline with `prisma migrate diff`.
 **Verified:** `prisma validate`, client generation and 13 database-free unit tests
 (service, routes, error handling, ID format). **Unverified until a real database is
 available:** applying the migration, the seed step and live `GET` responses.
+
+## Client projects API
+
+Branch `feat/m2-projects-api` adds the `Project` model, `ProjectStatus` enum and
+migration `20261218100000_add_projects` (SRS FR-C04, FR-V01, FR-V02, FR-S04):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/v1/projects` | Public | Open projects. Query: `q`, `category`, `skill`, `budgetMin`, `budgetMax` (EGP), `sort` (`newest`, `budget_asc`, `budget_desc`), `page`, `pageSize` (max 50, default 12). |
+| `GET /api/v1/projects/:id` | Public | Any published project. Drafts are visible only to their owner (others get 404). |
+| `GET /api/v1/projects/mine` | Client | Own projects including drafts. Optional `status`. |
+| `POST /api/v1/projects` | Client | Save a draft; partial briefs are allowed. |
+| `PATCH /api/v1/projects/:id` | Owner | Edit a draft or open project. An open project must stay complete. |
+| `POST /api/v1/projects/:id/publish` | Owner | Publish a complete draft. Repeating the call is safe. |
+
+Rules enforced in the service: ownership and status come from the session, never
+the request body; other clients' projects return the same 404 as missing ones;
+the deadline must be after today in Cairo time; category and skill IDs must exist
+in the taxonomy. Public responses never include the client's ID.
+
+**Authorization contract.** Protected routes read `req.user = { id, role,
+accountStatus, verificationStatus }` (Prisma enum values). The accounts module must
+set it from a validated session. Until then nothing sets `req.user`, so protected
+routes return 401. Helpers: `src/middleware/authorize.js`.
+
+**Money.** The budget is stored as integer piastres (`budgetPiastres`) and exposed as
+`budgetEGP` with at most two decimals, via `src/shared/money.js`. Integer piastres
+remain a proposal pending team approval.
+
+**Not included yet (deliberately):**
+- Close and cancel. They need proposal and order commitment checks (FR-C04: never
+  silently cancel an accepted or funded order), so they arrive with the proposals
+  and orders branches.
+- A verification gate for publishing (undecided; the Phase 1 demo required approved
+  verification for every client).
+- Public client name or profile (belongs to the profiles module).
+- Statuses `UNDER_REVIEW` and `SELECTED` exist in the enum but are set by later modules.
+
+**Verified:** `prisma validate`, client generation and 35 database-free unit tests
+(a fake data layer plus HTTP access-control checks). **Unverified until a real
+database is available:** applying the migration, real filter/sort/pagination queries,
+the `update` guard on `{ id, clientId, status }` under concurrent requests, and live
+endpoints.
