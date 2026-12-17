@@ -72,6 +72,8 @@ MIU Freelance connects students who want practical experience, income and portfo
 
 ## 5. Documentation and authority
 
+For Markdown work, follow the [documentation workflow](MIU_MARKDOWN_WORKFLOW.md). If you received this briefing as an upload, use the companion file when supplied. Treat the snapshot above as historical and verify the current branch before editing.
+
 Read the current `AGENTS.md` first. Follow its reading order. Start with these files relative to the repository root.
 
 1. `docs/README.md`
