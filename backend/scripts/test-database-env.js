@@ -26,6 +26,7 @@ function loadTestDatabaseEnv() {
     ...process.env,
     NODE_ENV: "test",
     DATABASE_URL: process.env.TEST_DATABASE_URL,
+    DIRECT_URL: process.env.TEST_DATABASE_URL,
   };
 }
 
