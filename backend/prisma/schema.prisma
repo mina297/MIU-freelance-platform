@@ -47,6 +47,7 @@ model User {
   termsAcceptedAt    DateTime?
   projects           Project[]
   proposals          Proposal[]
+  services           Service[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -58,6 +59,7 @@ model Category {
   id        String    @id
   label     String
   projects  Project[]
+  services  Service[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -66,6 +68,7 @@ model Skill {
   id        String    @id
   label     String
   projects  Project[]
+  services  Service[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -136,4 +139,73 @@ model Proposal {
   @@unique([projectId, studentId])
   @@index([projectId, status])
   @@index([studentId, status])
+}
+
+// Proposed listing statuses. Removal of an uncommitted listing is not modelled yet: it
+// needs the orders module to prove that no order references the service.
+enum ServiceStatus {
+  DRAFT
+  PUBLISHED
+  PAUSED
+}
+
+// startingPricePiastres/startingDeliveryDays are derived from the cheapest active
+// package and recomputed on every package write, so catalogue filters and sorting
+// can run in the database. Money is integer piastres (a proposal pending approval).
+model Service {
+  id                    String           @id @default(uuid()) @db.Uuid
+  studentId             String           @db.Uuid
+  student               User             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  title                 String           @default("")
+  description           String           @default("")
+  categoryId            String?
+  category              Category?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  skills                Skill[]
+  packages              ServicePackage[]
+  extras                ServiceExtra[]
+  status                ServiceStatus    @default(DRAFT)
+  publishedAt           DateTime?
+  startingPricePiastres Int?
+  startingDeliveryDays  Int?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([status, categoryId])
+  @@index([status, startingPricePiastres])
+  @@index([studentId, status])
+}
+
+// Packages and extras are never hard-deleted: a removed row gets archivedAt so a
+// future order or quote can still reference the exact terms it was created from.
+model ServicePackage {
+  id               String    @id @default(uuid()) @db.Uuid
+  serviceId        String    @db.Uuid
+  service          Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  name             String
+  description      String
+  includedFeatures String[]  @default([])
+  pricePiastres    Int
+  deliveryDays     Int
+  position         Int       @default(0)
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([serviceId, archivedAt])
+}
+
+model ServiceExtra {
+  id                      String    @id @default(uuid()) @db.Uuid
+  serviceId               String    @db.Uuid
+  service                 Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  title                   String
+  description             String
+  additionalPricePiastres Int
+  additionalDays          Int
+  position                Int       @default(0)
+  archivedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([serviceId, archivedAt])
 }

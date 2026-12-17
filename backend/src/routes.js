@@ -14,5 +14,6 @@ router.get("/health", (req, res) => {
 router.use(require("./modules/taxonomy"));
 router.use(require("./modules/projects").router);
 router.use(require("./modules/proposals"));
+router.use(require("./modules/services").router);
 
 module.exports = router;
