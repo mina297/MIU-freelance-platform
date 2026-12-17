@@ -3,6 +3,11 @@
 Initial Phase 2 Express application with a shared Prisma Client and initial User
 migration. Authentication and other feature APIs are not implemented yet.
 
+Task 2 part 1 adds database-independent registration validation under
+`src/features/auth/registrationValidation.js`, with focused tests. This helper
+does not create accounts or expose a Register API yet. See the
+[module status](../docs/06-MODULES/AUTHENTICATION.md#task-2-part-1--registration-validation-only).
+
 See the [Member 1 Task 1 review](../docs/07-HANDOVER/MEMBER1_BACKEND_TASK1.md)
 for the current foundation checklist, executed checks and remaining boundaries.
 
