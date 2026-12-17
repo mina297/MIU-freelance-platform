@@ -11,7 +11,40 @@ tags: [MIU, authentication, accounts]
 The [Member 1 Task 1 review](../07-HANDOVER/MEMBER1_BACKEND_TASK1.md) records
 foundation verification: 6 unit/HTTP tests, 2 local PostgreSQL integration tests,
 local fictional seed checks and a successful read-only Supabase connection.
-Task 2 authentication work has not started.
+Task 2 now proceeds incrementally with Express by explicit user choice.
+
+## Task 2, part 1 — Registration validation only
+
+`backend/src/features/auth/registrationValidation.js` provides pure server-side
+validation for the existing email registration fields. It accepts lowercase
+`student`/`client` and maps them to database roles. It trims names and lowercases
+trimmed emails, preserves passwords exactly, requires matching confirmation and
+explicit boolean consent, and accepts Egypt from the current initial country list.
+The existing frontend student `@miuegypt.edu.eg` rule is preserved; this is not
+proof of email ownership, identity or MIU affiliation.
+
+Server input bounds are 100 characters per trimmed name, 254 per email and
+8–128 per password, with a letter and number matching the current frontend minimum.
+Optional email subscription must be a boolean and defaults to false. Unknown
+fields, including IDs, password hashes, access/verification statuses and agreement
+timestamps, are rejected. Successful data is private service input containing the
+password and must never be echoed in an HTTP response or log. Failed results
+contain field errors only. Hashing, duplicate-email checks, server agreement
+timestamps, persistence and API/React wiring are pending subsequent parts.
+
+No registration endpoint, session or database write is introduced by this part.
+The user requested explanation and approval between parts. Requirements checked:
+FR-V03, FR-S01, FR-C01, BR-03 and NFR-06/NFR-07; none is complete from validation alone.
+Validation: all 13 backend unit/HTTP tests passed, including 7 new registration
+tests for normalization, roles, privileged fields, malformed data and boundaries.
+No database or frontend checks were needed for this pure helper.
+
+Email follow-up: a focused parity test compares the backend and actual frontend
+validator for 15 email inputs across both public roles (30 combinations), including
+uppercase/outer whitespace, malformed values and lookalike university domains.
+All 8 registration tests passed. Backend additionally limits email to 254
+characters. Duplicate-email lookup/unique-error handling remains pending the
+registration persistence step; this validator does not query the database.
 
 ## Initial backend account schema — 17 December 2026
 
