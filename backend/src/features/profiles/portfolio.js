@@ -12,31 +12,45 @@ function sniffImageType(buffer) {
   return null;
 }
 
+const CATEGORIES = Object.freeze(["Branding", "Digital Design", "Illustration", "Packaging", "Web Development", "UI Design", "Other"]);
+const FIELDS = ["title", "category", "summary", "monthLabel", "description", "tools"];
+
+// Same limits as the profile screen's form, so a value accepted there is accepted here.
 function validatePortfolioItem(input, { partial = false } = {}) {
   const errors = {};
-  if (!input || typeof input !== "object" || Array.isArray(input) ||
-      Object.keys(input).some(key => !["title", "description"].includes(key)))
-    return { ok: false, errors: { form: "Send only a title and an optional description." } };
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !FIELDS.includes(key)))
+    return { ok: false, errors: { form: "Send only portfolio item fields." } };
   const data = {};
-  if (!partial || "title" in input) {
-    if (typeof input.title !== "string" || !input.title.trim() || input.title.trim().length > 120)
-      errors.title = "Enter a title of up to 120 characters.";
-    else data.title = input.title.trim();
+  const has = key => key in input;
+  const text = (key, min, max, message, { optional = false } = {}) => {
+    if (!has(key)) { if (!partial && !optional) errors[key] = message; return; }
+    const value = input[key];
+    if (typeof value !== "string" || value.trim().length < min || value.trim().length > max) errors[key] = message;
+    else data[key] = value.trim();
+  };
+  text("title", 3, 80, "Title must be 3 to 80 characters.");
+  text("summary", 20, 400, "Summary must be 20 to 400 characters.");
+  text("monthLabel", 0, 20, "Keep the month label under 20 characters.", { optional: true });
+  text("description", 0, 2000, "Use up to 2000 characters.", { optional: true });
+  if (has("category")) {
+    if (!CATEGORIES.includes(input.category)) errors.category = "Choose one of the listed categories.";
+    else data.category = input.category;
+  } else if (!partial) errors.category = "Category is required.";
+  if (has("tools")) {
+    if (!Array.isArray(input.tools) || input.tools.length > 10 ||
+        input.tools.some(tool => typeof tool !== "string" || !tool.trim() || tool.trim().length > 40))
+      errors.tools = "Use up to 10 short tool names.";
+    else data.tools = [...new Set(input.tools.map(tool => tool.trim()))];
   }
-  if ("description" in input) {
-    if (typeof input.description !== "string" || input.description.length > 500)
-      errors.description = "Use up to 500 characters.";
-    else data.description = input.description.trim();
-  }
-  if (!partial && !("description" in input)) data.description = "";
-  if (partial && !Object.keys(input).length) errors.form = "Send a title or description to change.";
+  if (partial && !Object.keys(input).length) errors.form = "Send at least one field to change.";
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, data };
 }
 
-const presentOwn = item => ({ id: item.id, title: item.title, description: item.description ?? "",
+const common = item => ({ id: item.id, title: item.title, category: item.category ?? "Other", summary: item.summary ?? "",
+  monthLabel: item.monthLabel ?? "", description: item.description ?? "", tools: Array.isArray(item.tools) ? item.tools : [] });
+const presentOwn = item => ({ ...common(item),
   hasImage: !!item.file && !item.file.deletedAt, mediaType: item.file?.mediaType ?? null, size: item.file?.size ?? null,
   imageUrl: item.file && !item.file.deletedAt ? `/api/v1/portfolio/${item.id}/image` : null, createdAt: item.createdAt });
-const presentPublic = item => ({ id: item.id, title: item.title, description: item.description ?? "",
-  imageUrl: `/api/v1/portfolio/${item.id}/image` });
+const presentPublic = item => ({ ...common(item), imageUrl: `/api/v1/portfolio/${item.id}/image` });
 
-module.exports = { MAX_ITEMS, MAX_IMAGE_BYTES, IMAGE_TYPES, sniffImageType, validatePortfolioItem, presentOwn, presentPublic };
+module.exports = { CATEGORIES, MAX_ITEMS, MAX_IMAGE_BYTES, IMAGE_TYPES, sniffImageType, validatePortfolioItem, presentOwn, presentPublic };

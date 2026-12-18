@@ -27,4 +27,3 @@ export const REVIEW_SUBMISSIONS_STORAGE_KEY = "miu-m5-review-submissions-v1";
 export const SUPPORT_SUBMISSIONS_STORAGE_KEY = "miu-m5-support-submissions-v1";
 
 /** localStorage key for simulated per-student portfolio overrides. */
-export const PORTFOLIO_OVERRIDES_STORAGE_KEY = "miu-m5-portfolio-overrides-v1";

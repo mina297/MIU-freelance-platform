@@ -140,6 +140,10 @@ model PortfolioItem {
   ownerId     String       @db.Uuid
   fileId      String?      @unique @db.Uuid
   title       String
+  category    String       @default("Other")
+  summary     String       @default("")
+  monthLabel  String?
+  tools       String[]
   description String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
