@@ -7,6 +7,23 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+### Remote account/profile integration — 18 December 2026
+
+Active `/profile`, `/profile/edit`, `/students/:studentId` and `/clients/:clientId`
+now load backend profiles, without fixture/local-storage fallback. Own editing uses
+server ownership/version checks. Profiles start private and empty; publication is
+an explicit owner choice. Unknown/unpublished profile IDs are unavailable instead
+of showing sample identities. `/profile?settings=security` exposes current-password
+change and all-session sign-out. Account/professional/privacy settings open the
+remote editor; other former demo settings report unavailable until integrated.
+
+Forgot password stays on its route and displays generic acceptance. Reset password
+requires the email URL-fragment token, removes it from the URL, and asks only for
+new password/confirmation. Without a valid token it links to a new request. Success
+requires signing in with the new password; there is no email-only reset bypass.
+Google preview signup is disabled; legacy `method=google` opens the real email form.
+This supersedes earlier routed profile fixture/settings and mock-recovery notes.
+
 ### Email registration confirmation — 18 December 2026
 
 Part 11 update, requested by the user: confirmed email sign-up now automatically

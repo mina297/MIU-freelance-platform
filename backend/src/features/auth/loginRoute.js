@@ -1,7 +1,7 @@
 const express = require("express");
 const { authJsonRequest } = require("./authJsonRequest");
 const { validateLogin } = require("./loginValidation");
-const { loginUser } = require("./loginUser");
+const { loginUser, VERIFIED_VERSION } = require("./loginUser");
 const { createSession, revokeSession } = require("./sessions");
 const { createLoginLimiter } = require("./loginLimiter");
 const { sessionCookieName, sessionCookieOptions, readSessionCookie, enforceSessionTransport } = require("./sessionCookie");
@@ -29,7 +29,7 @@ function createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimi
       }
       // Session creation and replacement are committed together.
       const session = await prisma.$transaction(async (tx) => {
-        const created = await createSession(result.user.id, tx);
+        const created = await createSession(result.user.id, tx, result[VERIFIED_VERSION]);
         if (!created) return null;
         if (oldToken) await revokeSession(oldToken, tx);
         return created;

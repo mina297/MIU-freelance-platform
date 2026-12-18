@@ -31,7 +31,13 @@ test("Google completion requires country and consent before creating an account"
     store.registerGoogle({ ...completion, country: "Unavailable" }).errors
       .country,
   );
-  assert.equal(store.login({ email: GOOGLE_PREVIEW_PROFILES.student.email, password: "Unused123" }).ok, false);
+  assert.equal(
+    store.login({
+      email: GOOGLE_PREVIEW_PROFILES.student.email,
+      password: "Unused123",
+    }).ok,
+    false,
+  );
   const result = store.registerGoogle(completion);
   assert.equal(result.ok, true);
   assert.match(result.user.id, /^registered_[0-9a-f-]+_1$/);
@@ -105,7 +111,7 @@ test("Google preview rejects duplicate identities and resets with its memory-onl
   assert.equal(reserved.findUser("reserved").role, ROLES.CLIENT);
 });
 
-test("Google completion renders role-aware consent forms with no password or real identity", async () => {
+test("legacy Google query cannot create fictional accounts and renders the real email form", async () => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
     appType: "custom",
@@ -131,11 +137,10 @@ test("Google completion renders role-aware consent forms with no password or rea
       );
     for (const role of [ROLES.STUDENT, ROLES.CLIENT]) {
       const html = render(`/register?role=${role}&method=google`);
-      assert.match(html, /class="auth-google-identity"/);
-      assert.ok(html.includes(GOOGLE_PREVIEW_PROFILES[role].email));
-      assert.match(html, /This account is created locally. It is not connected to Google/);
-      assert.match(html, /Create my account/);
-      assert.match(html, /Use email instead/);
+      assert.doesNotMatch(html, /class="auth-google-identity"/);
+      assert.ok(!html.includes(GOOGLE_PREVIEW_PROFILES[role].email));
+      assert.match(html, /Email registration saves your account on the server/);
+      assert.match(html, /Create account/);
       assert.match(html, /Country/);
       assert.match(html, /name="emailSubscription"/);
       assert.match(
@@ -144,7 +149,7 @@ test("Google completion renders role-aware consent forms with no password or rea
       );
       assert.match(html, /href="\/terms#user-agreement"/);
       assert.match(html, /href="\/privacy"/);
-      assert.doesNotMatch(html, /name="(?:password|firstName|lastName|email)"/);
+      assert.match(html, /name="password"/);
       assert.ok(html.includes(`href="/register?role=${role}"`));
     }
     const forbidden = render("/register?role=super_admin&method=google");
