@@ -506,6 +506,7 @@ model Payment {
   order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
   clientId       String              @db.Uuid
   amountPiastres Int
+  installment    Int                 @default(1)
   status         PaymentStatus       @default(PENDING)
   idempotencyKey String
   provider       String              @default("TEST_SANDBOX")
@@ -546,11 +547,12 @@ model PaymentTransaction {
   @@index([orderId])
 }
 
-// Illustrative statuses, not an approved state machine. Only HELD is written today;
-// release, refund and dispute handling need explicit decisions. "Awaiting funding" is
-// the absence of a record.
+// Illustrative statuses, not an approved production state machine (the allowed moves
+// live in src/modules/payments/escrowPolicy.js). Only HELD is written by checkout;
+// "awaiting funding" is the absence of a record.
 enum EscrowStatus {
   HELD
+  RELEASE_PENDING
   RELEASED
   REFUNDED
   DISPUTED
@@ -562,8 +564,14 @@ model EscrowRecord {
   order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   clientId       String       @db.Uuid
   studentId      String       @db.Uuid
-  amountPiastres Int
+  // amountPiastres is what is held right now (the funded instalments). The agreed price
+  // and the platform fee are fixed when escrow is created; the fee is only taken from
+  // the student's payout at release.
+  amountPiastres      Int
+  totalAmountPiastres Int
+  feePiastres         Int
   status         EscrowStatus @default(HELD)
+  releasedAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

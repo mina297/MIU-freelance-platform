@@ -135,21 +135,27 @@ describe("checkout", () => {
     const { payment, created } = await ctx.service.checkout(client, { orderId: ORDER }, key(1));
     assert.equal(created, true);
     assert.equal(payment.status, "SUCCEEDED");
-    assert.equal(payment.amountEGP, 2200);
+    assert.equal(payment.amountEGP, 1100, "the first instalment is half of the EGP 2,200 order");
+    assert.equal(payment.installment, 1);
     assert.equal(payment.simulated, true);
     const [row] = [...ctx.prisma.t.tx.values()];
     assert.equal(row.status, "COMPLETED");
-    assert.equal(row.amountPiastres, 220000);
+    assert.equal(row.amountPiastres, 110000);
     assert.equal(row.studentId, student.id);
-    assert.equal([...ctx.prisma.t.escrow.values()][0].status, "HELD");
+    const [escrow] = [...ctx.prisma.t.escrow.values()];
+    assert.equal(escrow.status, "HELD");
+    assert.equal(escrow.amountPiastres, 110000, "only the funded instalment is held");
+    assert.equal(escrow.totalAmountPiastres, 220000);
+    assert.equal(escrow.feePiastres, 22000, "10% platform fee is fixed when escrow is created");
     assert.equal(ctx.prisma.t.order.get(ORDER).status, "IN_PROGRESS");
   });
 
   test("the payable amount comes from the order and a stale browser amount is rejected", async () => {
     await rejects(ctx.service.checkout(client, { orderId: ORDER, amountEGP: "1" }, key(1)), 400, "AMOUNT_MISMATCH");
     assert.equal(count(ctx.prisma.t.payment), 0);
-    const ok = await ctx.service.checkout(client, { orderId: ORDER, amountEGP: "2200.00", total: 1 }, key(2));
-    assert.equal(ok.payment.amountEGP, 2200);
+    const ok = await ctx.service.checkout(client, { orderId: ORDER, amountEGP: "1100.00", total: 1 }, key(2));
+    assert.equal(ok.payment.amountEGP, 1100);
+    await rejects(ctx.service.checkout(otherClient, { orderId: ORDER_2, amountEGP: "50.00" }, key(3)), 400, "AMOUNT_MISMATCH");
   });
 
   test("a failed payment cannot start funded work, and the client can retry", async () => {
@@ -297,13 +303,19 @@ describe("history, earnings, escrow and reconciliation", () => {
   });
 
   test("earnings count only the student's funded orders and nothing is released yet", async () => {
-    assert.deepEqual(await ctx.service.earnings(student), { heldEGP: 2250, releasedEGP: 0, fundedOrders: 2, simulated: true });
+    assert.deepEqual(await ctx.service.earnings(student), { heldEGP: 1125, releasedEGP: 0, fundedOrders: 2, simulated: true });
     assert.deepEqual(await ctx.service.earnings(outsider), { heldEGP: 0, releasedEGP: 0, fundedOrders: 0, simulated: true });
   });
 
   test("escrow status is visible to the order's parties and admin only", async () => {
     assert.equal((await ctx.service.getEscrow(client, ORDER)).escrowStatus, "HELD");
-    assert.equal((await ctx.service.getEscrow(student, ORDER)).amountEGP, 2200);
+    const view = await ctx.service.getEscrow(student, ORDER);
+    assert.equal(view.amountEGP, 1100);
+    assert.equal(view.totalEGP, 2200);
+    assert.equal(view.remainingEGP, 1100);
+    assert.equal(view.platformFeePercent, 10);
+    assert.equal(view.platformFeeEGP, 220);
+    assert.equal(view.studentPayoutEGP, 1980);
     assert.equal((await ctx.service.getEscrow(admin, ORDER)).orderStatus, "IN_PROGRESS");
     await rejects(ctx.service.getEscrow(outsider, ORDER), 404, "NOT_FOUND");
     await rejects(ctx.service.getEscrow(client, ORDER_2), 404, "NOT_FOUND");
@@ -315,7 +327,7 @@ describe("history, earnings, escrow and reconciliation", () => {
 
   test("a payment can be read by its owner or admin, not by anyone else", async () => {
     const [p] = [...ctx.prisma.t.payment.values()].filter((x) => x.clientId === client.id && x.status === "SUCCEEDED");
-    assert.equal((await ctx.service.getPayment(client, p.id)).amountEGP, 2200);
+    assert.equal((await ctx.service.getPayment(client, p.id)).amountEGP, 1100);
     assert.equal((await ctx.service.getPayment(admin, p.id)).id, p.id);
     await rejects(ctx.service.getPayment(otherClient, p.id), 404, "NOT_FOUND");
   });
@@ -335,7 +347,7 @@ describe("history, earnings, escrow and reconciliation", () => {
       },
     });
     const clientView = await dashboards.clientSummary(client);
-    assert.equal(clientView.payments.paidEGP, 2200);
+    assert.equal(clientView.payments.paidEGP, 1100);
     assert.equal(clientView.payments.failedAttempts, 1);
     assert.equal(clientView.payments.heldInEscrowEGP, clientView.payments.paidEGP);
 
@@ -394,7 +406,7 @@ describe("payments HTTP access control", () => {
     assert.equal(data.status, "PENDING");
     assert.equal((await call("/payments/checkout", { method: "POST", body: { orderId: ORDER, testScenario: "delayed" }, headers })).status, 200);
 
-    const event = { eventId: "evt-http-1", type: "payment.succeeded", providerRef: data.providerRef, amountPiastres: 220000 };
+    const event = { eventId: "evt-http-1", type: "payment.succeeded", providerRef: data.providerRef, amountPiastres: 110000 };
     currentUser = undefined; // the provider is not a signed-in user
     assert.equal((await call("/payments/provider-events", { method: "POST", body: event, headers: { "x-provider-signature": "bad" } })).status, 401);
     const signed = { headers: { "x-provider-signature": ctx.provider.sign(event) } };

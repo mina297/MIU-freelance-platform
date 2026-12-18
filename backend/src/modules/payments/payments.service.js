@@ -2,6 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
 const { piastresToEgp } = require("../../shared/money");
 const { UUID } = require("../admin/admin.validation");
+const { splitInstallments, platformFee, studentPayout, FEE_PERCENT } = require("./escrowPolicy");
 const { parseCheckoutInput, parseProviderEvent, parseTransactionQuery } = require("./payments.validation");
 
 const notFound = (what) => new AppError(404, "NOT_FOUND", `${what} not found.`);
@@ -23,6 +24,7 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
     id: p.id,
     orderId: p.orderId,
     amountEGP: piastresToEgp(p.amountPiastres),
+    installment: p.installment,
     status: p.status,
     provider: p.provider,
     providerRef: p.providerRef,
@@ -72,7 +74,15 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
       });
       if (outcome === "SUCCEEDED") {
         await tx.escrowRecord.create({
-          data: { orderId: payment.orderId, clientId: payment.clientId, studentId: order.studentId, amountPiastres: payment.amountPiastres, status: "HELD" },
+          data: {
+            orderId: payment.orderId,
+            clientId: payment.clientId,
+            studentId: order.studentId,
+            amountPiastres: payment.amountPiastres, // only the funded instalment is held
+            totalAmountPiastres: order.agreedAmountPiastres,
+            feePiastres: platformFee(order.agreedAmountPiastres),
+            status: "HELD",
+          },
         });
         await orders.markFunded(tx, payment.orderId); // only a successful payment starts funded work
       }
@@ -99,7 +109,9 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
         const order = UUID.test(input.orderId) ? await orders.lockForCheckout(tx, input.orderId, user.id) : null;
         if (!order) throw notFound("Order");
         if (order.status !== "AWAITING_PAYMENT") throw new AppError(409, "ORDER_NOT_PAYABLE", "This order is not awaiting payment.");
-        if (input.amountPiastres !== undefined && input.amountPiastres !== order.agreedAmountPiastres) {
+        // The first instalment is half of the agreed price; the rest is paid on acceptance.
+        const { initialPiastres } = splitInstallments(order.agreedAmountPiastres);
+        if (input.amountPiastres !== undefined && input.amountPiastres !== initialPiastres) {
           throw new AppError(400, "AMOUNT_MISMATCH", "The amount does not match the order. Reload and try again.");
         }
         const open = await tx.payment.findFirst({ where: { orderId: order.id, status: { in: OPEN_STATES } } });
@@ -107,7 +119,7 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
 
         const id = randomUUID();
         const payment = await tx.payment.create({
-          data: { id, orderId: order.id, clientId: user.id, amountPiastres: order.agreedAmountPiastres, idempotencyKey: input.idempotencyKey, provider: provider.name, providerRef: provider.refFor(id) },
+          data: { id, orderId: order.id, clientId: user.id, amountPiastres: initialPiastres, installment: 1, idempotencyKey: input.idempotencyKey, provider: provider.name, providerRef: provider.refFor(id) },
         });
         return { payment, created: true };
       });
@@ -168,6 +180,7 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
       const participant = order && (order.clientId === user.id || order.studentId === user.id);
       if (!order || (!participant && user.role !== "ADMIN")) throw notFound("Order");
 
+      const { initialPiastres, remainingPiastres } = splitInstallments(order.agreedAmountPiastres);
       const [escrow, latest] = await Promise.all([
         prisma.escrowRecord.findUnique({ where: { orderId } }),
         prisma.payment.findFirst({ where: { orderId }, orderBy: { createdAt: "desc" } }),
@@ -176,7 +189,14 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
         orderId,
         orderStatus: order.status,
         escrowStatus: escrow ? escrow.status : "AWAITING_FUNDING",
-        amountEGP: piastresToEgp(escrow ? escrow.amountPiastres : order.agreedAmountPiastres),
+        amountEGP: piastresToEgp(escrow ? escrow.amountPiastres : initialPiastres), // held now, or due now
+        totalEGP: piastresToEgp(order.agreedAmountPiastres),
+        initialInstallmentEGP: piastresToEgp(initialPiastres),
+        remainingEGP: piastresToEgp(order.agreedAmountPiastres - (escrow ? escrow.amountPiastres : 0)),
+        remainingInstallmentEGP: piastresToEgp(remainingPiastres),
+        platformFeePercent: FEE_PERCENT,
+        platformFeeEGP: piastresToEgp(escrow ? escrow.feePiastres : platformFee(order.agreedAmountPiastres)),
+        studentPayoutEGP: piastresToEgp(studentPayout(order.agreedAmountPiastres)),
         latestPaymentStatus: latest ? latest.status : null,
         simulated: true,
       };
