@@ -136,8 +136,8 @@ test("service-order configuration is client-only and summaries expose saved term
       assert.match(summary, /Additional section/);
       assert.equal((summary.match(/<main\b/g) ?? []).length, 1);
       if (session.user.role === "client")
-        assert.ok(summary.includes(`href="/checkout/${result.order.id}"`));
-      else assert.doesNotMatch(summary, /href="\/checkout/);
+        assert.ok(summary.includes(`href="/payments/${result.order.id}"`));
+      else assert.doesNotMatch(summary, /href="\/payments\//);
       assert.doesNotMatch(summary, /Pay now|Fund escrow/);
     }
     for (const session of [
