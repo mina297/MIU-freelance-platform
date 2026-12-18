@@ -901,3 +901,44 @@ Supabase with temporary fictional listings (deleted afterwards; row counts uncha
 11 of 11 checks passed. That run found a bug the unit tests had hidden: projects expose
 `requiredSkillIds` while services expose `skillIds`, and `/matching/projects` crashed.
 It is fixed, and the test stub now uses the real field names.
+
+## Marketplace Operations API (reports and moderation)
+
+Branch `feat/m2-marketplace-ops-api` plugs the Marketplace Operations Committee into the
+shared case workflow from M3's `cases` module (open, Super Admin assignment, resolve,
+escalate, final decision, history and audit). No new tables or migration (SRS FR-MO01
+to FR-MO05, BR-11).
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/reports` | Signed-in client or student | Report a `Project`, `Service`, `Proposal` or `Review` (`subjectType`, `subjectId`, `reason` up to 500 characters). Opens one case per reporter and item: 201 the first time, 200 on a repeat. The reporter never receives the case id. |
+| `GET /api/v1/committee/marketplace/cases`, `/:id` | Assigned Marketplace Operations reviewer | M3's reviewer routes for this committee. The case view's `related` shows the reported item's content and status, owner ids and how many reports name it; never names, emails, messages or payment data. |
+| `POST /api/v1/committee/marketplace/cases/:id/resolve`, `/escalate` | Assigned reviewer | M3's workflow (outcomes `NO_ACTION_REQUIRED` or `ISSUE_CONFIRMED`; escalation to the Super Admin). |
+| `POST /api/v1/committee/marketplace/cases/:id/review-visibility` | Assigned reviewer, case `ASSIGNED`, subject a `Review` | `action` `HIDE` or `RESTORE` with a `reason`. Changes the review's status, and writes a case history entry and an audit event in the same transaction. Repeating an action already in effect changes nothing. |
+
+**Who can report what.** Only what the reporter can see: non-draft projects (or their
+own draft), published services, published reviews, and proposals on the reporter's own
+project. Anything else returns the same 404 as a missing item. Admins and committee
+members do not use this endpoint.
+
+**Changes to M3's cases module (small, additive):** `cases.service.js` exports
+`loadAssigned` and `logAction` so a committee module can act on a case's subject through
+the existing history and audit code; `cases/index.js` mounts this committee's reviewer
+routes at `/committee/marketplace/cases`, adds its `related` reader and exports
+`requireCommittee`. Finance behaviour is unchanged (all case tests pass).
+
+**Not included (deliberately):**
+- **Hiding, pausing or rejecting projects, services or proposals.** The approved action
+  set and each committee's authority are open (OD-09, OD-10), and a moderation hold
+  would need new statuses the owner cannot override. Reviewers record the outcome on the
+  case; content actions on listings wait for that decision.
+- **An appeal process** (OD-09) and notifying the reporter or the author.
+- **Automated flags** (FR-MO04): no automated moderation exists; every case is opened by
+  a person's report or by the Super Admin.
+
+**Verified:** 350 database-free unit tests (13 new, running M3's real case service), and a
+real-database run on Supabase with temporary fictional accounts (deleted afterwards; row
+counts unchanged): 13 of 13 checks passed, covering a report, parallel duplicate reports,
+assignment (and refusal to assign to another committee), the reviewer's view, scoped
+access, resolution, history and audit rows. **Not yet run live:** hiding and restoring a
+review, because the `Review` migration is not applied to Supabase yet.
