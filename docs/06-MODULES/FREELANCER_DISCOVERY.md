@@ -8,6 +8,10 @@ Public route: `/freelancers`. All visitors can browse fictional providers and fo
 
 Publishing or pausing services updates discovery through `useServiceData`; refresh resets the demonstration. This adapter does not query session credentials, private messages, identity evidence or reviews, and does not introduce a second editable profile store.
 
+## Backend implementation (Phase 2, 18 December 2026)
+
+`GET /api/v1/freelancers` serves the same directory from the database (students with published services, price range, the same sorts), and `GET /api/v1/matching/projects|services|freelancers` adds skills matching. Matching is rule-based, not AI: the visitor picks the skills or category, and every result explains which selected skills it shares. Details: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md). This page still uses the demonstration adapter described above until it is connected.
+
 ## Profile integration dependency
 
 Member 5's cached `origin/feat/m5-profiles-reviews-support` at `650e06d` is not the merged profile implementation. Its sample identities for `student_001` and `student_002` differ from the canonical marketplace Salma Farid and Omar Nabil records. Resolve this ID/name mapping with Member 5 before linking full profiles or reusing profile metadata. No unregistered `/students/:studentId` links are rendered. FR-C06 remains deferred.

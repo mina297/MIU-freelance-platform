@@ -84,6 +84,10 @@ Responsibilities:
 - Make permitted human moderation decisions
 - Escalate exceptional cases
 
+### Marketplace Operations backend (Phase 2, 18 December 2026)
+
+Clients and students can report a project, service, proposal or review (`POST /api/v1/reports`); each reported item opens one Marketplace Operations case in the shared committee-cases module. An assigned reviewer can hide or restore a reported review, with a reason recorded in the case history and the audit log. Hiding or removing projects, services and proposals is an open decision. Details: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
+
 ## 7. Finance Committee
 
 Responsibilities:
