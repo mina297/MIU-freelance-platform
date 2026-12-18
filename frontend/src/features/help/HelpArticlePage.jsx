@@ -1,8 +1,11 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
 import {
   findHelpArticleBySlug,
   findHelpCategoryById,
 } from "./filterHelpArticles.js";
+import { helpTagLabel } from "./helpCopy.js";
 import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
@@ -11,28 +14,38 @@ import { useHelpArticles } from "./useHelpArticles.js";
  *
  * The article is taken from the same public catalogue as the Help Center
  * list. Title, summary, body, and category label are API text for the
- * current language. Tag tokens are shown unchanged. Arabic tag labels
- * are deferred. A missing article is reported only after the catalogue
- * has loaded, so a language change is not mistaken for an unknown slug.
- * Changing the slug does not start another request: the catalogue is the
- * full list for the current language.
+ * current language. Tag chips show the dictionary label and keep the API
+ * token as their key. A missing article is reported only after the
+ * catalogue has loaded, so a language change is not mistaken for an
+ * unknown slug. Changing the slug does not start another request: the
+ * catalogue is the full list for the current language.
  *
- * Loading, error, and retry sentences are dictionary keys. Their Arabic
- * copy is deferred.
+ * Loading, error, retry, and not-found sentences come from the Help Center
+ * dictionary. The screen does not substitute a fixture article.
  *
  * @param {{
  *   articleSlug: string,
  *   onBack?: () => void,
  *   onContactSupport?: () => void,
+ *   requestState?: {
+ *     status: "loading" | "ready" | "error",
+ *     catalogue: import("./api/getHelpArticles.js").PublicHelpCatalogue | null,
+ *     error: Error | null,
+ *     retry: () => void,
+ *   } | null,
  * }} props
+ *   `requestState` replaces the live request. Tests use it to render a
+ *   settled catalogue without a network call. The public page leaves it unset.
  */
 export default function HelpArticlePage({
   articleSlug,
   onBack,
   onContactSupport,
+  requestState = null,
 }) {
   const { t } = useLanguage();
-  const { status, catalogue, error, retry } = useHelpArticles();
+  const liveRequest = useHelpArticles();
+  const { status, catalogue, retry } = requestState ?? liveRequest;
 
   // Wait until this language's catalogue is ready. Slug matching is exact.
   const article =
@@ -48,12 +61,7 @@ export default function HelpArticlePage({
   if (status === "loading") {
     return (
       <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
-        <p
-          role="status"
-          className="rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-8 text-sm text-ink-secondary"
-        >
-          {t("Loading help articles…")}
-        </p>
+        <LoadingState message={t("Loading help articles…")} />
       </div>
     );
   }
@@ -61,25 +69,20 @@ export default function HelpArticlePage({
   if (status === "error") {
     return (
       <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
-        <div
-          role="alert"
-          className="rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-8 text-center"
-        >
-          <p className="text-sm text-ink-secondary">
-            {error?.message || t("Help articles could not be loaded.")}
-          </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-4 text-sm font-semibold text-[var(--theme-accent,var(--color-miu-red))]"
-          >
-            {t("Try again")}
-          </button>
-        </div>
+        {/* The client error text is English. The dictionary sentence is the bilingual message, and retry runs the same request again. */}
+        <ErrorState
+          title={t("Help articles could not be loaded.")}
+          description=""
+          onRetry={retry}
+          retryLabel={t("Try again")}
+          announce
+        />
       </div>
     );
   }
 
+  // The shared empty state cannot be the page heading. This is a missing
+  // slug, not an empty catalogue, so the existing not-found panel stays.
   if (!article) {
     return (
       <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
@@ -91,8 +94,7 @@ export default function HelpArticlePage({
             {t("Article not found")}
           </h1>
           <p className="mt-2 text-sm text-ink-secondary">
-            {t("No help article matches")}{" "}
-            <span className="font-medium">{articleSlug}</span>.
+            {t("No help article matches {slug}.", { slug: articleSlug })}
           </p>
           {onBack ? (
             <button
@@ -153,15 +155,16 @@ export default function HelpArticlePage({
           )}
         </div>
 
-        {/* Tokens are rendered as returned. Arabic tag labels are deferred, so these are not passed through t(). */}
+        {/* The visible label is translated. `data-tag` keeps the API token. */}
         {article.tags?.length ? (
           <ul className="flex flex-wrap gap-2">
             {article.tags.map((tag) => (
               <li
                 key={tag}
+                data-tag={tag}
                 className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-miu-black"
               >
-                {tag}
+                {helpTagLabel(tag, t)}
               </li>
             ))}
           </ul>
