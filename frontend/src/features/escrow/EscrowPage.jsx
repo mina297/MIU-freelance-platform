@@ -10,7 +10,7 @@ import { useAuth } from "../../hooks/useAuth.js";
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { ROLES } from "../auth/session.js";
 import { formatEGP } from "../../utils/formatEGP.js";
-import { fetchEscrow } from "./escrowApi.js";
+import { getEscrow } from "../../api/paymentsApi.js";
 import { escrowStatusLabels, escrowStatusVariants, escrowSteps } from "./escrowModel.js";
 import "./escrow.css";
 
@@ -66,7 +66,7 @@ function EscrowContent({ orderId, role }) {
   // from the button handler, so the effect itself only reacts to the server's answer.
   useEffect(() => {
     let current = true;
-    fetchEscrow(orderId).then((result) => {
+    getEscrow(orderId).then((result) => {
       if (current)
         setState(result.ok ? { phase: "ready", escrow: result.escrow } : { phase: "error", reason: result.reason });
     });
@@ -108,14 +108,14 @@ function EscrowContent({ orderId, role }) {
         <ErrorState
           announce
           title={
-            state.reason === "not_found"
+            ["not_found", "forbidden"].includes(state.reason)
               ? t("Escrow unavailable")
               : state.reason === "unauthorized"
                 ? t("Sign in again to view this escrow")
                 : t("Escrow could not be loaded")
           }
           description={
-            state.reason === "not_found"
+            ["not_found", "forbidden"].includes(state.reason)
               ? t("This order does not exist or is not available to your account.")
               : state.reason === "unauthorized"
                 ? t("Your session has ended or does not have access to this order.")
