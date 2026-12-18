@@ -794,3 +794,28 @@ run one at a time and restore their tables on failure.
 **Unverified until a real database is available:** applying the migration (adding enum
 values to `OrderStatus` on the shared database), PostgreSQL's unique constraints and
 locking under truly concurrent requests, and live endpoints.
+
+## Real database verification (M2, 18 December 2026)
+
+All 21 migrations were already applied on the shared Supabase database
+(`prisma migrate status`: up to date). A scripted end-to-end run then exercised the real
+routers and services against it, using fictional `.invalid` users and temporary test
+rows that were deleted afterwards (every table's row count matched its starting count).
+35 of 35 checks passed:
+
+- project, proposal, accept, sandbox payment, requirement note, delivery, revision,
+  completion, and the service path (service, quote, order) all worked;
+- 3 racing acceptances, 5 racing deliveries, 3 racing revision requests and 5 racing
+  service orders with one `Idempotency-Key` each produced exactly one row;
+- retries returned the original payment and order; strangers got 404, wrong roles 403.
+
+**Bug the run found (fixed):** creating a project or a service failed with a Prisma
+validation error, because a raw `clientId`/`studentId` was combined with relation
+connects (category, skills), and a service create used `skills.set`, which only updates
+allow. The in-memory fakes had not enforced this; they now reject both shapes.
+
+**Still not verified:** the run used a test harness that sets `req.user` directly, so the
+real session-cookie login path, the file/profile modules, and real browser requests were
+not part of it. Taxonomy is not seeded on the database (0 categories), so the public
+catalogue is empty until the taxonomy seed is run. A completed order still holds its
+escrow (`releasedEGP` stays 0), by design until the release rules are decided.
