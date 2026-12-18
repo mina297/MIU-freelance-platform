@@ -138,7 +138,8 @@ function createProjectsService({ prisma, now = () => new Date(), commitments }) 
       const input = parseProjectInput(body, { partial: true });
       await assertReferences(input);
       const created = await prisma.project.create({
-        data: { clientId: user.id, status: "DRAFT", ...toWrite(input, { replaceSkills: false }) },
+        // Prisma refuses a raw clientId next to relation connects, so the owner is connected too.
+        data: { client: { connect: { id: user.id } }, status: "DRAFT", ...toWrite(input, { replaceSkills: false }) },
         include: INCLUDE,
       });
       return serialize(created, { includeOwner: true });

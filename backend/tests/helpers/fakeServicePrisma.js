@@ -19,7 +19,7 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
   const apply = (row, data) => {
     for (const [key, value] of Object.entries(data)) {
       if (key === "category") row.categoryId = value.connect.id;
-      else if (key === "skills") row.skillIds = value.set.map((x) => x.id);
+      else if (key === "skills") row.skillIds = (value.set || value.connect).map((x) => x.id);
       else row[key] = value;
     }
     row.updatedAt = new Date();
@@ -39,8 +39,11 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
   fake.serviceExtra = rowModel(extras);
   fake.service = {
     create: async ({ data }) => {
-      const s = { id: randomUUID(), title: "", description: "", categoryId: null, skillIds: [], publishedAt: null, startingPricePiastres: null, startingDeliveryDays: null, createdAt: new Date(), updatedAt: new Date(), studentId: data.studentId, status: data.status };
-      const { studentId, status, ...rest } = data;
+      // Real Prisma rejects these shapes on create (found on the real database).
+      if ("studentId" in data) throw new Error("fake Prisma: connect the owner with student: { connect }, not studentId");
+      if (data.skills && data.skills.set) throw new Error("fake Prisma: skills.set is not allowed on create; use connect");
+      const s = { id: randomUUID(), title: "", description: "", categoryId: null, skillIds: [], publishedAt: null, startingPricePiastres: null, startingDeliveryDays: null, createdAt: new Date(), updatedAt: new Date(), studentId: data.student.connect.id, status: data.status };
+      const { student, status, ...rest } = data;
       apply(s, rest);
       services.set(s.id, s);
       return hydrate(s);
