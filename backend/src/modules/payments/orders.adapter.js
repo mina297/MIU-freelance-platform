@@ -1,7 +1,6 @@
-// TODO: sync with M2 - the only place payments touches orders. M2 owns the real order
-// lifecycle; replace these three functions with calls to M2's order service and keep
-// the contract: payments reads the agreed amount and asks for the funded transition,
-// it never edits order terms. Today they act on the placeholder Order model.
+// The only place payments touches orders. M2 owns the order lifecycle and its terms:
+// payments reads the agreed amount and asks for the funded transition, and never edits
+// order terms.
 
 module.exports = {
   // Order row (or null) with the participants and the agreed amount in piastres.
