@@ -409,7 +409,7 @@ test("the Help Center module does not query a database or enable an empty demo s
   const moduleDirectory = path.resolve(__dirname, "../src/modules/help");
   // The HTTP layer may name the application framework. No Help Center file may
   // load a database client or turn on an empty-catalogue switch.
-  const httpFiles = new Set(["help.http.js", "help.routes.js"]);
+  const httpFiles = new Set(["help.routes.js"]);
   const fileNames = fs
     .readdirSync(moduleDirectory)
     .filter((fileName) => fileName.endsWith(".js"));
