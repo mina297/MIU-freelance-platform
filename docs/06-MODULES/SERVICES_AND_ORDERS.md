@@ -16,6 +16,14 @@ The service marketplace is inspired by Khamsat.
 
 **SRS references:** FR-S07–FR-S11, FR-C07–FR-C12.
 
+### Backend implementation (Phase 2, 18 December 2026)
+
+Implemented backend modules: `services` (packages and extras, draft, publish, pause, remove), `quotes` (price calculated on the server), `orders` (one order model for project and service orders, agreed terms copied into the order, `Idempotency-Key` for service orders), `deliveries` (requirement notes, numbered deliveries, revision requests, completion) and `reviews` (one client review per completed order, public student ratings). Payments and escrow are a separate module ([Payments and Escrow](PAYMENTS_AND_ESCROW.md)). Endpoints, statuses and rules: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
+
+The React screens described below still run on the Phase 1 demonstration data; connecting them to these endpoints is the next frontend step, so the demo notes stay valid until then.
+
+Still open (not implemented): order cancellation and refunds, order messages, and editing a review.
+
 ## 2. Student Services
 
 ### Current student management demonstration — 24 October 2026 (FR-S07; P-13)
