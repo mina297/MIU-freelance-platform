@@ -331,6 +331,7 @@ describe("history, earnings, escrow and reconciliation", () => {
         auditEvent: { count: async () => 0, findMany: async () => [] },
         paymentTransaction: ctx.prisma.paymentTransaction,
         escrowRecord: ctx.prisma.escrowRecord,
+        reviewCase: { groupBy: async () => [] },
       },
     });
     const clientView = await dashboards.clientSummary(client);
