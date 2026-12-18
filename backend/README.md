@@ -734,8 +734,7 @@ same meaning. M3 may switch it to this module's service later.
 
 **Not included (deliberately):**
 - **Further status changes.** Only `AWAITING_PAYMENT` exists at creation; payment moves
-  it to `IN_PROGRESS` (M3). Delivery, revisions, acceptance and completion
-  (`DELIVERED`, `REVISION_REQUESTED`) come with `feat/m2-order-delivery-api`.
+  it to `IN_PROGRESS` (M3). Delivery, revisions and completion are in the next section.
 - **Auto-rejecting the other proposals** when one is accepted (undecided; they keep
   their status and the project is `SELECTED`).
 - **A verification gate.** One injected function allows any active client (BR-06 versus
@@ -744,10 +743,54 @@ same meaning. M3 may switch it to this module's service later.
   undecided).
 - **Super Admin oversight reads.** M3's admin APIs cover that.
 
-**Verified:** `prisma validate`, client generation and 287 database-free unit tests.
+**Verified:** `prisma validate`, client generation and database-free unit tests (287 at this branch).
 The tests run the real projects, proposals, quotes and orders services over a shared
 in-memory database whose `$transaction` snapshots and restores its tables.
 **Unverified until a real database is available:** applying the migration (including
 the temporary column defaults for existing rows), PostgreSQL's unique constraints and
 row-level behavior under truly concurrent requests, foreign-key violations on removal,
 and live endpoints.
+
+## Order delivery API (notes, deliveries, revisions, acceptance)
+
+Branch `feat/m2-order-delivery-api` adds `DELIVERED` and `REVISION_REQUESTED` to
+`OrderStatus` and three tables (`OrderRequirement`, `Delivery`, `RevisionRequest`) with
+migration `20261218200000_add_order_delivery` (SRS FR-C11, FR-S08; NFR-13, NFR-14):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/orders/:id/requirements` | The order's client | Add a coordination note (`note`, up to 2000 characters, at most 20 per order) while the order is unpaid, in progress, delivered or in revision. |
+| `GET /api/v1/orders/:id/requirements` | Client or student of the order | Read the notes, oldest first. |
+| `POST /api/v1/orders/:id/deliveries` | The order's student | Submit work (`message`, up to 5000 characters). Allowed from `IN_PROGRESS` or `REVISION_REQUESTED`; moves the order to `DELIVERED`. |
+| `GET /api/v1/orders/:id/deliveries` | Client or student of the order | Full delivery history, each with its revision request if any. |
+| `POST /api/v1/orders/:id/revision-requests` | The order's client | Ask for changes to the latest delivery (`reason`, up to 2000 characters). `DELIVERED` becomes `REVISION_REQUESTED`. |
+| `POST /api/v1/orders/:id/complete` | The order's client | Accept the latest delivery; `DELIVERED` becomes `COMPLETED`. Repeating it returns 200 with no change. |
+
+**Flow:** `IN_PROGRESS` -> `DELIVERED` -> (`REVISION_REQUESTED` -> `DELIVERED` ...) -> `COMPLETED`.
+Anyone who is not the order's client or student gets the same 404 as a missing order; a
+participant on the wrong side gets 403. Order, author, delivery number and status are never
+taken from the request body.
+
+**Exactly once.** The status change, the delivery number and the delivery row commit in one
+transaction. The status write is guarded (it only applies from the expected status and for
+the acting user), so a double click or parallel submissions create one delivery and the
+rest get 409. `(orderId, number)` is unique, and a delivery can have at most one revision
+request (`deliveryId` unique). Order status is only written by the orders service
+(`transition`), never by this module directly.
+
+**Not included (deliberately):**
+- **Revision limits** (undecided, OD-10): there is no cap.
+- **Automatic completion** after a deadline or silence (undecided).
+- **Releasing money or fees on completion**: escrow release belongs to M3 and is undecided.
+- **Cancellation** of a funded or delivered order (undecided).
+- **File attachments**: delivery is text only until M1's files module is wired in.
+- **Notifications** to the other side (messaging belongs to M1).
+
+**Verified:** `prisma validate`, client generation, an offline-generated migration, and 307
+database-free unit tests (20 new). The new tests cover the full flow, wrong-side and
+stranger access, validation, double clicks, parallel submissions, a revision racing an
+acceptance, and rollback when saving fails, over an in-memory database whose transactions
+run one at a time and restore their tables on failure.
+**Unverified until a real database is available:** applying the migration (adding enum
+values to `OrderStatus` on the shared database), PostgreSQL's unique constraints and
+locking under truly concurrent requests, and live endpoints.
