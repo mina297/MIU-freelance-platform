@@ -23,6 +23,15 @@ function fakePrisma() {
       { role: "ADMIN", accountStatus: "ACTIVE", verificationStatus: "APPROVED" },
       { role: "COMMITTEE", accountStatus: "ACTIVE", verificationStatus: "PENDING" },
     ],
+    paymentTransaction: [
+      { clientId: client.id, studentId: student.id, status: "COMPLETED", amountPiastres: 220000 },
+      { clientId: client.id, studentId: student.id, status: "FAILED", amountPiastres: 50000 },
+      { clientId: otherClient.id, studentId: uuid(9), status: "COMPLETED", amountPiastres: 1000 },
+    ],
+    escrowRecord: [
+      { clientId: client.id, studentId: student.id, status: "HELD", amountPiastres: 220000 },
+      { clientId: otherClient.id, studentId: uuid(9), status: "HELD", amountPiastres: 1000 },
+    ],
     committeeAccount: [{ committee: "FINANCE" }, { committee: "FINANCE" }, { committee: "VERIFICATION" }],
     auditEvent: [
       { id: uuid(7), actorId: admin.id, action: "committee_account.created", targetType: "CommitteeAccount", targetId: uuid(6), outcome: "SUCCESS", updatedAt: new Date(2026, 1, 1), createdAt: new Date(2026, 1, 1) },
@@ -48,11 +57,15 @@ function fakePrisma() {
   const rows = (model, where) => data[model].filter((row) => matches(model, row, where));
 
   const api = (model) => ({
-    groupBy: async ({ by: [key], where }) => {
+    groupBy: async ({ by: [key], where, _sum }) => {
       calls.push({ model, where });
-      const counts = {};
-      for (const row of rows(model, where)) counts[row[key]] = (counts[row[key]] ?? 0) + 1;
-      return Object.entries(counts).map(([value, n]) => ({ [key]: value, _count: { _all: n } }));
+      const groups = {};
+      for (const row of rows(model, where)) {
+        const g = (groups[row[key]] ??= { n: 0, sum: 0 });
+        g.n += 1;
+        g.sum += row.amountPiastres ?? 0;
+      }
+      return Object.entries(groups).map(([value, g]) => ({ [key]: value, _count: { _all: g.n }, ...(_sum && { _sum: { amountPiastres: g.sum } }) }));
     },
     findMany: async ({ where, take }) =>
       rows(model, where)
@@ -68,6 +81,8 @@ function fakePrisma() {
     proposal: api("proposal"),
     service: api("service"),
     committeeAccount: api("committeeAccount"),
+    paymentTransaction: api("paymentTransaction"),
+    escrowRecord: api("escrowRecord"),
     auditEvent: { ...auditApi, count: async () => data.auditEvent.length, findMany: async ({ take }) => [...data.auditEvent].sort((a, b) => b.createdAt - a.createdAt).slice(0, take) },
   };
 }
@@ -79,6 +94,7 @@ describe("dashboard summaries", () => {
     const service = createDashboardService({ prisma: fakePrisma(), now: fixedNow });
     const result = await service.clientSummary(client);
     assert.equal(result.projects.total, 2);
+    assert.deepEqual(result.payments, { paidEGP: 2200, completedPayments: 1, failedAttempts: 1, heldInEscrowEGP: 2200, releasedEGP: 0, simulated: true });
     assert.equal(result.projects.byStatus.OPEN, 1);
     assert.equal(result.projects.byStatus.DRAFT, 1);
     assert.equal(result.projects.byStatus.CLOSED, 0);
@@ -92,6 +108,7 @@ describe("dashboard summaries", () => {
   test("a client with no records gets zeros and empty lists, not an error", async () => {
     const result = await createDashboardService({ prisma: fakePrisma() }).clientSummary({ ...client, id: uuid(8) });
     assert.equal(result.projects.total, 0);
+    assert.equal(result.payments.paidEGP, 0);
     assert.equal(result.proposalsReceived.byStatus.SUBMITTED, 0);
     assert.deepEqual(result.recentProjects, []);
   });
@@ -102,6 +119,7 @@ describe("dashboard summaries", () => {
     assert.equal(result.proposals.byStatus.ACCEPTED, 0);
     assert.equal(result.services.byStatus.PUBLISHED, 1);
     assert.equal(result.services.total, 1);
+    assert.deepEqual(result.earnings, { heldEGP: 2200, releasedEGP: 0, fundedOrders: 1, simulated: true });
     assert.equal(result.recentProposals[0].projectTitle, "Mine A");
     assert.equal(result.recentProposals[0].priceEGP, 1500.75);
   });
@@ -119,7 +137,13 @@ describe("dashboard summaries", () => {
     assert.equal(result.committeeAccounts.byCommittee.AI_QUALITY, 0);
     assert.equal(result.audit.total, 1);
     assert.equal(result.audit.recent[0].action, "committee_account.created");
-    assert.ok(result.pending.includes("orders") && result.pending.includes("payments"));
+    assert.deepEqual(result.pending, ["orders"]);
+    assert.equal(result.finance.completedTransactions, 2);
+    assert.equal(result.finance.failedTransactions, 1);
+    assert.equal(result.finance.completedEGP, 2210);
+    assert.equal(result.finance.escrow.heldEGP, 2210);
+    // Totals reconcile: money held in escrow equals completed payments (nothing released yet).
+    assert.equal(result.finance.escrow.heldEGP + result.finance.escrow.releasedEGP + result.finance.escrow.refundedEGP + result.finance.escrow.disputedEGP, result.finance.completedEGP);
     assert.equal(JSON.stringify(result).includes("@"), false);
   });
 
