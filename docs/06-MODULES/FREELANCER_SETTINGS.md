@@ -1,5 +1,25 @@
 # Freelancer settings — Phase 1 frontend
 
+## Phase 2 Task 5 completion — 18 December 2026
+
+Real account UUIDs use backend persistence behind the original eight-section
+workspace. Existing global language/appearance controls now restore and save
+both student and client preferences, with immediate display and error rollback/
+Try again. The client keeps its original standalone editor; no settings page,
+card, field, navigation redesign or CSS change was added.
+
+Identity and contact groups validate independently, so errors in an untouched
+hidden group cannot block a photo/identity save. Portfolio image removal now
+calls its own backend DELETE and retains the item. Visibility policies also
+control public presence and indexing metadata. Task 6 owns messaging endpoints;
+its future creation flow can use the exported client-contact policy guard.
+
+Real PostgreSQL restart persistence and signed-in browser photo/portfolio/client
+preference checks passed. Slow-save failure/rollback/retry passed in the browser.
+Original 390px account-settings horizontal overflow is recorded without changing
+the layout. For exact test totals and boundaries see
+[Task 5 completion verification](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md#completion-verification--18-december-2026).
+
 ## Immediate actions and preloading — 18 December 2026
 
 The original interface remains intact. Supported settings switches, contact saves

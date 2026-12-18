@@ -418,6 +418,17 @@ Do not generate backend services from this document unless explicitly assigned a
 
 ### Phase 2 Task 5 profile additions — 18 December 2026
 
+`DELETE /api/v1/users/me/portfolio/:id/image` is student-owner-only and
+idempotent for an existing owned item. It returns `{ ok: true }`, retains
+metadata, retires the private file and audits actual removal atomically.
+Missing/foreign items return missing; wrong roles remain denied.
+
+Public profile JSON includes `searchIndexable`, `allowClientMessages`, and
+`presence`. Hidden presence keys are omitted; `lastActiveAt` requires explicit
+consent, while `online` uses a five-minute active-session window. Public profile
+GET supplies `X-Robots-Tag` from publication/indexing policy; owner GET is
+noindex. Private settings never enter public data or M5's allowlisted summary.
+
 The implemented owner profile POST accepts optional validated first/last names
 and private language/appearance preferences and returns the committed profile
 version. Student/client account photos use owner-only raw `PUT` and `DELETE`

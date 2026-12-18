@@ -104,6 +104,15 @@ test("network failure returns a safe error", async () => {
   assert.equal((await deleteRemotePortfolioItem("x")).ok, false);
 });
 
+test("clearing an existing portfolio image uses DELETE after metadata and preserves the id on failure", async () => {
+  const calls = mockFetch((url, init) => init.method === "DELETE" ? { ok: false, errors: { form: "Retry removal" } } : { ok: true });
+  const result = await savePortfolioItem({ ...item, imageCleared: true }, { existingId: "existing" });
+  assert.equal(calls[0].init.method, "PATCH");
+  assert.equal(calls[1].init.method, "DELETE");
+  assert.match(calls[1].url, /existing\/image$/);
+  assert.equal(result.id, "existing"); assert.equal(result.imageFailed, true);
+});
+
 test("profile photos use raw bytes and removal has its own authenticated endpoint", async () => {
   const calls = mockFetch(() => ({ ok: true }));
   const photo = new Blob(["fictional"], { type: "image/png" });

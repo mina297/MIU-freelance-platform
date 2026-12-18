@@ -533,4 +533,19 @@ by this foundation.
 
 ## Freelancer discovery read model — Phase 1
 
+### Phase 2 Task 5 private settings and derived visibility
+
+`Profile.data.settings.account|privacy|preferences` stores validated private
+workspace values. `data.preferences` mirrors language/appearance for the
+existing account adapter; preference saves update both representations.
+Public profile serialization excludes both containers. Derived public
+`searchIndexable`/`allowClientMessages` combine publication, active status and
+privacy settings. `presence.online` uses valid sessions seen within five
+minutes; opt-in `lastActiveAt` uses the latest session timestamp. These are
+read models, not new persisted columns. M5 summary fields are unchanged.
+
+Removing a portfolio image nulls `PortfolioItem.fileId` and sets
+`PrivateFile.deletedAt`; the portfolio record survives. Replace/remove/delete
+serialize per owner and audit committed changes. No migration is required.
+
 The directory derives `{ id, displayName, services, skills, startingPriceEGP }` from published services and the marketplace public participant adapter. `services` contains matching `{ service, package }` pairs; `skills` contains their declared tags; `startingPriceEGP` is the minimum valid matching package price or `null`. It stores no profile edits, hourly rates, ratings, availability, identity evidence or authentication fields. Filters apply to the same service before grouping by provider. See [Freelancer Discovery](../06-MODULES/FREELANCER_DISCOVERY.md) for the pending Member 5 identity dependency.

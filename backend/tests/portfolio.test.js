@@ -240,6 +240,43 @@ test("deleting an item removes its object and image access", async () => {
     assert.equal((await call(`/portfolio/${item.id}/image`, { as: "owner" })).status, 404);
   });
 });
+
+test("image-only removal preserves item details, denies outsiders and is idempotent", async () => {
+  const w = world();
+  await withServer(w, {}, async call => {
+    const item = await create(call); await upload(call, item.id);
+    const path = `/users/me/portfolio/${item.id}/image`;
+    assert.equal((await call(path, { method: "DELETE" })).status, 401);
+    assert.equal((await call(path, { as: "client", method: "DELETE" })).status, 403);
+    assert.equal((await call(path, { as: "other", method: "DELETE" })).status, 404);
+    assert.equal((await call(path, { as: "owner", method: "DELETE", headers: { Origin: "https://evil.test" } })).status, 403);
+    assert.equal((await call(path, { as: "owner", method: "DELETE" })).status, 200);
+    const count = w.counts().audits.length;
+    assert.equal((await call(path, { as: "owner", method: "DELETE" })).status, 200);
+    assert.equal(w.counts().audits.length, count);
+    const own = await (await call("/users/me/portfolio", { as: "owner" })).json();
+    assert.equal(own.items[0].title, item.title);
+    assert.equal(own.items[0].hasImage, false);
+    assert.equal((await call(`/portfolio/${item.id}/image`, { as: "owner" })).status, 404);
+    const visible = await (await call(`/profiles/${ids.owner}/portfolio`)).json();
+    assert.equal(visible.items.length, 0);
+    assert.equal(w.store.size, 0);
+    assert.equal((await upload(call, item.id, JPEG, "image/jpeg")).status, 200);
+    assert.equal((await call(`/portfolio/${item.id}/image`)).status, 200);
+  });
+});
+
+test("failed image removal rolls the item and file back together", async () => {
+  const w = world();
+  await withServer(w, {}, async call => {
+    const item = await create(call); await upload(call, item.id);
+    w.prisma.auditEvent.create = async () => { throw new Error("private failure"); };
+    assert.equal((await call(`/users/me/portfolio/${item.id}/image`, { as: "owner", method: "DELETE" })).status, 500);
+    assert.equal((await call(`/portfolio/${item.id}/image`)).status, 200);
+    assert.equal(w.counts().files[0].deletedAt, null);
+    assert.equal(w.store.size, 1);
+  });
+});
 test("a failed upload or database write leaves no orphan record or object", async () => {
   const w = world();
   await withServer(w, {}, async call => {

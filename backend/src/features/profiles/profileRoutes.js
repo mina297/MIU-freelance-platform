@@ -6,6 +6,7 @@ const { UUID, requireRoles } = require("../../shared/authorization");
 const { writeAudit } = require("../../shared/audit");
 const { isPubliclyVisible } = require("./publicSummary");
 const { validateSettings } = require("./profileSettings");
+const { publicPolicy, publicPresence, setProfileRobots } = require("./profilePrivacy");
 const TEXT = { headline: 120, shortBio: 500, about: 5000, experience: 5000, location: 120,
   organizationName: 150, fieldOfStudy: 150, yearLabel: 80, availability: 100 };
 function validateProfile(input) {
@@ -60,6 +61,7 @@ function present(user, record, own) {
   if (settings?.privacy?.showContact === false) delete publicData.links;
   return { id: user.id, displayName: `${user.firstName} ${user.lastName}`, role: user.role,
     verified: user.verificationStatus === "APPROVED", data: own ? record?.data ?? {} : publicData,
+    ...publicPolicy({ ...user, profile: record }),
     ...(own ? { version: record?.version ?? 0, isPublic: record?.isPublic ?? false } : {}) };
 }
 function createProfileRouter({ getPrisma, allowedOrigins, secureCookies }) {
@@ -68,6 +70,7 @@ function createProfileRouter({ getPrisma, allowedOrigins, secureCookies }) {
   const transport = enforceSessionTransport(secureCookies);
   const roles = requireRoles("STUDENT", "CLIENT");
   router.get("/users/me/profile", authOriginCheck(allowedOrigins), transport, auth, roles, async (req, res) => {
+    setProfileRobots(res);
     const prisma = getPrisma();
     const user = await prisma.user.findUnique({ where: { id: req.auth.user.id }, select: accountSelect });
     const profile = await prisma.profile.findUnique({ where: { userId: req.auth.user.id } });
@@ -104,10 +107,14 @@ function createProfileRouter({ getPrisma, allowedOrigins, secureCookies }) {
   });
   router.get("/profiles/:id", async (req, res) => {
     res.set("Cache-Control", "no-store");
+    setProfileRobots(res);
     if (!UUID.test(req.params.id)) return res.status(404).json({ ok: false });
     const user = await getPrisma().user.findUnique({ where: { id: req.params.id }, select: { ...accountSelect, profile: true } });
     if (!isPubliclyVisible(user)) return res.status(404).json({ ok: false });
-    return res.json({ ok: true, profile: present(user, user.profile, false) });
+    const profile = present(user, user.profile, false);
+    profile.presence = await publicPresence(getPrisma(), user);
+    setProfileRobots(res, profile.searchIndexable);
+    return res.json({ ok: true, profile });
   });
   return router;
 }
