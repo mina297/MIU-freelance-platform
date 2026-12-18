@@ -1,12 +1,13 @@
 const assert = require("node:assert/strict");
 const { randomUUID, createHash } = require("node:crypto");
 const { once } = require("node:events");
-const { test, after } = require("node:test");
+const { test, after, beforeEach } = require("node:test");
 const { assertTestDatabase } = require("../../scripts/test-database-env");
 const { hashDemoPassword } = require("../../prisma/seed");
 const { registerUser } = require("../../src/features/auth/registerUser");
 const { verifyPassword } = require("../../src/features/auth/passwords");
-const { createApp } = require("../../src/app");
+const { createDatabaseTestApp } = require("../helpers/testApp");
+const createApp = options => createDatabaseTestApp(prisma, options);
 const { loginUser } = require("../../src/features/auth/loginUser");
 const {
   createSession, getSessionUser, revokeSession, SESSION_TTL_MS, SESSION_IDLE_MS,
@@ -18,6 +19,7 @@ const prisma = require("../../src/config/prisma");
 const rollback = new Error("Intentional test transaction rollback");
 
 after(async () => prisma.$disconnect());
+beforeEach(async () => prisma.authRateLimit.deleteMany());
 
 async function withRollback(operation, timeout = 10000) {
   await assert.rejects(

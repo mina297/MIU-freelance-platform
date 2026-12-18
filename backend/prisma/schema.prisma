@@ -116,3 +116,10 @@ model PrivateFile {
   owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   @@index([ownerId])
 }
+
+model AuthRateLimit {
+  key       String   @id
+  events    Json     @default("[]")
+  expiresAt DateTime
+  @@index([expiresAt])
+}

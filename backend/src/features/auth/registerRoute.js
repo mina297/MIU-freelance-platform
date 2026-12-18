@@ -3,10 +3,10 @@ const { validateRegistration } = require("./registrationValidation");
 const { registerUser } = require("./registerUser");
 const { authJsonRequest } = require("./authJsonRequest");
 
-function createRegistrationRouter({ getPrisma, allowedOrigins }) {
+function createRegistrationRouter({ getPrisma, allowedOrigins, authLimits }) {
   const router = express.Router();
 
-  router.post("/register", ...authJsonRequest(allowedOrigins), async (req, res) => {
+  router.post("/register", ...authJsonRequest(allowedOrigins), authLimits.middleware("registerIP"), async (req, res) => {
     // Reject malformed input before initializing any database connection.
     const validation = validateRegistration(req.body);
     if (!validation.ok) return res.status(400).json(validation);

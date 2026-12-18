@@ -1,5 +1,11 @@
 # Forgot / Reset Password security audit
 
+Later authentication-policy work is recorded in
+[AUTHENTICATION_SECURITY_POLICY](AUTHENTICATION_SECURITY_POLICY.md). It supersedes
+the old generic-200 cooldown and single-process-limiter limitations below: current
+cooldowns return generic 429/Retry-After for all identifiers and use shared
+PostgreSQL buckets. Historical audit results below remain dated snapshots.
+
 Date: 18 December 2026. Initial read-only findings were presented in chat; the user
 approved the fixes before implementation. Scope is recovery and directly related
 validation, issuance, sessions, email dispatch and tests. Existing unrelated local

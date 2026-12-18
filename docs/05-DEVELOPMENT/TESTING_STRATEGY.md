@@ -8,6 +8,22 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+Authentication policy verification (18 December): **88 backend tests**, **20 real
+PostgreSQL/HTTP integration tests**, **36 focused frontend/API/controller/language
+checks**, and **18 route/provider/registration regressions** passed (frontend groups
+overlap). Frontend lint/build passed, retaining the existing chunk-size warning.
+Tests use explicit memory adapters only for deterministic unit tests; production
+and database integration use the shared PostgreSQL bucket implementation.
+Two apps share quotas; parallel Register requests cannot exceed five admissions;
+rolling Login failures/success resets/independent IP budget and cross-IP access,
+known/unknown Forgot 429 privacy, exact token lifetime, proxy spoof rejection,
+server Retry-After parsing, duplicate suppression and Reset-only in-flight native
+disable/countdown release are covered. Test-only event aging verifies real DB
+expiry without waiting 15 minutes. The temporary database was stopped; Supabase
+was used only to apply the additive protected-table migration, not for fixtures.
+No full frontend suite, live browser acceptance or real inbox delivery is claimed.
+See [the full requirement matrix](../../AUTHENTICATION_SECURITY_POLICY.md).
+
 Branded recovery email follow-up: full backend suite passed **81/81**, with **7/7**
 focused template tests passing after the final logo file guard. Real PostgreSQL
 integration remains **17/17**, rerun after adding first-name propagation. Template
