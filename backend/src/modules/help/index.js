@@ -1,16 +1,10 @@
 /**
- * Static bilingual Help Center catalogue.
+ * Public Help Center module (Member 4, M4-01; SRS FR-V01, FR-V05).
  *
- * Member 4, Stage 1 of M4-01. Requirements: FR-V01 and FR-V05.
- * Visitors read these public articles without an account.
- * Language direction follows English (ltr) or Arabic (rtl).
- *
- * Loading this module confirms the approved source catalogue. That check does
- * not inspect a public response, so a later empty article list can still
- * succeed. This module does not start a server, query the database, or choose
- * an empty demo catalogue.
+ * A static bilingual catalogue: no database, no session, no editing. The
+ * catalogue is validated once when this module loads, so a broken entry stops
+ * the server at startup instead of failing visitors' requests.
  */
-
 const {
   HELP_LANGUAGES,
   HELP_LANGUAGE_DIRECTION,
@@ -27,19 +21,24 @@ const {
   getHelpArticleBySlug,
 } = require("./articles");
 const { validateHelpCatalogue } = require("./validateCatalogue");
+const { createHelpService } = require("./help.service");
+const { createHelpRouter } = require("./help.routes");
 
 validateHelpCatalogue();
 
+const service = createHelpService({ articles: HELP_ARTICLES, categories: HELP_CATEGORIES });
+
 module.exports = {
+  service,
+  router: createHelpRouter(service),
+
   HELP_LANGUAGES,
   HELP_LANGUAGE_DIRECTION,
   HELP_TRANSLATION_STATUS,
-
   HELP_CATEGORIES,
   HELP_ARTICLE_IDS,
   HELP_ARTICLES,
   HELP_TAG_LABELS,
-
   localizedText,
   readLocalizedText,
   getHelpCategoryById,

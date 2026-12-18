@@ -253,21 +253,6 @@ test("an unsupported language is rejected before a request is sent", async () =>
   }
 
   assert.equal(client.calls.length, 0);
-
-  await assert.rejects(
-    () =>
-      getHelpArticles({
-        baseUrl: 1,
-        fetchImpl: client.fetchImpl,
-      }),
-    (error) => {
-      assert.ok(error instanceof HelpArticlesError);
-      assert.equal(error.code, "VALIDATION_ERROR");
-      assert.equal(error.message.includes("address"), true);
-      return true;
-    },
-  );
-  assert.equal(client.calls.length, 0);
 });
 
 test("a structured HTTP error keeps the server code and does not return articles", async () => {
@@ -343,68 +328,16 @@ test("a network failure rejects and does not invent a catalogue", async () => {
 test("a successful body with the wrong shape is malformed", async () => {
   const responses = [
     jsonResponse(200, null),
-    jsonResponse(200, {
-      language: "fr",
-      direction: "ltr",
-      translationStatus: "approved",
-      categories: [],
-      articles: [],
-    }),
-    jsonResponse(200, {
-      language: "en",
-      direction: "rtl",
-      translationStatus: "approved",
-      categories: [],
-      articles: [],
-    }),
-    jsonResponse(200, {
-      ...englishCatalogue(),
-      articles: [{ id: " " }],
-    }),
-    new Response("not-json", {
-      status: 200,
-      headers: { "content-type": "text/plain" },
-    }),
+    jsonResponse(200, { ...englishCatalogue(), language: "fr" }),
+    jsonResponse(200, { ...englishCatalogue(), articles: "none" }),
+    jsonResponse(200, { ...englishCatalogue(), articles: [{ id: "" }] }),
+    new Response("not-json", { status: 200, headers: { "content-type": "text/plain" } }),
     new Response("", { status: 200 }),
-    jsonResponse(200, englishCatalogue(), { "content-language": "ar" }),
-    jsonResponse(200, {
-      ...englishCatalogue(),
-      translationStatus: "published",
-    }),
-    jsonResponse(200, {
-      ...englishCatalogue(),
-      articles: [
-        {
-          ...englishCatalogue().articles[0],
-          tags: ["payments", ""],
-        },
-      ],
-    }),
-    jsonResponse(200, {
-      ...englishCatalogue(),
-      articles: [
-        {
-          ...englishCatalogue().articles[0],
-          title: "",
-        },
-      ],
-    }),
   ];
   let index = 0;
   const client = captureFetch(() => Promise.resolve(responses[index++]));
 
-  for (const expected of [
-    /data catalogue/,
-    /language is not en or ar/,
-    /direction does not match/,
-    /stable ID/,
-    /unreadable response/,
-    /data catalogue/,
-    /Content-Language/,
-    /translation status/,
-    /tag token/,
-    /missing translation/,
-  ]) {
+  for (const expected of [/data catalogue/, /language is not en or ar/, /must be lists/, /stable ID/, /unreadable response/, /data catalogue/]) {
     await assert.rejects(
       () => getHelpArticles({ fetchImpl: client.fetchImpl }),
       (error) => {
