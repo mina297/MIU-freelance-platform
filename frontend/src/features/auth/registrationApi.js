@@ -1,4 +1,4 @@
-import { validateRegistration, normalizeEmail } from "./mockAuth.js";
+import { validateRegistration, normalizeEmail } from "./validation.js";
 
 export const API_REGISTRATION_COUNTRIES = Object.freeze(["Egypt"]);
 export const REGISTRATION_NOTICE =

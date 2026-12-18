@@ -73,7 +73,7 @@ test("session resolution refreshes activity conditionally and returns only safe 
   assert.equal(result.passwordHash, undefined);
   assert.equal(result.token, undefined);
   assert.equal(update.where.revokedAt, null);
-  assert.deepEqual(update.where.user, { is: { accountStatus: "ACTIVE" } });
+  assert.deepEqual(update.where.user, { is: { accountStatus: "ACTIVE", credentialVersion: 0 } });
   assert.deepEqual(Object.keys(update.data), ["lastSeenAt"]);
   assert.equal(await getSessionUser(token, { session: {
     findUnique: async () => activeSession(), updateMany: async () => ({ count: 0 }),

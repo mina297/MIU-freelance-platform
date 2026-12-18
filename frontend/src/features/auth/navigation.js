@@ -1,6 +1,18 @@
 import { matchPath } from "react-router-dom";
 import { getRouteAccess, ROLES } from "./session.js";
-import { getLoginDestination as getWorkspacePath } from "./localAuthStore.js";
+const committeePaths = {
+  [ROLES.VERIFICATION]: "verification",
+  [ROLES.MARKETPLACE]: "marketplace",
+  [ROLES.FINANCE]: "finance",
+  [ROLES.SUPPORT]: "support",
+  [ROLES.AI_QUALITY]: "ai-quality",
+};
+function getWorkspacePath(user) {
+  if (user.role === ROLES.SUPER_ADMIN) return "/admin";
+  return committeePaths[user.role]
+    ? `/committee/${committeePaths[user.role]}`
+    : `/${user.role}/dashboard`;
+}
 
 export function getRegistrationDestination(user) {
   return [ROLES.STUDENT, ROLES.CLIENT].includes(user.role) ? "/profile" : "/";

@@ -10,7 +10,27 @@ through the configured Express backend, then automatically signs in and opens
 `/profile` after confirming the HttpOnly cookie session. Account creation and Login
 use separate existing endpoints; credentials never enter browser storage. If
 automatic sign-in fails after creation, a saved-account confirmation offers manual
-Sign in without retrying registration. Google registration remains a separate preview.
+Sign in without retrying registration. Google preview account creation is disabled.
+
+## Remote accounts and profiles — Task 2 completion, 18 December 2026
+
+Active account/profile routes no longer load browser accounts, mock identities or
+saved profile edits. The provider removes the four legacy account/profile keys
+from local/session storage on mount without importing their contents. Language,
+appearance and other modules' demos are unaffected. Old preview helpers remain
+isolated from the routed account/profile source.
+
+Profiles now load/save through Express and Supabase, start empty/private, and
+publish only by explicit owner choice. `/profile/edit` edits safe text, skills,
+languages, HTTPS links and EGP rate; stale saves require reload. The security link
+opens password change, active-session count and all-session sign-out. Profile
+photos/portfolio uploads and other old demo settings are not presented as working
+remote features; they require later module/storage integration.
+
+Forgot/reset-password use backend single-use email links; no token means no reset
+form. See [Resend setup](../docs/05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md).
+The [Task 2 handover](../docs/07-HANDOVER/MEMBER1_BACKEND_TASK2.md) supersedes earlier
+statements below that recovery/profile stores are still local or unavailable.
 
 Start the backend on its default port 3099 and restart Vite after pulling the proxy
 config. From the repository root, use separate terminals:

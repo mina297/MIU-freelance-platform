@@ -12,18 +12,21 @@ function tokenHash(token) {
 }
 
 // Internal only: call after successful credential verification, never from a user ID request.
-async function createSession(userId, prisma) {
+async function createSession(userId, prisma, expectedVersion) {
   if (typeof userId !== "string" || !userId) return null;
   const user = await prisma.user.findUnique({
-    where: { id: userId }, select: { id: true, accountStatus: true },
+    where: { id: userId }, select: { id: true, accountStatus: true, credentialVersion: true },
   });
   if (!user || user.accountStatus !== "ACTIVE") return null;
+  const credentialVersion = user.credentialVersion ?? 0;
+  if (expectedVersion !== undefined && credentialVersion !== expectedVersion) return null;
 
   const token = randomBytes(32).toString("hex");
   const now = new Date();
   const saved = await prisma.session.create({
     data: {
       userId: user.id,
+      credentialVersion,
       tokenHash: tokenHash(token),
       lastSeenAt: now,
       expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
@@ -41,13 +44,15 @@ async function getSessionUser(token, prisma) {
     where: { tokenHash: hash },
     select: {
       id: true, expiresAt: true, lastSeenAt: true, revokedAt: true,
-      user: { select: ACCOUNT_FIELDS },
+      credentialVersion: true,
+      user: { select: { ...ACCOUNT_FIELDS, credentialVersion: true } },
     },
   });
   const now = new Date();
   const idleCutoff = new Date(now.getTime() - SESSION_IDLE_MS);
   if (!session || session.revokedAt || session.expiresAt <= now ||
-      session.lastSeenAt <= idleCutoff || session.user.accountStatus !== "ACTIVE") {
+      session.lastSeenAt <= idleCutoff || session.user.accountStatus !== "ACTIVE" ||
+      (session.credentialVersion ?? 0) !== (session.user.credentialVersion ?? 0)) {
     return null;
   }
 
@@ -55,7 +60,8 @@ async function getSessionUser(token, prisma) {
   const touched = await prisma.session.updateMany({
     where: {
       id: session.id, revokedAt: null, expiresAt: { gt: now },
-      lastSeenAt: { gt: idleCutoff }, user: { is: { accountStatus: "ACTIVE" } },
+      lastSeenAt: { gt: idleCutoff },
+      user: { is: { accountStatus: "ACTIVE", credentialVersion: session.credentialVersion ?? 0 } },
     },
     data: { lastSeenAt: now },
   });

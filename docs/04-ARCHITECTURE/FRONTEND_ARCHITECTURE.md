@@ -8,6 +8,23 @@ tags: [MIU, React, frontend]
 
 # MIU Freelance Platform — Frontend Architecture
 
+### Remote account/profile sources — Task 2 completion, 18 December 2026
+
+AuthProvider no longer imports localAuthStore, mock users, preview registration or
+local profile/preference reconstruction. It uses one serverSession source; shared
+pure validators live in auth/validation.js. Explicit demo sessions/Google creation
+are unavailable. A removal-only helper deletes legacy account/profile browser keys
+on mount without reading or migrating identities/credentials.
+
+Member5's active route wrappers now mount RemoteProfilePage and load real owner or
+published profiles through the backend. The text editor uses allowlisted fields,
+server ownership and optimistic versions; empty/error/loading states have no local
+fallback. Old standalone preview components and consuming modules are not silently
+rewired to fake production records. Non-integrated settings report unavailable.
+Recovery/security use securityApi with cookies, timeouts and safe errors; reset
+secrets exist only in component memory after removing the email URL fragment.
+See [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md) for remaining boundaries.
+
 ### Server Login and session integration — 18 December 2026
 
 Part 11 update: AuthProvider.register now composes the unchanged registration API

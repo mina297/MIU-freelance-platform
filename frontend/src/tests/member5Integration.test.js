@@ -86,13 +86,14 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       assert.equal((html.match(/<h1\b/g) ?? []).length, 1, path);
       assert.doesNotMatch(html, /routing placeholder only/);
     }
-    assert.match(render("/students/student_001"), /Salma Farid/);
+    assert.match(render("/students/student_001"), /Loading profile/);
+    assert.doesNotMatch(render("/students/student_001"), /Salma Farid/);
     assert.doesNotMatch(
       render("/students/student_001?tab=reviews"),
       />Leave a review<\/button>|Nour El-Sayed/,
     );
-    assert.match(render("/clients/client_001"), /Nile Studio/);
-    assert.match(render("/profile/edit", student), /Update your details, skills and links/);
+    assert.doesNotMatch(render("/clients/client_001"), /Nile Studio/);
+    assert.match(render("/profile/edit", student), /Loading profile/);
     assert.match(
       wrap(
         React.createElement(ProfileEdit, {
@@ -107,7 +108,7 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       render("/students/student_001?tab=portfolio", student),
       />Add portfolio item<\/button>/,
     );
-    assert.match(
+    assert.doesNotMatch(
       render("/students/student_002?tab=portfolio", student),
       /Add portfolio item/,
     );
@@ -163,7 +164,8 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       false,
     );
     const profile = render("/students/student_002?tab=reviews");
-    assert.match(profile, /&lt;script&gt;Fictional review/);
+    assert.match(profile, /Loading profile/);
+    assert.doesNotMatch(profile, /Fictional review/);
     assert.doesNotMatch(profile, /<script>Fictional review/);
     assert.equal(
       getStudentProfileById("student_002").profile.ratingSummary.count,
