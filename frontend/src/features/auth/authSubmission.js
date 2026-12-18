@@ -8,6 +8,7 @@ export function createAuthSubmission({
   now = Date.now,
   schedule = setTimeout,
   cancel = clearTimeout,
+  successCooldownSeconds = 0,
 } = {}) {
   let state = { pending: false, errors: {}, message: "", remainingSeconds: 0 };
   let deadline = 0;
@@ -59,6 +60,8 @@ export function createAuthSubmission({
       )
         deadline =
           now() + Math.max(1, Math.min(86400, result.retryAfterSeconds)) * 1000;
+      if (result.ok === true && successCooldownSeconds > 0)
+        deadline = now() + successCooldownSeconds * 1000;
       publish({
         pending: false,
         errors: result.errors ?? {},

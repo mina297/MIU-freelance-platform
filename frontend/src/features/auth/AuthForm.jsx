@@ -30,6 +30,7 @@ export default function AuthForm({
   pendingLabel = "Please wait…",
   disableWhileSubmitting = false,
   submissionController,
+  successCooldownSeconds = 0,
   notice = "Local demo · Accounts stay in this browser until site data is cleared. Sign in again after refresh. Use test details only.",
 }) {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ export default function AuthForm({
   const id = useId();
   const [values, setValues] = useState(initialValues);
   const [submission] = useState(
-    () => submissionController ?? createAuthSubmission(),
+    () => submissionController ?? createAuthSubmission({ successCooldownSeconds }),
   );
   const feedback = useSyncExternalStore(
     submission.subscribe,
