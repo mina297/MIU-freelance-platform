@@ -18,7 +18,7 @@
 }
 .admin-center
   :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--theme-focus, #2563eb);
+  outline: 3px solid var(--theme-focus, #000000);
   outline-offset: 3px;
 }
 .ac-sidebar {
@@ -592,7 +592,7 @@
   outline: 0;
 }
 .ac-global-search:focus-within {
-  outline: 3px solid var(--theme-focus, #2563eb);
+  outline: 3px solid var(--theme-focus, #000000);
   outline-offset: 3px;
 }
 .ac-search-results,
