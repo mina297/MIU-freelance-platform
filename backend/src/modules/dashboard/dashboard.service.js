@@ -8,6 +8,7 @@ const STATUSES = {
   service: ["DRAFT", "PUBLISHED", "PAUSED"],
   role: ["STUDENT", "CLIENT", "ADMIN", "COMMITTEE"],
   accountStatus: ["ACTIVE", "SUSPENDED", "BANNED", "DEACTIVATED"],
+  caseStatus: ["OPEN", "ASSIGNED", "ESCALATED", "RESOLVED"],
   committee: ["VERIFICATION", "MARKETPLACE_OPERATIONS", "FINANCE", "SUPPORT_DISPUTES", "AI_QUALITY"],
   verificationStatus: ["PENDING", "APPROVED", "REJECTED", "RESUBMISSION_REQUESTED", "ESCALATED"],
 };
@@ -92,7 +93,7 @@ function createDashboardService({ prisma, now = () => new Date() }) {
 
     // Aggregate counts only: no user lists, emails or evidence.
     async adminSummary() {
-      const [roles, accounts, verification, projectRows, proposalRows, serviceRows, committeeRows, auditTotal, recentAudit, ledgerRows, escrowRows] = await Promise.all([
+      const [roles, accounts, verification, projectRows, proposalRows, serviceRows, committeeRows, auditTotal, recentAudit, ledgerRows, escrowRows, caseRows] = await Promise.all([
         group("user", "role"),
         group("user", "accountStatus"),
         group("user", "verificationStatus"),
@@ -108,7 +109,9 @@ function createDashboardService({ prisma, now = () => new Date() }) {
         }),
         money("paymentTransaction", "status"),
         money("escrowRecord", "status"),
+        group("reviewCase", "status"),
       ]);
+      const cases = countsBy(caseRows, "status", STATUSES.caseStatus);
       const ledger = sumsBy(ledgerRows, "status");
       const escrow = sumsBy(escrowRows, "status");
       const committees = countsBy(committeeRows, "committee", STATUSES.committee);
@@ -129,6 +132,7 @@ function createDashboardService({ prisma, now = () => new Date() }) {
         services: { total: total(services), byStatus: services },
         committeeAccounts: { total: total(committees), byCommittee: committees },
         audit: { total: auditTotal, recent: recentAudit },
+        cases: { total: total(cases), byStatus: cases },
         finance: {
           completedTransactions: ledger.COMPLETED?.count ?? 0,
           failedTransactions: ledger.FAILED?.count ?? 0,
