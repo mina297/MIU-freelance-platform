@@ -1,131 +1,39 @@
-/**
- * Help Center presentation choices that are not article text.
- * Titles, summaries, and paragraphs stay on the API response.
- * These helpers choose a dictionary sentence, a tag label, or a
- * pluralized count. Arabic wording here is the same unapproved draft
- * as helpMessages.js. It does not mark Arabic articles as approved.
- */
-
+// Help Center wording that is not article text. The Arabic forms are the same
+// unapproved draft as helpMessages.js.
 import { localeFor } from "../../i18n/locale.js";
 
 const PLURAL_CATEGORIES = ["zero", "one", "two", "few", "many", "other"];
 
-/**
- * Arabic plural forms, in PluralRules order.
- * zero, one, two, few, many, other.
- * Masculine nouns take "واحد", matching the shared count helper's
- * non-service forms. The words are a draft, not an approved translation.
- */
-const COUNTED_FORMS = {
+// Arabic forms in PluralRules order (zero, one, two, few, many, other).
+const ARABIC_FORMS = {
   article: ["مقالات", "مقال", "مقالان", "مقالات", "مقالًا", "مقال"],
-  faq: [
-    "أسئلة شائعة",
-    "سؤال شائع",
-    "سؤالان شائعان",
-    "أسئلة شائعة",
-    "سؤالًا شائعًا",
-    "سؤال شائع",
-  ],
+  faq: ["أسئلة شائعة", "سؤال شائع", "سؤالان شائعان", "أسئلة شائعة", "سؤالًا شائعًا", "سؤال شائع"],
 };
+const ENGLISH_FORMS = { article: { one: "article", other: "articles" }, faq: { one: "FAQ", other: "FAQs" } };
 
-const ENGLISH_FORMS = {
-  article: { one: "article", other: "articles" },
-  faq: { one: "FAQ", other: "FAQs" },
-};
-
-/**
- * Why a ready catalogue is showing no articles.
- * An empty API list is `catalogue`, including when a query is typed,
- * because there is nothing to search. A query against a non-empty list
- * is `search`. A blank query inside one category is `category`.
- *
- * @param {{
- *   catalogueCount: number,
- *   query?: string | null,
- *   categoryId?: string,
- * }} selection
- * @returns {"catalogue" | "search" | "category"}
- */
-export function helpArticleEmptyKind({
-  catalogueCount,
-  query = "",
-  categoryId = "all",
-}) {
-  if (catalogueCount === 0) {
-    return "catalogue";
-  }
-
-  // A typed query is a search miss even when a category is also selected.
-  if (String(query ?? "").trim() !== "") {
-    return "search";
-  }
-
-  if (categoryId !== "all") {
-    return "category";
-  }
-
-  return "catalogue";
+/** Why a ready catalogue shows no articles: an empty catalogue, a search miss, or an empty category. */
+export function helpArticleEmptyKind({ catalogueCount, query = "", categoryId = "all" }) {
+  if (catalogueCount === 0) return "catalogue";
+  if (String(query ?? "").trim() !== "") return "search";
+  return categoryId !== "all" ? "category" : "catalogue";
 }
 
-/**
- * Visible label for one API tag token.
- * The token is not rewritten and remains the list key. The dictionary
- * supplies the label. A token with no entry stays visible as the token.
- *
- * @param {unknown} tag Token from the public article, such as "payments".
- * @param {(key: string, values?: object) => string} translateText Language provider t().
- * @returns {string}
- */
+/** Display label for a tag token; the token itself when the dictionary has no entry. */
 export function helpTagLabel(tag, translateText) {
-  if (typeof tag !== "string" || tag.trim() === "") {
-    return "";
-  }
-
+  if (typeof tag !== "string" || !tag.trim()) return "";
   const label = translateText(tag);
-
-  if (typeof label !== "string" || label.trim() === "") {
-    return tag;
-  }
-
-  return label;
+  return typeof label === "string" && label.trim() ? label : tag;
 }
 
-/**
- * Pluralized article or FAQ count for the result line.
- * English uses one and other. Arabic uses the six ar-EG categories
- * and Eastern Arabic digits. The returned phrase is inserted into a
- * dictionary sentence. It is not itself a second translation of the article.
- *
- * @param {string} language Provider language, "en" or "ar".
- * @param {"article" | "faq"} kind Which noun to count.
- * @param {number} count Visible result count. Zero is a real count.
- * @returns {string}
- */
+/** "3 articles" / Arabic plural forms with Arabic-Indic digits. */
 export function helpCountedLabel(language, kind, count) {
-  const forms = COUNTED_FORMS[kind];
-  const english = ENGLISH_FORMS[kind];
   const number = new Intl.NumberFormat(localeFor(language)).format(count);
-
-  if (language !== "ar" || !forms) {
-    const label = count === 1 ? english.one : english.other;
-
-    return `${number} ${label}`;
-  }
-
+  const forms = ARABIC_FORMS[kind];
+  if (language !== "ar" || !forms) return `${number} ${count === 1 ? ENGLISH_FORMS[kind].one : ENGLISH_FORMS[kind].other}`;
   const category = new Intl.PluralRules("ar-EG").select(count);
   const form = forms[PLURAL_CATEGORIES.indexOf(category)];
-
-  if (category === "zero") {
-    return `لا توجد ${form}`;
-  }
-
-  if (category === "one") {
-    return `${form} واحد`;
-  }
-
-  if (category === "two") {
-    return form;
-  }
-
+  if (category === "zero") return `لا توجد ${form}`;
+  if (category === "one") return `${form} واحد`;
+  if (category === "two") return form;
   return `${number} ${form}`;
 }
