@@ -53,6 +53,7 @@ model User {
   services           Service[]
   committeeAccount   CommitteeAccount?
   auditEvents        AuditEvent[]
+  assignedCases      ReviewCase[]       @relation("CaseAssignee")
   ordersAsClient     Order[]            @relation("OrderClient")
   ordersAsStudent    Order[]            @relation("OrderStudent")
   createdAt          DateTime           @default(now())
@@ -383,4 +384,60 @@ model ProviderEvent {
   receivedAt      DateTime @default(now())
 
   @@index([paymentId])
+}
+
+// ---------------------------------------------------------------------------
+// Committee case review (Member 3): the shared case assignment and escalation used by
+// Finance now and by Support and AI/Quality next. A case points at its subject by type
+// and id; it never copies evidence or personal data.
+// ---------------------------------------------------------------------------
+
+enum CaseStatus {
+  OPEN
+  ASSIGNED
+  ESCALATED
+  RESOLVED
+}
+
+// Only the Super Admin assigns. A reviewer sees only cases assigned to them within their
+// own committee. dedupeKey lets the system open a case for an exception exactly once.
+model ReviewCase {
+  id               String            @id @default(uuid()) @db.Uuid
+  committee        CommitteeType
+  subjectType      String
+  subjectId        String
+  summary          String
+  status           CaseStatus        @default(OPEN)
+  assigneeId       String?           @db.Uuid
+  assignee         User?             @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  escalationReason String?
+  escalatedAt      DateTime?
+  outcome          String?
+  decisionReason   String?
+  decidedById      String?           @db.Uuid
+  resolvedAt       DateTime?
+  dedupeKey        String?
+  createdById      String?           @db.Uuid
+  events           ReviewCaseEvent[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([committee, dedupeKey])
+  @@index([committee, status])
+  @@index([assigneeId, status])
+}
+
+// Status history. actorId is null when the system opened the case.
+model ReviewCaseEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  caseId     String      @db.Uuid
+  reviewCase ReviewCase  @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  actorId    String?     @db.Uuid
+  action     String
+  fromStatus CaseStatus?
+  toStatus   CaseStatus
+  reason     String?
+  createdAt  DateTime    @default(now())
+
+  @@index([caseId, createdAt])
 }
