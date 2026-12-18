@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useLanguage } from "../i18n/LanguageContext.js";
 import {
   Link,
+  Navigate,
   Route,
   Routes,
   useNavigate,
@@ -66,9 +67,8 @@ import TermsPage from "../features/public/TermsPage.jsx";
 import PrivacyPage from "../features/public/PrivacyPage.jsx";
 import LoadingDemoPage from "../features/public/LoadingDemoPage.jsx";
 import ErrorDemoPage from "../features/public/ErrorDemoPage.jsx";
-import CheckoutPage from "../features/checkout/CheckoutPage.jsx";
-import EscrowPage from "../features/escrow/EscrowPage.jsx";
-import ClientPaymentsDashboard from "../features/dashboards/ClientPaymentsDashboard.jsx";
+import PaymentsPage from "../features/payments/PaymentsPage.jsx";
+import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
 
 const layouts = {
   onboarding: <Outlet />,
@@ -115,11 +115,8 @@ const featurePages = {
   "/profile/setup": <ProfileSetupPage />,
   "/SuperAdmin": <SuperAdminDashboard />,
   "/admin": <SuperAdminDashboard />,
-  "/Checkout": <CheckoutPage />,
-  "/checkout/:orderId": <CheckoutPage />,
-  "/escrow/:orderId": <EscrowPage />,
-  "/client/payments/overview": <ClientPaymentsDashboard />,
-  "/client/payments": <ClientPaymentsDashboard />,
+  "/payments": <PaymentsPage />,
+  "/payments/:orderId": <PaymentDetailPage />,
   "/client/dashboard": <ClientDashboard />,
   "/student/dashboard": <StudentDashboard />,
   "/students/:studentId": <StudentProfileRoute />,
@@ -173,6 +170,13 @@ const featurePages = {
   "/forgot-password": <ForgotPasswordPage />,
   "/reset-password": <ResetPasswordPage />,
 };
+
+// Old checkout / escrow / client-payments addresses now lead to the one Payments & escrow page.
+function LegacyOrderPaymentRedirect() {
+  const { orderId } = useParams();
+  return <Navigate replace to={`/payments/${encodeURIComponent(orderId)}`} />;
+}
+const LEGACY_PAYMENT_PATHS = ["/client/payments", "/client/payments/overview", "/Checkout", "/checkout"];
 
 function RouteRecovery({ path }) {
   const { t } = useLanguage();
@@ -235,6 +239,12 @@ export default function AppRouter() {
               />
             ))}
         </Route>
+      ))}
+      {LEGACY_PAYMENT_PATHS.map((path) => (
+        <Route key={path} path={path} element={<Navigate replace to="/payments" />} />
+      ))}
+      {["/checkout/:orderId", "/escrow/:orderId"].map((path) => (
+        <Route key={path} path={path} element={<LegacyOrderPaymentRedirect />} />
       ))}
     </Routes></ApplicationNavigation></NavigationProvider>
   );

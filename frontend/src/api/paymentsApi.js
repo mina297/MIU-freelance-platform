@@ -1,5 +1,6 @@
 // Payments and escrow (sandbox: the server simulates the provider, no real money moves).
 import { parseEscrow } from "../features/escrow/escrowModel.js";
+import { parseEscrowRow } from "../features/payments/paymentsModel.js";
 import { apiRequest, newIdempotencyKey, withQuery } from "./apiClient.js";
 
 const id = (value) => encodeURIComponent(String(value ?? "").trim());
@@ -45,3 +46,22 @@ export const listEscrows = (params, options) => apiRequest(withQuery("/admin/esc
 /** Super Admin: decides a disputed escrow, decision is RELEASE or REFUND. */
 export const resolveEscrow = (orderId, { decision, reason }, options) =>
   apiRequest(`/admin/escrows/${id(orderId)}/resolve`, { ...options, method: "POST", json: { decision, reason } });
+
+const UNUSABLE = { ok: false, status: 0, reason: "unavailable", code: null, message: null, details: [] };
+
+/** The signed-in client's or student's own orders with where their money stands. */
+export async function listMyEscrows(params, options) {
+  const result = await apiRequest(withQuery("/escrows", params), options);
+  if (!result.ok) return result;
+  const rows = Array.isArray(result.data) ? result.data.map(parseEscrowRow) : null;
+  if (!rows || rows.includes(null) || !result.meta) return UNUSABLE;
+  return { ok: true, rows, meta: result.meta };
+}
+
+/** Client summary cards (paid, held, released, refunded) from the client dashboard. */
+export async function getClientPaymentTotals(options) {
+  const result = await apiRequest("/client/dashboard", options);
+  if (!result.ok) return result;
+  const totals = result.data?.payments;
+  return totals && typeof totals === "object" ? { ok: true, totals } : UNUSABLE;
+}

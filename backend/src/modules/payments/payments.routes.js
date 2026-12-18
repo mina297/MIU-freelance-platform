@@ -24,6 +24,7 @@ function createPaymentsRouter(service, escrow) {
   router.get("/transactions", ...anyParty, async (req, res) => res.status(200).json(await service.listTransactions(req.user, req.query)));
 
   // Escrow of one order and what happens to its money after funding.
+  router.get("/escrows", ...participant, async (req, res) => res.status(200).json(await escrow.listMine(req.user, req.query)));
   router.get("/orders/:id/escrow", ...anyParty, send(200, (req) => escrow.view(req.user, req.params.id)));
   router.post("/orders/:id/escrow/cancel", ...client, send(200, (req) => escrow.cancel(req.user, req.params.id)));
   router.post("/orders/:id/escrow/dispute", ...participant, send(200, (req) => escrow.dispute(req.user, req.params.id, req.body)));
