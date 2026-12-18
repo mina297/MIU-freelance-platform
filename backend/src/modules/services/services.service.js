@@ -160,6 +160,15 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       return serialize(current);
     },
 
+    // Narrow read API for the quotes and orders modules, which never query service tables.
+    // Returns the stored terms (piastres) of a PUBLISHED service with its active packages
+    // and extras, or null when it is missing, malformed, a draft or paused.
+    async getQuotableService(id) {
+      if (!UUID.test(id)) return null;
+      const service = await prisma.service.findUnique({ where: { id }, include: INCLUDE });
+      return service && service.status === "PUBLISHED" ? service : null;
+    },
+
     // Only published listings are public; the owner may also see drafts and paused ones.
     async getService(id, viewer) {
       if (!UUID.test(id)) throw notFound();
