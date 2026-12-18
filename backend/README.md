@@ -819,3 +819,43 @@ real session-cookie login path, the file/profile modules, and real browser reque
 not part of it. Taxonomy is not seeded on the database (0 categories), so the public
 catalogue is empty until the taxonomy seed is run. A completed order still holds its
 escrow (`releasedEGP` stays 0), by design until the release rules are decided.
+
+## Reviews API (client to student)
+
+Branch `feat/m2-reviews-api` adds the `Review` table with migration
+`20261218210000_add_reviews` (SRS FR-C14, BR-11, PR-04; NFR-13, NFR-14):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/orders/:id/review` | The order's client | Rate the student: `rating` (whole number 1 to 5, required) and `comment` (optional text up to 2000 characters). 201. |
+| `GET /api/v1/orders/:id/review` | Client or student of the order | Read the order's review (404 if none yet). |
+| `GET /api/v1/students/:id/reviews` | Public | A student's published reviews (`page`, `pageSize` up to 50), newest first, with `summary`: `count`, `averageRating` (two decimals, `null` when none) and a 1 to 5 `breakdown`. |
+
+**Rules.** Only the client of a `COMPLETED` order can review it, once. Orders that are
+unpaid, in progress, delivered, in revision or cancelled return 409
+`ORDER_NOT_COMPLETED`; a second review (including a double click or parallel requests)
+returns 409 `ALREADY_REVIEWED` because `orderId` is unique. The reviewer, student, order
+and status are taken from the order and session, never the body. Strangers get the same
+404 as a missing order; the student gets 403 on the write. Public reads show the reviewer
+only as first name and last initial (for example "Mina Z."), never an id or email. The
+rating range is also enforced by a database CHECK constraint, so no code path can store
+an invalid rating.
+
+**`HIDDEN` status.** Reviews have `PUBLISHED` or `HIDDEN`. Nothing sets `HIDDEN` yet:
+hiding and restoring belong to Marketplace Operations (FR-MO03, a later branch). Hidden
+reviews are excluded from lists and from the summary.
+
+**Not included (deliberately):**
+- **Editing or deleting a review**, and any edit window (undecided: "Can users edit a
+  published review, and for how long?").
+- **Student-to-client reviews** (FR-S13: direction and eligibility need approval).
+- **Student replies**, review reporting and moderation actions.
+- **Writing the rating onto profiles.** Profiles are M1/M5's; they can read the summary
+  endpoint.
+- **A verification gate** (undecided, like the other modules).
+
+**Verified:** `prisma validate`, client generation, an offline-generated migration, and
+database-free unit tests (15 new: eligibility by status, validation, one review per order
+even in parallel, wrong-side and stranger access, hidden reviews, summary maths, privacy
+of the reviewer name, HTTP access). **Unverified until applied to the real database:** the
+migration itself (including the CHECK constraint and unique index), and live endpoints.
