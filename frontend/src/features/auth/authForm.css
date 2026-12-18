@@ -305,6 +305,11 @@
   background: var(--theme-accent-surface, var(--brand-red-tint, #fdf2f3));
   font-size: 13px;
 }
+.auth-registration-success > p {
+  margin-block: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .auth-submit {
   min-height: 50px;
   width: 100%;

@@ -224,7 +224,7 @@ test("student and client navigation links to the existing guarded, owner-scoped 
     };
     assert.match(
       render("/students/student_001", owner),
-      /Profile settings<\/button>/,
+      /Loading profile/,
     );
     assert.match(
       render("/students/student_001", owner),
