@@ -1,8 +1,10 @@
 /**
  * View rules for a Help Center catalogue that is already in one language.
- * The text is the API text. It is not translated again, and fixture
- * articles are not consulted. Slugs and IDs are navigation keys, so
- * search does not match them.
+ * Titles, summaries, and paragraphs stay as the API sent them.
+ * A tag token stays on the article. Its display label may also be
+ * searched, and that label is not written back onto the token.
+ * Fixture articles are not consulted. Slugs and IDs are navigation
+ * keys, so search does not match them.
  */
 
 /**
@@ -23,9 +25,17 @@
  * }>} articles Catalogue articles for the current language.
  * @param {string | null} [query] Search text. Blank or null shows the category.
  * @param {string} [categoryId] Category ID, or "all".
+ * @param {(tag: string) => string} [tagLabel]
+ *   Display label for one API token. Omit it to search tokens only.
+ *   The label is not stored on the article.
  * @returns {typeof articles}
  */
-export function filterHelpArticles(articles, query = "", categoryId = "all") {
+export function filterHelpArticles(
+  articles,
+  query = "",
+  categoryId = "all",
+  tagLabel,
+) {
   // Null and surrounding spaces are an empty search, not the word "null".
   const normalized = String(query ?? "")
     .trim()
@@ -42,11 +52,18 @@ export function filterHelpArticles(articles, query = "", categoryId = "all") {
     }
 
     // Slug and id stay out of the haystack. They are route keys, not article copy.
+    // The token remains. The label is extra search text and is not saved.
+    const tags = article.tags ?? [];
+    const labels =
+      typeof tagLabel === "function"
+        ? tags.map((tag) => tagLabel(tag))
+        : [];
     const haystack = [
       article.title,
       article.summary,
       ...(article.body ?? []),
-      ...(article.tags ?? []),
+      ...tags,
+      ...labels,
     ]
       .filter((part) => typeof part === "string")
       .join(" ")
