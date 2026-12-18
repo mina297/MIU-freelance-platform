@@ -1,4 +1,13 @@
 import { securityRequest } from "../../auth/securityApi.js";
+import {
+  profileCache,
+  profileKey,
+  profileAccountId,
+  profileSessionGeneration,
+  beginProfilePreview,
+  endProfilePreview,
+  getProfilePreview,
+} from "./profileCache.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,7 +46,12 @@ function linkRecord(url, index) {
   return {
     id: `link-${index}`,
     type,
-    label: type === "github" ? "GitHub" : type === "linkedin" ? "LinkedIn" : "Website",
+    label:
+      type === "github"
+        ? "GitHub"
+        : type === "linkedin"
+          ? "LinkedIn"
+          : "Website",
     urlDisplay: url.replace(/^https:\/\//, ""),
     href: url,
   };
@@ -62,7 +76,7 @@ export function toViewProfile(remote) {
     experience: text(data.experience),
     location: text(data.location),
     verified: remote.verified === true,
-    profileImage: null,
+    profileImage: `/api/v1/profiles/${encodeURIComponent(remote.id)}/image?v=${remote.version ?? 0}-${revision}`,
     profileImageAlt: "",
     links: list(data.links).map(linkRecord),
     ...(isStudent
@@ -79,7 +93,10 @@ export function toViewProfile(remote) {
           portfolioItemIds: [],
           completedProjectIds: [],
         }
-      : { organizationName: text(data.organizationName), projectHistoryIds: [] }),
+      : {
+          organizationName: text(data.organizationName),
+          projectHistoryIds: [],
+        }),
   };
 }
 
@@ -95,16 +112,51 @@ export function toStudentProfileData(remote) {
 
 /** Loads the signed-in account's own profile (includes version and isPublic). */
 export async function fetchOwnServerProfile() {
-  const own = await securityRequest("/users/me/profile");
+  const own = await fetchProfileResult(profileAccountId(), true);
   return own?.ok ? own.profile : null;
 }
 
 /** Loads a server-stored student profile (own profile first, then public). */
-export async function fetchStudentProfile(id) {
-  const own = await fetchOwnServerProfile();
-  if (own?.id === id) return own;
-  const visible = await securityRequest(`/profiles/${encodeURIComponent(id)}`);
-  return visible?.ok ? visible.profile : null;
+export function getCachedProfile(id, own = false) {
+  if (own && id !== profileAccountId()) return null;
+  return (
+    (own ? getProfilePreview(id) : null) ??
+    profileCache.peek(profileKey(id, own))
+  );
+}
+
+export function getConfirmedProfile(id) {
+  return id === profileAccountId()
+    ? profileCache.peek(profileKey(id, true))
+    : null;
+}
+
+export async function fetchProfileResult(id, own = false, options = {}) {
+  const request = async () => {
+    const result = await securityRequest(
+      own ? "/users/me/profile" : `/profiles/${encodeURIComponent(id)}`,
+    );
+    return result.ok &&
+      (!result.profile ||
+        typeof result.profile !== "object" ||
+        (id && result.profile.id !== id))
+      ? {
+          ok: false,
+          status: 502,
+          errors: {
+            form: "Could not load your profile. Check your connection and retry.",
+          },
+        }
+      : result;
+  };
+  // No private cache before a server-confirmed account exists (also supports isolated tests).
+  if (own && (!id || id !== profileAccountId())) return request();
+  return profileCache.read(profileKey(id, own), request, options);
+}
+
+export async function fetchStudentProfile(id, own = false) {
+  const result = await fetchProfileResult(id, own);
+  return result?.ok ? result.profile : null;
 }
 
 /**
@@ -127,7 +179,8 @@ export function toServerData(existingData, patch) {
     "rateEGP",
   ])
     if (key in patch) next[key] = patch[key];
-  if ("aboutParagraphs" in patch) next.about = patch.aboutParagraphs.join("\n\n");
+  if ("aboutParagraphs" in patch)
+    next.about = patch.aboutParagraphs.join("\n\n");
   if ("links" in patch) {
     const urls = patch.links.map((link) => link.href);
     if (urls.some((url) => !/^https:\/\//i.test(url)))
@@ -138,12 +191,56 @@ export function toServerData(existingData, patch) {
 }
 
 /** Saves the owner's profile; resolves with the backend result. */
-export async function saveServerProfile({ version, isPublic, data }) {
+export async function saveServerProfile({
+  version,
+  isPublic,
+  data,
+  identity,
+  optimistic = false,
+}) {
+  const owner = profileAccountId();
+  const generation = profileSessionGeneration();
+  const previous = owner ? profileCache.peek(profileKey(owner, true)) : null;
+  const preview =
+    optimistic && previous
+      ? beginProfilePreview(owner, {
+          ...previous,
+          profile: {
+            ...previous.profile,
+            data,
+            isPublic,
+            ...(identity
+              ? { displayName: `${identity.firstName} ${identity.lastName}` }
+              : {}),
+          },
+        })
+      : null;
+  if (preview) serverProfileRevision.bump();
   const result = await securityRequest("/users/me/profile", {
     data,
     isPublic,
     version,
+    ...(identity ? { identity } : {}),
   });
-  if (result?.ok) serverProfileRevision.bump();
+  if (generation !== profileSessionGeneration())
+    return { ok: false, cancelled: true };
+  if (preview) endProfilePreview(owner, preview);
+  if (result?.ok) {
+    if (owner && result.profile?.id === owner)
+      profileCache.put(profileKey(owner, true), result);
+    if (owner) {
+      profileCache.invalidate(profileKey(owner));
+      profileCache.invalidate(`portfolio:public:${owner}`);
+    }
+    serverProfileRevision.bump();
+  } else if (owner) {
+    // Roll back the display now; an ambiguous response may still have committed.
+    serverProfileRevision.bump();
+    if (result.status !== 400)
+      void fetchProfileResult(owner, true, { force: true }).then(() => {
+        if (generation === profileSessionGeneration())
+          serverProfileRevision.bump();
+      });
+  }
   return result;
 }
