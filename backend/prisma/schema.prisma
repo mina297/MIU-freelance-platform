@@ -396,6 +396,7 @@ model Order {
   requirements         OrderRequirement[]
   deliveries           Delivery[]
   revisionRequests     RevisionRequest[]
+  review               Review?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -443,6 +444,30 @@ model RevisionRequest {
   createdAt  DateTime @default(now())
 
   @@index([orderId, createdAt])
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+// A client's rating of the student for one completed order (FR-C14). One per order
+// (orderId unique). clientId and studentId are copied from the order and are not separate
+// user relations: the order already ties them to real users. HIDDEN is set only by
+// Marketplace Operations (a later branch); hidden reviews never appear publicly.
+model Review {
+  id        String       @id @default(uuid()) @db.Uuid
+  orderId   String       @unique @db.Uuid
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId  String       @db.Uuid
+  studentId String       @db.Uuid
+  rating    Int
+  comment   String       @default("")
+  status    ReviewStatus @default(PUBLISHED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([studentId, status, createdAt])
 }
 
 enum PaymentStatus {
