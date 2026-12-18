@@ -1,6 +1,6 @@
-// TODO: sync with M1 - M1 owns the shared audit writer. This is a minimal stand-in
-// with the same purpose so committee management can record who did what. When M1's
-// writer lands, replace this file and keep the record(...) call shape.
+// Committee and admin decisions. Writes the same AuditEvent table as the account
+// module's shared/audit.js (unified in migration 20261218170000); account events use
+// that strict writer, decisions use this one so each can carry a targetType.
 const MAX_REASON = 500;
 
 // db is a Prisma client or a transaction client, so the audit event commits (or rolls

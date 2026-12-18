@@ -29,3 +29,8 @@ src/member5-preview-main.jsx
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment files
+.env
+.env.*
+!.env.example

@@ -1,6 +1,7 @@
 const express = require("express");
 const { createRegistrationRouter } = require("./features/auth/registerRoute");
 const { createLoginRouter } = require("./features/auth/loginRoute");
+const { createGoogleRouter } = require("./features/auth/googleRoutes");
 const { createSessionRouter } = require("./features/auth/sessionRoutes");
 const { createSecurityRouter } = require("./features/auth/securityRoutes");
 const { createProfileRouter } = require("./features/profiles/profileRoutes");
@@ -8,6 +9,7 @@ const { createFileRouter } = require("./features/files/fileRoutes");
 const { createAuthLimits } = require("./features/auth/authLimits");
 const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
 const { trustedProxySetting } = require("./features/auth/trustedProxy");
+const { attachSessionUser } = require("./features/auth/attachSessionUser");
 const routes = require("./routes");
 const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
@@ -27,6 +29,8 @@ function createApp({
   mailer,
   recoveryEvent,
   readObject,
+  googleClientId = process.env.GOOGLE_CLIENT_ID,
+  verifyGoogleCredential,
 } = {}) {
   const app = express();
   app.set("trust proxy", trustedProxySetting(trustedProxies));
@@ -41,6 +45,7 @@ function createApp({
 
   app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins, authLimits }));
   app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, authLimits }));
+  app.use("/api/v1/auth", createGoogleRouter({ getPrisma, secureCookies, allowedOrigins, authLimits, googleClientId, verifyCredential: verifyGoogleCredential }));
   app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
   app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent, authLimits }));
   app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
@@ -49,6 +54,7 @@ function createApp({
   // Marketplace, finance and committee modules keep their own JSON parsing,
   // 404 and error format; account routes above keep the stricter auth parsing.
   const moduleApi = express.Router();
+  moduleApi.use(attachSessionUser({ getPrisma, secureCookies, allowedOrigins }));
   moduleApi.use(express.json());
   moduleApi.use(routes);
   moduleApi.use(notFoundHandler);
