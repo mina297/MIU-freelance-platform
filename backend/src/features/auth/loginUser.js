@@ -15,15 +15,21 @@ function invalidCredentials() {
   };
 }
 
-// Credential check only: success is not an authenticated session or token.
-async function loginUser(values, prisma) {
-  const validation = validateLogin(values);
-  if (!validation.ok) return validation;
-  const { email, password } = validation.data;
-  const user = await prisma.user.findUnique({
+// Read-only lookup; callers may start it while rate-limit admission is still pending.
+function lookupLoginUser(email, prisma) {
+  return prisma.user.findUnique({
     where: { email },
     select: { ...ACCOUNT_FIELDS, passwordHash: true, credentialVersion: true },
   });
+}
+
+// Credential check only: success is not an authenticated session or token.
+// Password hashing still runs only after the caller has been admitted.
+async function loginUser(values, prisma, { lookup } = {}) {
+  const validation = validateLogin(values);
+  if (!validation.ok) return validation;
+  const { email, password } = validation.data;
+  const user = await (lookup ?? lookupLoginUser(email, prisma));
   const correctPassword = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !correctPassword || user.accountStatus !== "ACTIVE") {
     return invalidCredentials();
@@ -34,4 +40,4 @@ async function loginUser(values, prisma) {
   return result;
 }
 
-module.exports = { loginUser, VERIFIED_VERSION };
+module.exports = { loginUser, lookupLoginUser, VERIFIED_VERSION };
