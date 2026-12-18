@@ -25,8 +25,8 @@ import ProposalEntry from "../features/proposals/ProposalEntry.jsx";
 import ClientProposals from "../features/proposals/ClientProposals.jsx";
 import StudentProposals from "../features/proposals/StudentProposals.jsx";
 import StudentProposalEdit from "../features/proposals/StudentProposalEdit.jsx";
-import OrderSummary from "../features/orders/OrderSummary.jsx";
-import OrdersList from "../features/orders/OrdersList.jsx";
+import { OrderEntry, OrdersEntry } from "../features/communication/OrderEntry.jsx";
+import NotificationsPage from "../features/communication/NotificationsPage.jsx";
 import FreelancersCatalogue from "../features/freelancers/FreelancersCatalogue.jsx";
 import {
   StudentProfileRoute,
@@ -166,9 +166,10 @@ const featurePages = {
   "/client/projects/new": <ProjectCreate />,
   "/client/projects": <ClientProjects />,
   "/client/projects/:projectId/proposals": <ClientProposals />,
-  "/orders/:orderId": <OrderSummary />,
-  "/client/orders": <OrdersList role="client" />,
-  "/student/orders": <OrdersList role="student" />,
+  "/orders/:orderId": <OrderEntry />,
+  "/client/orders": <OrdersEntry role="client" />,
+  "/student/orders": <OrdersEntry role="student" />,
+  "/notifications": <NotificationsPage />,
   "/client/projects/:projectId/edit": <ProjectCreate />,
   "/projects/:projectId": <ProjectDetailsRoute />,
   "/login": <LoginPage />,
