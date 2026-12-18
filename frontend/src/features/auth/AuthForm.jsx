@@ -1,10 +1,20 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  createAuthSubmission,
+  submitButtonDisabled,
+} from "./authSubmission.js";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import CountryDropdown from "./CountryDropdown.jsx";
 import "./authForm.css";
 
-/** Feature-local form presentation; validation and account logic live in mockAuth. */
+/** Feature-local presentation; callers own validation and account operations. */
 export default function AuthForm({
   title,
   fields,
@@ -17,47 +27,42 @@ export default function AuthForm({
   pillSubmit = false,
   intro,
   focusTitle = false,
+  pendingLabel = "Please wait…",
+  disableWhileSubmitting = false,
+  submissionController,
+  successCooldownSeconds = 0,
+  notice = "Local demo · Accounts stay in this browser until site data is cleared. Sign in again after refresh. Use test details only.",
 }) {
   const { t } = useLanguage();
 
   const id = useId();
   const [values, setValues] = useState(initialValues);
-  const [errors, setErrors] = useState({});
+  const [submission] = useState(
+    () => submissionController ?? createAuthSubmission({ successCooldownSeconds }),
+  );
+  const feedback = useSyncExternalStore(
+    submission.subscribe,
+    submission.getSnapshot,
+    submission.getSnapshot,
+  );
+  const { errors, message, remainingSeconds } = feedback;
+  const submitting = feedback.pending;
   const [visiblePasswords, setVisiblePasswords] = useState({});
-  const [message, setMessage] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const busy = useRef(false);
   const titleRef = useRef(null);
   useEffect(() => {
     if (focusTitle) titleRef.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   async function submit(event) {
     event.preventDefault();
-    if (busy.current) return;
-    busy.current = true;
-    setSubmitting(true);
-    setMessage("");
     setVisiblePasswords({});
-    try {
-      const result = await onSubmit(values);
-      setErrors(result.errors || {});
-      setMessage(result.message || "");
-      setValues((current) => ({
-        ...current,
-        password: "",
-        confirmPassword: "",
-      }));
-    } catch {
-      setErrors({ form: "Something went wrong. Please try again." });
-      setValues((current) => ({
-        ...current,
-        password: "",
-        confirmPassword: "",
-      }));
-    } finally {
-      busy.current = false;
-      setSubmitting(false);
-    }
+    const result = await submission.submit(onSubmit, values);
+    if (result.ignored) return;
+    setValues((current) => ({
+      ...current,
+      password: "",
+      currentPassword: "",
+      confirmPassword: "",
+    }));
   }
   return (
     <div className="auth-page">
@@ -90,6 +95,7 @@ export default function AuthForm({
               options,
               required = true,
               revealPassword,
+              maxLength,
             }) => {
               const fieldId = `${id}-${name}`;
               const checkbox = type === "checkbox";
@@ -99,6 +105,7 @@ export default function AuthForm({
                 name,
                 required,
                 autoComplete,
+                maxLength,
                 disabled: submitting,
                 "aria-invalid": Boolean(errors[name]),
                 "aria-describedby":
@@ -210,22 +217,28 @@ export default function AuthForm({
               {t(message)}
             </p>
           )}
+          {remainingSeconds > 0 && (
+            <p className="auth-feedback" aria-live="off">
+              {t("Try again in {value0} seconds.", {
+                value0: remainingSeconds,
+              })}
+            </p>
+          )}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitButtonDisabled(feedback, disableWhileSubmitting)}
+            aria-disabled={submitting || remainingSeconds > 0}
             className={
               pillSubmit ? "auth-submit auth-submit--pill" : "auth-submit"
             }
           >
-            {submitting ? t("Please wait…") : t(submitLabel)}
+            {submitting ? t(pendingLabel) : t(submitLabel)}
             {pillSubmit && <ArrowRight size={22} aria-hidden="true" />}
           </button>
           {afterSubmit}
         </form>
         <div className="auth-links">{children}</div>
-        <p className="auth-prototype-note">
-          {t("Local demo · Accounts stay in this browser until site data is cleared. Sign in again after refresh. Use test details only.")}
-        </p>
+        <p className="auth-prototype-note">{t(notice)}</p>
       </section>
     </div>
   );

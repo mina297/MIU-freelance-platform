@@ -19,4 +19,7 @@ const users = {
 
 // Eligibility policy: any active student may propose. Whether approved verification is
 // required (BR-06 vs the undecided "verification gates") is a pending team decision.
-module.exports = createProposalsRouter(createProposalsService({ prisma: lazyPrisma, projects, users }));
+const service = createProposalsService({ prisma: lazyPrisma, projects, users });
+
+// The service is exported so the orders module accepts proposals through it.
+module.exports = { service, router: createProposalsRouter(service) };

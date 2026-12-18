@@ -8,7 +8,10 @@ const lazyPrisma = {
   get skill() { return require("../../config/prisma").skill; },
 };
 
-const service = createProjectsService({ prisma: lazyPrisma });
+// Loaded lazily: the orders module depends on this one, so a top-level require would be circular.
+const commitments = { hasCommitment: (projectId) => require("../orders").service.hasProjectCommitment(projectId) };
+
+const service = createProjectsService({ prisma: lazyPrisma, commitments });
 
 // The service is exported so other modules can depend on it, never on its tables.
 module.exports = { service, router: createProjectsRouter(service) };

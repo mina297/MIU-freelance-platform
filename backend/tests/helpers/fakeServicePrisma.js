@@ -19,7 +19,7 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
   const apply = (row, data) => {
     for (const [key, value] of Object.entries(data)) {
       if (key === "category") row.categoryId = value.connect.id;
-      else if (key === "skills") row.skillIds = value.set.map((x) => x.id);
+      else if (key === "skills") row.skillIds = (value.set || value.connect).map((x) => x.id);
       else row[key] = value;
     }
     row.updatedAt = new Date();
@@ -28,6 +28,7 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
     findMany: async ({ where }) => [...store.values()].filter((r) => r.serviceId === where.serviceId && (where.archivedAt === undefined || (where.archivedAt === null ? !r.archivedAt : true))).map((r) => ({ ...r })),
     create: async ({ data }) => { const row = { id: randomUUID(), archivedAt: null, createdAt: new Date(), updatedAt: new Date(), ...data }; store.set(row.id, row); return { ...row }; },
     update: async ({ where, data }) => { apply(store.get(where.id), data); return { ...store.get(where.id) }; },
+    deleteMany: async ({ where }) => { const hits = [...store.values()].filter((r) => r.serviceId === where.serviceId); hits.forEach((r) => store.delete(r.id)); return { count: hits.length }; },
     updateMany: async ({ where, data }) => { const hits = [...store.values()].filter((r) => where.id.in.includes(r.id) && r.serviceId === where.serviceId); hits.forEach((r) => apply(r, data)); return { count: hits.length }; },
   });
   const statusOk = (s, status) => !status || (status.in ? status.in.includes(s.status) : s.status === status);
@@ -38,8 +39,11 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
   fake.serviceExtra = rowModel(extras);
   fake.service = {
     create: async ({ data }) => {
-      const s = { id: randomUUID(), title: "", description: "", categoryId: null, skillIds: [], publishedAt: null, startingPricePiastres: null, startingDeliveryDays: null, createdAt: new Date(), updatedAt: new Date(), studentId: data.studentId, status: data.status };
-      const { studentId, status, ...rest } = data;
+      // Real Prisma rejects these shapes on create (found on the real database).
+      if ("studentId" in data) throw new Error("fake Prisma: connect the owner with student: { connect }, not studentId");
+      if (data.skills && data.skills.set) throw new Error("fake Prisma: skills.set is not allowed on create; use connect");
+      const s = { id: randomUUID(), title: "", description: "", categoryId: null, skillIds: [], publishedAt: null, startingPricePiastres: null, startingDeliveryDays: null, createdAt: new Date(), updatedAt: new Date(), studentId: data.student.connect.id, status: data.status };
+      const { student, status, ...rest } = data;
       apply(s, rest);
       services.set(s.id, s);
       return hydrate(s);
@@ -51,6 +55,13 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
       if (!s || (where.studentId && s.studentId !== where.studentId) || !statusOk(s, where.status)) throw Object.assign(new Error("not found"), { code: "P2025" });
       apply(s, data);
       return hydrate(s);
+    },
+    delete: async ({ where }) => {
+      const s = services.get(where.id);
+      if (!s || (where.studentId && s.studentId !== where.studentId)) throw Object.assign(new Error("not found"), { code: "P2025" });
+      if (fake.failNextDeleteWith) { const e = fake.failNextDeleteWith; fake.failNextDeleteWith = null; throw e; }
+      services.delete(where.id);
+      return { id: where.id };
     },
     updateMany: async ({ where, data }) => {
       const s = services.get(where.id);

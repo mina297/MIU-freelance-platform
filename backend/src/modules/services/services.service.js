@@ -14,7 +14,7 @@ const INCLUDE = {
 
 // Business rules for student services, packages and extras. The data layer, clock and
 // publishing policy are injected so every rule is testable without PostgreSQL.
-function createServicesService({ prisma, now = () => new Date(), canPublish = () => true }) {
+function createServicesService({ prisma, now = () => new Date(), canPublish = () => true, commitments }) {
   const serialize = (s) => ({
     id: s.id,
     providerId: s.studentId,
@@ -91,12 +91,13 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
     });
   }
 
-  function scalarData({ fields }) {
+  // "set" replaces skills on update; a create can only connect them.
+  function scalarData({ fields }, { create = false } = {}) {
     const { categoryId, skillIds, ...rest } = fields;
     return {
       ...rest,
       ...(categoryId !== undefined ? { category: { connect: { id: categoryId } } } : {}),
-      ...(skillIds !== undefined ? { skills: { set: skillIds.map((id) => ({ id })) } } : {}),
+      ...(skillIds !== undefined ? { skills: { [create ? "connect" : "set"]: skillIds.map((id) => ({ id })) } } : {}),
     };
   }
 
@@ -105,7 +106,7 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       const input = parseServiceInput(body, { partial: true });
       await assertReferences(input.fields);
       return serialize(await prisma.$transaction(async (tx) => {
-        const created = await tx.service.create({ data: { studentId: user.id, status: "DRAFT", ...scalarData(input) } });
+        const created = await tx.service.create({ data: { student: { connect: { id: user.id } }, status: "DRAFT", ...scalarData(input, { create: true }) } });
         if (input.packages) await syncRows(tx, "servicePackage", created.id, input.packages, "packages");
         if (input.extras) await syncRows(tx, "serviceExtra", created.id, input.extras, "extras");
         await refreshStarting(tx, created.id);
@@ -160,6 +161,37 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       return serialize(current);
     },
 
+    // Narrow read API for the quotes and orders modules, which never query service tables.
+    // Returns the stored terms (piastres) of a PUBLISHED service with its active packages
+    // and extras, or null when it is missing, malformed, a draft or paused.
+    async getQuotableService(id) {
+      if (!UUID.test(id)) return null;
+      const service = await prisma.service.findUnique({ where: { id }, include: INCLUDE });
+      return service && service.status === "PUBLISHED" ? service : null;
+    },
+
+    // Removal is allowed only for a listing no order references (FR-S07). Packages and
+    // extras go with it. Anyone with orders can pause the listing instead.
+    async removeService(user, id) {
+      if (!commitments) throw new Error("services service needs a commitments dependency to remove");
+      await loadOwned(user, id);
+      if (await commitments.hasServiceOrders(id)) {
+        throw new AppError(409, "SERVICE_COMMITTED", "This service has orders. Pause it instead of removing it.");
+      }
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.serviceExtra.deleteMany({ where: { serviceId: id } });
+          await tx.servicePackage.deleteMany({ where: { serviceId: id } });
+          await tx.service.delete({ where: { id, studentId: user.id } });
+        });
+      } catch (error) {
+        // An order created after the check still references the service (foreign key).
+        if (error.code === "P2003") throw new AppError(409, "SERVICE_COMMITTED", "This service has orders. Pause it instead of removing it.");
+        if (error.code === "P2025") return; // already removed: repeating the call is safe
+        throw error;
+      }
+    },
+
     // Only published listings are public; the owner may also see drafts and paused ones.
     async getService(id, viewer) {
       if (!UUID.test(id)) throw notFound();
@@ -190,6 +222,27 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
         prisma.service.count({ where }),
       ]);
       return paged(items.map(serialize), total, query);
+    },
+
+    // Candidates for the freelancer directory and skills matching (discovery module):
+    // published services only, newest first, at most `limit`.
+    async findPublishedCandidates({ categoryId, skillIds = [], minPricePiastres, maxPricePiastres, limit }) {
+      const price = {
+        ...(minPricePiastres !== undefined ? { gte: minPricePiastres } : {}),
+        ...(maxPricePiastres !== undefined ? { lte: maxPricePiastres } : {}),
+      };
+      const items = await prisma.service.findMany({
+        where: {
+          status: "PUBLISHED",
+          ...(categoryId ? { categoryId } : {}),
+          ...(skillIds.length ? { skills: { some: { id: { in: skillIds } } } } : {}),
+          ...(Object.keys(price).length ? { startingPricePiastres: price } : {}),
+        },
+        orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
+        include: INCLUDE,
+        take: limit,
+      });
+      return items.map(serialize);
     },
 
     async listMine(user, rawQuery) {

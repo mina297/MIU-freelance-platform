@@ -7,6 +7,116 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Task 5 final acceptance — 18 December 2026
+
+The previously pending local real-database and signed-in browser checks below
+are completed for Task 5. Isolated PostgreSQL integration passed 22/22,
+including durable profile/preferences/image storage across backend restart.
+Browser checks confirmed client preference restoration, account separation,
+photo-picker stability, saved profile/portfolio images and a five-second save
+failure with immediate preview, rollback, error and successful retry.
+
+Remaining limitations: first uncached access needs network/session checks;
+the frontend broad suite has two existing footer/Google-signup copy failures
+(460/462 passed); build retains its large-chunk advisory. At 390px the original
+account-settings panel horizontally overflows, while the profile fits. Its CSS
+and layout were preserved at the user's explicit request. Real-device and full
+assistive-technology acceptance remain unperformed. Notifications/messaging
+delivery, financial operations and account deletion remain other task scopes.
+The client-contact guard is ready for Task 6; no conversation endpoint is claimed.
+See [Task 5](MEMBER1_BACKEND_TASK5.md).
+
+## Immediate feedback and cached profile entry — 18 December 2026
+
+M1 profile/settings/portfolio actions now support immediate display, confirmed
+rollback and explicit retry. Sign-in and existing-link hover/focus preload
+resources; a bounded session-scoped memory cache removes repeated successful
+reads and retains already loaded content during background refresh. Initial
+uncached loads still require the network; this is not an offline mode or a
+performance guarantee for other members' routes. No page redesign/CSS changes.
+55 focused tests plus the final 12-check editor refresh run passed; lint/build
+passed. Real throttled-browser acceptance remains pending. The last broad run's
+two new request-count fixtures were updated/retested successfully; the existing
+footer and Google-signup copy failures remain. See [Task 5](MEMBER1_BACKEND_TASK5.md).
+
+## Task 5 profile/upload acceptance — 18 December 2026
+
+File selection no longer triggers a whole-route loading replacement during normal
+session revalidation. Remote student/client edits, account photos, publication and
+language/appearance preferences are connected. Signed-in browser upload, mobile,
+keyboard/screen-reader and real PostgreSQL restart-persistence acceptance remain
+pending; no test targeted real account records. Remote notifications, payments
+and account deletion remain unavailable. See [Task 5](MEMBER1_BACKEND_TASK5.md).
+The Task 5 frontend full run passed 440/442; unchanged footer and Google-signup
+copy assertions failed. Focused profile/session/portfolio and route checks passed;
+lint and build passed. Details are in the handover, without claiming a green full
+frontend suite.
+
+## Authentication policy implementation — 18 December 2026
+
+Shared PostgreSQL rate-limit buckets now replace the earlier process-local IP
+limiter. Forgot's normalized-identifier cooldown returns generic 429 with Retry-After
+for known and unknown addresses. Login failures use a rolling email/IP budget plus
+an IP request budget; Register has its requested five/IP limit. Counter state is
+HMAC-pseudonymized and protected from browser database roles. The required shared
+secret is configured privately; restart the backend after updating.
+Remaining boundaries: shared NATs share IP quotas; actual production proxy topology,
+live browser/mobile acceptance and real inbox delivery are unverified. Durable mail
+dispatch remains separate. Frontend cooldowns reset on remount but server limits
+remain effective. See [the policy](../../AUTHENTICATION_SECURITY_POLICY.md).
+
+## Password reset audit follow-up — 18 December 2026
+
+The earlier multi-link and per-account throttling gaps are fixed: issuance consumes
+prior links atomically, enforces a persistent 60-second account cooldown, and has
+a database partial unique index. Fixed operational events now capture dispatch or
+provider failure without secrets; a synchronous database-initialization error is
+also caught. Frontend validation precedes fetch. Real PostgreSQL concurrency and
+full HTTP reset/Login acceptance now pass in an isolated disposable database.
+The runtime site remains on Supabase. See
+[the audit report](../../PASSWORD_RESET_SECURITY_AUDIT.md) for 74 backend, 17 database
+and 14 focused frontend test results. Live inbox/browser acceptance, durable mail
+dispatch, retention cleanup and distributed IP quotas remain explicit limitations.
+
+## Task 2 completion boundaries — 18 December 2026
+
+The [Task 2 handover](MEMBER1_BACKEND_TASK2.md) supersedes the previous recovery and
+local-profile limitations below. Account/profile routes now use Supabase-backed
+APIs without mock/browser fallback. Old account/profile browser keys are removed,
+not migrated. Recovery, current-password change and all-session sign-out are
+implemented. Resend configuration is present privately, but no real delivery test
+has been performed by the agent. The old running backend needed restart because
+its recovery route returned 404; new code and environment require a fresh process.
+
+Mail dispatch is initially in-process, not a durable outbox; distributed/account
+abuse controls and delivery operations are still production rollout work. Private
+file access is an owner-default interface, not a complete upload pipeline. Avatar,
+portfolio, notification/preference settings and shared profile history remain
+future integrations; former demo panels do not pretend to save remote data.
+Marketplace/help/finance demos and language/theme persistence were outside scope.
+See [Testing Strategy](../05-DEVELOPMENT/TESTING_STRATEGY.md) for actual checks.
+
+## Incremental server authentication — 18 December 2026
+
+Email Register, Login, session restoration and Logout now use Express with the
+configured Supabase database. Registration now automatically signs in and opens
+`/profile` after confirming the cookie session. If only creation succeeds, it shows
+a saved-account confirmation and manual Sign in link instead of retrying creation.
+Ordinary Login no longer accepts browser fixture accounts. Google completion stays
+an explicit preview and revokes the server cookie first. Secure recovery/password
+changes and administration of saved accounts remain unavailable. Profiles,
+portfolios and marketplace data still use prototype stores; server accounts are
+not automatically synchronized to local admin directories.
+
+The known footer-copy test below still fails in the full frontend suite; no footer
+source or assertion was changed by this authentication task. Focused authentication
+checks (38 tests), lint and build pass. The read-only Supabase connection passed
+with 0 users. A new HTTP/database integration check is unrun because the optional
+isolated `.env.test` is absent; running the website does not require that file or
+local PostgreSQL. No remote test records were created. Manual browser/mobile/
+keyboard acceptance is pending because both Computer Use runtimes failed to start
+with a missing kernel-assets path. No backend credentials are needed in the frontend.
+
 ## Public footer test mismatch — 26 November 2026
 
 The full automated run during the profile workspace update flags
