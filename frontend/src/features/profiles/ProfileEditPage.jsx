@@ -27,8 +27,10 @@ import {
 import { getProfileSetupDraft } from "./profileSetupDraft.js";
 import { getProfileWorkCategory } from "./profileWorkCategories.js";
 import { saveProfilePhoto } from "./utils/remotePortfolio.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 export default function ProfileEditPage(props) {
+  useProfileRobots(false, !props.embedded);
   const { t } = useLanguage();
 
   const { session } = useAuth();

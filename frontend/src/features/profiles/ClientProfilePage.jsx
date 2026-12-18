@@ -14,6 +14,7 @@ import SafeImage from "./components/SafeImage.jsx";
 import { DEFAULT_CLIENT_PROFILE_ID } from "./constants.js";
 import { useClientProfile } from "./hooks/useClientProfile.js";
 import { formatEGP } from "./utils/formatCurrency.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /**
  * Client public profile with organization info and project history.
@@ -53,6 +54,7 @@ export default function ClientProfilePage({
   const Content = useContext(ApplicationShellContext) ? "main" : "div";
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, clientId, "client");
+  useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
 
   if (status === "loading") {
     return (
