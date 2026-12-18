@@ -416,6 +416,15 @@ Do not generate backend services from this document unless explicitly assigned a
 
 ## Related Documents
 
+### Phase 2 Task 5 profile additions — 18 December 2026
+
+The implemented owner profile POST accepts optional validated first/last names
+and private language/appearance preferences and returns the committed profile
+version. Student/client account photos use owner-only raw `PUT` and `DELETE`
+`/api/v1/users/me/profile/image`; `GET /api/v1/profiles/:id/image` checks ownership
+or active-account publication on every read. See the
+[Task 5 contract](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md#api-and-persistence).
+
 - [System Architecture](SYSTEM_ARCHITECTURE.md)
 - [Data Models](DATA_MODELS.md)
 - [Project Scope](../01-PROJECT/PROJECT_SCOPE.md)

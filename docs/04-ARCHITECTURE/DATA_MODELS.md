@@ -8,6 +8,21 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+Settings restoration follow-up: `Profile.data.settings` privately stores the
+original account fields (`username`, `phone`, `country`, `city`, optional
+`dateOfBirth`), original workspace preferences and boolean visibility choices.
+Each section/key/type is validated; account email/role/status cannot be written
+through these fields. Public serializers omit `settings`, and apply public
+rate/availability/contact-link visibility. This uses the existing JSON column;
+no migration is required. Original frontend cards and fields are retained.
+
+Phase 2 Task 5 addition (18 December): `Profile.data.preferences` stores validated
+`language` (`en`, `ar`) and `appearance` (`light`, `dark`, `system`) for the owner;
+public profile serializers omit it. `PrivateFile.purpose = PROFILE_PHOTO` identifies
+account images stored in the private bucket. Replacement/removal marks prior
+photo records deleted under the owner row lock. No schema migration is needed.
+See [Task 5](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md).
+
 Authentication policy addition (18 December): AuthRateLimit stores `key` (HMAC
 digest primary key), bounded JSON `events` (request/failure/pending timestamps and
 random non-credential IDs), and indexed `expiresAt`. No user FK is intentional:
