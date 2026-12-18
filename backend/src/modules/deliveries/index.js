@@ -1,6 +1,7 @@
 const { createDeliveriesService } = require("./deliveries.service");
 const { createDeliveriesRouter } = require("./deliveries.routes");
 const { service: orders } = require("../orders");
+const { escrow } = require("../payments");
 
 // Loaded on first use so importing the app does not require a database URL.
 const lazyPrisma = new Proxy({}, {
@@ -11,6 +12,6 @@ const lazyPrisma = new Proxy({}, {
   },
 });
 
-const service = createDeliveriesService({ prisma: lazyPrisma, orders });
+const service = createDeliveriesService({ prisma: lazyPrisma, orders, onAccepted: (orderId, actorId) => escrow.onOrderAccepted(orderId, actorId) });
 
 module.exports = { service, router: createDeliveriesRouter(service) };

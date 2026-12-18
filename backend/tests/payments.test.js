@@ -5,6 +5,8 @@ const express = require("express");
 const { createPaymentsService } = require("../src/modules/payments/payments.service");
 const { createPaymentsRouter } = require("../src/modules/payments/payments.routes");
 const { createTestProvider } = require("../src/modules/payments/testProvider");
+const { createEscrowService } = require("../src/modules/payments/escrow.service");
+const { fakePrisma } = require("./helpers/fakePaymentsPrisma");
 const orders = require("../src/modules/payments/orders.adapter");
 const { createDashboardService } = require("../src/modules/dashboard/dashboard.service");
 const { errorHandler, notFoundHandler } = require("../src/middleware/errorHandler");
@@ -20,108 +22,20 @@ const ORDER_2 = uuid(7);
 const SECRET = "fictional-test-secret";
 const key = (n) => `idem-key-${n}-abcdef`;
 
-// In-memory stand-in for the Prisma calls payments uses. $transaction snapshots every
-// table and restores it when the callback throws, so atomicity is exercised. Real SQL
-// behaviour (unique indexes, row locks, isolation) is not verified without a database.
-function fakePrisma() {
-  const t = { order: new Map(), payment: new Map(), tx: new Map(), escrow: new Map(), events: new Map() };
-  const copy = (m) => new Map([...m].map(([k, v]) => [k, { ...v }]));
-  const fake = { t, failOn: null };
-  const maybeFail = (name) => { if (fake.failOn === name) throw new Error(`${name} failed`); };
-  const clone = (row) => (row ? { ...row } : null);
-  const matches = (row, where = {}) =>
-    Object.entries(where).every(([k, v]) => (v && typeof v === "object" && v.in ? v.in.includes(row[k]) : row[k] === v));
-
-  fake.order = {
-    findUnique: async ({ where }) => clone(t.order.get(where.id)),
-    updateMany: async ({ where, data }) => {
-      const hits = [...t.order.values()].filter((o) => matches(o, where));
-      hits.forEach((o) => Object.assign(o, data));
-      return { count: hits.length };
-    },
-  };
-  fake.payment = {
-    findUnique: async ({ where }) => {
-      if (where.id) return clone(t.payment.get(where.id));
-      if (where.providerRef) return clone([...t.payment.values()].find((p) => p.providerRef === where.providerRef));
-      const { clientId, idempotencyKey } = where.clientId_idempotencyKey;
-      return clone([...t.payment.values()].find((p) => p.clientId === clientId && p.idempotencyKey === idempotencyKey));
-    },
-    findFirst: async ({ where, orderBy }) => {
-      const rows = [...t.payment.values()].filter((p) => matches(p, where));
-      if (orderBy) rows.sort((a, b) => b.createdAt - a.createdAt);
-      return clone(rows[0]);
-    },
-    create: async ({ data }) => {
-      const row = { status: "PENDING", failureCode: null, createdAt: new Date(), updatedAt: new Date(), ...data };
-      t.payment.set(row.id, row);
-      return clone(row);
-    },
-    updateMany: async ({ where, data }) => {
-      const hits = [...t.payment.values()].filter((p) => matches(p, where));
-      hits.forEach((p) => Object.assign(p, data));
-      return { count: hits.length };
-    },
-  };
-  fake.providerEvent = {
-    createMany: async ({ data }) => {
-      let count = 0;
-      for (const row of data) if (!t.events.has(row.providerEventId)) { t.events.set(row.providerEventId, row); count += 1; }
-      return { count };
-    },
-  };
-  const group = (rows, where) => rows.filter((r) => matches(r, where));
-  fake.paymentTransaction = {
-    create: async ({ data }) => {
-      maybeFail("transaction");
-      if ([...t.tx.values()].some((x) => x.paymentId === data.paymentId)) throw Object.assign(new Error("unique"), { code: "P2002" });
-      const row = { id: randomUUID(), createdAt: new Date(), ...data };
-      t.tx.set(row.id, row);
-      return clone(row);
-    },
-    findMany: async ({ where, skip, take }) => group([...t.tx.values()], where).slice(skip, skip + take).map(clone),
-    count: async ({ where }) => group([...t.tx.values()], where).length,
-    groupBy: async ({ by: [key], where }) => groupSums(group([...t.tx.values()], where), key),
-  };
-  fake.escrowRecord = {
-    create: async ({ data }) => {
-      maybeFail("escrow");
-      if ([...t.escrow.values()].some((e) => e.orderId === data.orderId)) throw Object.assign(new Error("unique"), { code: "P2002" });
-      const row = { id: randomUUID(), ...data };
-      t.escrow.set(row.id, row);
-      return clone(row);
-    },
-    findUnique: async ({ where }) => clone([...t.escrow.values()].find((e) => e.orderId === where.orderId)),
-    groupBy: async ({ by: [key], where }) => groupSums(group([...t.escrow.values()], where), key),
-  };
-  function groupSums(rows, key) {
-    const groups = {};
-    for (const r of rows) { const g = (groups[r[key]] ??= { n: 0, sum: 0 }); g.n += 1; g.sum += r.amountPiastres; }
-    return Object.entries(groups).map(([v, g]) => ({ [key]: v, _count: { _all: g.n }, _sum: { amountPiastres: g.sum } }));
-  }
-  fake.$transaction = async (fn) => {
-    const snapshot = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, copy(v)]));
-    try {
-      return await fn(fake);
-    } catch (error) {
-      Object.assign(t, snapshot);
-      throw error;
-    }
-  };
-  return fake;
-}
-
 function setup() {
   const prisma = fakePrisma();
   prisma.t.order.set(ORDER, { id: ORDER, clientId: client.id, studentId: student.id, agreedAmountPiastres: 220000, status: "AWAITING_PAYMENT" });
   prisma.t.order.set(ORDER_2, { id: ORDER_2, clientId: otherClient.id, studentId: student.id, agreedAmountPiastres: 5000, status: "AWAITING_PAYMENT" });
   const provider = createTestProvider({ getSecret: () => SECRET });
-  const service = createPaymentsService({ prisma, provider, orders });
+  const cases = { opened: [], open: async (tx, args) => (cases.opened.push(args), { created: true }), resolveSubject: async () => null };
+  const audit = { records: [], record: async (tx, entry) => audit.records.push(entry) };
+  const service = createPaymentsService({ prisma, provider, orders, cases, audit });
+  const escrow = createEscrowService({ prisma, orders, cases, audit });
   const eventFor = (payment, type, overrides = {}) => {
     const event = { eventId: `evt-${randomUUID()}`, type, providerRef: payment.providerRef, amountPiastres: prisma.t.payment.get(payment.id).amountPiastres, ...overrides };
     return { event, signature: provider.sign(event) };
   };
-  return { prisma, provider, service, eventFor };
+  return { prisma, provider, service, escrow, cases, audit, eventFor };
 }
 
 const rejects = (promise, status, code) => assert.rejects(promise, (e) => e.status === status && e.code === code);
@@ -303,25 +217,26 @@ describe("history, earnings, escrow and reconciliation", () => {
   });
 
   test("earnings count only the student's funded orders and nothing is released yet", async () => {
-    assert.deepEqual(await ctx.service.earnings(student), { heldEGP: 1125, releasedEGP: 0, fundedOrders: 2, simulated: true });
-    assert.deepEqual(await ctx.service.earnings(outsider), { heldEGP: 0, releasedEGP: 0, fundedOrders: 0, simulated: true });
+    const none = { pendingEGP: 0, releasedEGP: 0, payoutEGP: 0, feesEGP: 0, disputedEGP: 0, refundedEGP: 0, simulated: true };
+    assert.deepEqual(await ctx.escrow.earnings(student), { heldEGP: 1125, fundedOrders: 2, ...none });
+    assert.deepEqual(await ctx.escrow.earnings(outsider), { heldEGP: 0, fundedOrders: 0, ...none });
   });
 
   test("escrow status is visible to the order's parties and admin only", async () => {
-    assert.equal((await ctx.service.getEscrow(client, ORDER)).escrowStatus, "HELD");
-    const view = await ctx.service.getEscrow(student, ORDER);
+    assert.equal((await ctx.escrow.view(client, ORDER)).escrowStatus, "HELD");
+    const view = await ctx.escrow.view(student, ORDER);
     assert.equal(view.amountEGP, 1100);
     assert.equal(view.totalEGP, 2200);
     assert.equal(view.remainingEGP, 1100);
     assert.equal(view.platformFeePercent, 10);
     assert.equal(view.platformFeeEGP, 220);
     assert.equal(view.studentPayoutEGP, 1980);
-    assert.equal((await ctx.service.getEscrow(admin, ORDER)).orderStatus, "IN_PROGRESS");
-    await rejects(ctx.service.getEscrow(outsider, ORDER), 404, "NOT_FOUND");
-    await rejects(ctx.service.getEscrow(client, ORDER_2), 404, "NOT_FOUND");
-    await rejects(ctx.service.getEscrow(client, "nope"), 404, "NOT_FOUND");
+    assert.equal((await ctx.escrow.view(admin, ORDER)).orderStatus, "IN_PROGRESS");
+    await rejects(ctx.escrow.view(outsider, ORDER), 404, "NOT_FOUND");
+    await rejects(ctx.escrow.view(client, ORDER_2), 404, "NOT_FOUND");
+    await rejects(ctx.escrow.view(client, "nope"), 404, "NOT_FOUND");
     ctx.prisma.t.escrow.clear();
-    const awaiting = await ctx.service.getEscrow(client, ORDER);
+    const awaiting = await ctx.escrow.view(client, ORDER);
     assert.equal(awaiting.escrowStatus, "AWAITING_FUNDING");
   });
 
@@ -343,6 +258,7 @@ describe("history, earnings, escrow and reconciliation", () => {
         auditEvent: { count: async () => 0, findMany: async () => [] },
         paymentTransaction: ctx.prisma.paymentTransaction,
         escrowRecord: ctx.prisma.escrowRecord,
+        order: { groupBy: async () => [] },
         reviewCase: { groupBy: async () => [] },
       },
     });
@@ -368,7 +284,7 @@ describe("payments HTTP access control", () => {
     const app = express();
     app.use(express.json());
     app.use((req, res, next) => { req.user = currentUser; next(); });
-    app.use("/api/v1", createPaymentsRouter(ctx.service));
+    app.use("/api/v1", createPaymentsRouter(ctx.service, ctx.escrow));
     app.use(notFoundHandler);
     app.use(errorHandler);
     await new Promise((resolve) => (server = app.listen(0, "127.0.0.1", resolve)));

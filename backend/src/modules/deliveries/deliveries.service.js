@@ -14,7 +14,7 @@ const notAllowed = (message) => new AppError(403, "FORBIDDEN", message);
 // Work inside an order after it exists: client notes, deliveries, revision requests and
 // acceptance (M2). Order status is only written through the orders service, in the same
 // transaction as the delivery rows, so a status can never disagree with its history.
-function createDeliveriesService({ prisma, orders }) {
+function createDeliveriesService({ prisma, orders, onAccepted }) {
   const serializeNote = (n) => ({ id: n.id, orderId: n.orderId, note: n.body, createdAt: n.createdAt });
   const serializeDelivery = (d, revision) => ({
     id: d.id, orderId: d.orderId, number: d.number, message: d.message, createdAt: d.createdAt,
@@ -93,16 +93,25 @@ function createDeliveriesService({ prisma, orders }) {
     },
 
     // Client accepts the latest delivery. Repeating it on a completed order changes nothing.
-    // Completion does not release money: payouts belong to payments and are undecided.
+    // Completion moves no money itself: it tells payments (onAccepted) that the delivery was
+    // accepted, which makes the final instalment payable. Repeating it re-sends that signal,
+    // which payments ignores once handled, so an interrupted accept can be finished.
     async complete(user, orderId) {
       const order = await load(user, orderId, "client");
-      if (order.status === "COMPLETED") return { order: orders.serializeOrder(order), changed: false };
+      if (order.status === "COMPLETED") {
+        await onAccepted?.(orderId, user.id);
+        return { order: orders.serializeOrder(order), changed: false };
+      }
       if (order.status !== "DELIVERED") throw new AppError(409, "INVALID_STATE", "Only a delivered order can be accepted.");
       if ((await orders.transition(prisma, { orderId, from: ["DELIVERED"], to: "COMPLETED", clientId: user.id })) !== 1) {
         const latest = await orders.getOrderForParticipant(user, orderId);
-        if (latest.status === "COMPLETED") return { order: orders.serializeOrder(latest), changed: false };
+        if (latest.status === "COMPLETED") {
+          await onAccepted?.(orderId, user.id);
+          return { order: orders.serializeOrder(latest), changed: false };
+        }
         throw conflict();
       }
+      await onAccepted?.(orderId, user.id);
       return { order: await current(user, orderId), changed: true };
     },
 
