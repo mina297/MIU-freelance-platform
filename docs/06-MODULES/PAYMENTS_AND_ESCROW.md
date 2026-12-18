@@ -101,7 +101,7 @@ Every move is one guarded write with its history row (`EscrowEvent`) and an audi
 same transaction, so a repeat or a race cannot move money twice. If a delayed final payment
 settles while the escrow is frozen, the money stays held and a Finance case is opened.
 
-**Reads:** `GET /orders/:id/escrow` returns amounts (total, held, remaining, fee, payout,
+**Reads:** `GET /escrows` (client or student: own orders with escrow status, held, remaining, next instalment and payout; `status` filter incl. `AWAITING_FUNDING`; paginated; a cancelled order that never held money is hidden), `GET /orders/:id/escrow` returns amounts (total, held, remaining, fee, payout,
 refunded), the next payable instalment, attempts, the event history, the dispute and the actions
 the caller may take (`canPay`, `canCancel`, `canDispute`). `GET /earnings` (student) returns
 held, pending, released, payout after fees, fees, disputed and refunded. `GET /admin/escrows`

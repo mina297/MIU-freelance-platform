@@ -27,6 +27,29 @@ function fakePrisma() {
       return { count: hits.length };
     },
   };
+  // Enough of Prisma's where language for the order list: AND / OR, { not }, and the
+  // one-to-one escrow relation with is / isNot.
+  const escrowOf = (order) => [...t.escrow.values()].find((e) => e.orderId === order.id) ?? null;
+  const orderMatches = (order, where = {}) =>
+    Object.entries(where).every(([k, v]) => {
+      if (k === "AND") return v.every((w) => orderMatches(order, w));
+      if (k === "OR") return v.some((w) => orderMatches(order, w));
+      if (k === "escrow") {
+        const e = escrowOf(order);
+        if ("isNot" in v) return v.isNot === null ? e !== null : e === null;
+        if ("is" in v) return v.is === null ? e === null : e !== null && matches(e, v.is);
+        return false;
+      }
+      if (v && typeof v === "object" && "not" in v) return order[k] !== v.not;
+      return matches(order, { [k]: v });
+    });
+  const listOrders = (where) => [...t.order.values()].filter((o) => orderMatches(o, where));
+  fake.order.count = async ({ where }) => listOrders(where).length;
+  fake.order.findMany = async ({ where, skip = 0, take = 1000 }) =>
+    listOrders(where)
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+      .slice(skip, skip + take)
+      .map((o) => ({ ...o, escrow: clone(escrowOf(o)), service: o.service ?? null, project: o.project ?? null, client: o.client ?? null, student: o.student ?? null }));
   fake.delivery = { count: async ({ where }) => list(t.deliveries, where).length };
   fake.payment = {
     findUnique: async ({ where }) => {

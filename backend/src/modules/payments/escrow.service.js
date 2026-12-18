@@ -2,7 +2,7 @@ const { AppError } = require("../../shared/errors");
 const { piastresToEgp } = require("../../shared/money");
 const { UUID } = require("../admin/admin.validation");
 const { FEE_PERCENT, splitInstallments, platformFee, releaseAmounts, nextInstallment, assertTransition } = require("./escrowPolicy");
-const { parseDispute, parseResolve, parseEscrowQuery } = require("./escrow.validation");
+const { parseDispute, parseResolve, parseEscrowQuery, MINE_STATUSES } = require("./escrow.validation");
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Order not found.");
 const conflict = () => new AppError(409, "CONFLICT", "The escrow changed. Reload and try again.");
@@ -189,6 +189,60 @@ function createEscrowService({ prisma, orders, cases, audit }) {
         });
       });
       return view(admin, orderId);
+    },
+
+    // The signed-in client's or student's own orders with where their money stands. A
+    // cancelled order that never held money is left out; a refunded one stays.
+    async listMine(user, query) {
+      const q = parseEscrowQuery(query, MINE_STATUSES);
+      const own = user.role === "CLIENT" ? { clientId: user.id } : { studentId: user.id };
+      const visible = { OR: [{ status: { not: "CANCELLED" } }, { escrow: { isNot: null } }] };
+      const byStatus = !q.status
+        ? null
+        : q.status === "AWAITING_FUNDING"
+          ? { status: "AWAITING_PAYMENT", escrow: { is: null } }
+          : { escrow: { is: { status: q.status } } };
+      const where = { ...own, AND: byStatus ? [visible, byStatus] : [visible] };
+      const [rows, total] = await Promise.all([
+        prisma.order.findMany({
+          where,
+          include: {
+            escrow: true,
+            service: { select: { title: true } },
+            project: { select: { title: true } },
+            client: { select: { firstName: true, lastName: true } },
+            student: { select: { firstName: true, lastName: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        }),
+        prisma.order.count({ where }),
+      ]);
+      const name = (person) => (person ? `${person.firstName} ${person.lastName}`.trim() : "");
+      return {
+        data: rows.map((order) => {
+          const escrow = order.escrow ?? null;
+          const next = nextInstallment({ order, escrow });
+          const held = escrow ? escrow.amountPiastres : 0;
+          return {
+            orderId: order.id,
+            source: order.source,
+            title: order.service?.title || order.project?.title || "",
+            counterpartyName: name(user.role === "CLIENT" ? order.student : order.client),
+            orderStatus: order.status,
+            escrowStatus: escrow ? escrow.status : "AWAITING_FUNDING",
+            totalEGP: egp(order.agreedAmountPiastres),
+            heldEGP: egp(held),
+            remainingEGP: egp(order.agreedAmountPiastres - held),
+            nextPayment: next ? { installment: next.installment, amountEGP: egp(next.amountPiastres) } : null,
+            payoutEGP: egp(escrow?.status === "RELEASED" ? escrow.payoutPiastres : order.agreedAmountPiastres - platformFee(order.agreedAmountPiastres)),
+            createdAt: order.createdAt,
+            simulated: true,
+          };
+        }),
+        meta: { page: q.page, pageSize: q.pageSize, total, totalPages: Math.ceil(total / q.pageSize) },
+      };
     },
 
     // Super Admin overview of every escrow, optionally by status.

@@ -313,3 +313,47 @@ describe("escrow HTTP access control", () => {
     }
   });
 });
+
+describe("a user's own escrow list", () => {
+  let ctx;
+  beforeEach(() => { ctx = setup(); });
+
+  test("shows an unfunded order as awaiting funding with the first instalment due", async () => {
+    const list = await ctx.escrow.listMine(client, {});
+    assert.equal(list.data.length, 1);
+    assert.equal(list.data[0].escrowStatus, "AWAITING_FUNDING");
+    assert.deepEqual(list.data[0].nextPayment, { installment: 1, amountEGP: 1100 });
+    assert.equal(list.data[0].heldEGP, 0);
+    assert.equal(list.data[0].remainingEGP, 2200);
+    assert.equal(list.meta.total, 1);
+  });
+
+  test("a funded order shows what is held and the student's payout after the fee", async () => {
+    await ctx.fund();
+    const [row] = (await ctx.escrow.listMine(student, {})).data;
+    assert.equal(row.escrowStatus, "HELD");
+    assert.equal(row.heldEGP, 1100);
+    assert.equal(row.remainingEGP, 1100);
+    assert.equal(row.payoutEGP, 1980);
+  });
+
+  test("only the two parties see the order, and filters apply", async () => {
+    await ctx.fund();
+    assert.equal((await ctx.escrow.listMine(otherClient, {})).data.length, 0);
+    assert.equal((await ctx.escrow.listMine(outsider, {})).data.length, 0);
+    assert.equal((await ctx.escrow.listMine(client, { status: "HELD" })).data.length, 1);
+    assert.equal((await ctx.escrow.listMine(client, { status: "AWAITING_FUNDING" })).data.length, 0);
+    assert.equal((await ctx.escrow.listMine(client, { status: "DISPUTED" })).data.length, 0);
+    await assert.rejects(ctx.escrow.listMine(client, { status: "NOPE" }), (e) => e.code === "VALIDATION_ERROR");
+  });
+
+  test("a cancelled order that never held money is hidden; a refunded one stays", async () => {
+    await ctx.escrow.cancel(client, ORDER);
+    assert.equal((await ctx.escrow.listMine(client, {})).data.length, 0);
+    const again = setup();
+    await again.fund();
+    await again.escrow.cancel(client, ORDER);
+    const [row] = (await again.escrow.listMine(client, {})).data;
+    assert.equal(row.escrowStatus, "REFUNDED");
+  });
+});

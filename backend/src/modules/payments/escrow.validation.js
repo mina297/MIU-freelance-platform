@@ -2,6 +2,7 @@ const { validationError } = require("../projects/projects.validation");
 
 const DECISIONS = ["RELEASE", "REFUND"];
 const ESCROW_STATUSES = ["HELD", "RELEASE_PENDING", "RELEASED", "REFUNDED", "DISPUTED"];
+const MINE_STATUSES = ["AWAITING_FUNDING", ...ESCROW_STATUSES];
 const MIN_REASON = 10;
 const MAX_REASON = 500;
 const MAX_PAGE_SIZE = 100;
@@ -32,9 +33,11 @@ function parseResolve(body) {
   return { decision: input.decision, reason };
 }
 
-function parseEscrowQuery(query) {
+// Shared by the Super Admin list (escrow statuses) and a user's own list (which can also
+// ask for orders still awaiting funding).
+function parseEscrowQuery(query, allowed = ESCROW_STATUSES) {
   const errors = [];
-  if (query.status !== undefined && !ESCROW_STATUSES.includes(query.status)) errors.push({ field: "status", message: `status must be one of ${ESCROW_STATUSES.join(", ")}.` });
+  if (query.status !== undefined && !allowed.includes(query.status)) errors.push({ field: "status", message: `status must be one of ${allowed.join(", ")}.` });
   const read = (field, fallback, max) => {
     if (query[field] === undefined) return fallback;
     const n = Number(query[field]);
@@ -47,4 +50,4 @@ function parseEscrowQuery(query) {
   return { status: query.status, page, pageSize };
 }
 
-module.exports = { parseDispute, parseResolve, parseEscrowQuery, DECISIONS, ESCROW_STATUSES };
+module.exports = { parseDispute, parseResolve, parseEscrowQuery, DECISIONS, ESCROW_STATUSES, MINE_STATUSES };
