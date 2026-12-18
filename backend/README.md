@@ -676,3 +676,27 @@ audit writer is still the placeholder. Support and AI/Quality still need their o
 Verification: `npm test` passed all 144 unit tests with an in-memory Prisma stand-in. The
 migration was generated with `prisma migrate diff` and **not applied**; real SQL,
 concurrency and persistence after restart are untested.
+## Service quotes API
+
+Branch `feat/m2-quotes-api` adds `POST /api/v1/services/:id/quote` (SRS FR-C08). It has
+no tables and no migration: a quote is calculated on demand from the stored terms.
+
+| Item | Behavior |
+| --- | --- |
+| Access | Clients only (visitors 401, students and admins 403). |
+| Request | `{ "packageId": "<uuid>", "extraIds": ["<uuid>"] }`. Totals, prices or days sent by the browser are ignored. |
+| Response | `{ data: { serviceId, package, extras, totalEGP, deliveryDays, calculatedAt } }` with the selected terms copied. `providerId` is not included. |
+| Calculation | Exact integer piastres: package price plus the extras' prices. Delivery days are the package days plus the extras' added days. |
+| 400 | Malformed selection: missing or non-UUID package, duplicate or too many extras (at most 50). |
+| 404 | Service is missing, malformed, draft or paused (all indistinguishable). |
+| 409 `STALE_SELECTION` | A package or extra is archived or belongs to another service. Details list the fields. |
+| 422 `QUOTE_TOO_LARGE` | Total above the 21,474,836.47 EGP storage bound. |
+
+The quotes module reads services only through `getQuotableService` on the services
+module. A quote is **not stored or reserved**, and it has no expiry: the orders module
+(`feat/m2-orders-core-api`) calls `buildQuote` again at confirmation, so a stale
+selection is rejected there and the agreed terms are copied into the order then.
+
+**Verified:** 95 database-free unit tests (calculation, parsing, stale handling, HTTP
+access control). **Unverified until a real database is available:** the
+`getQuotableService` query against real data and live endpoints.
