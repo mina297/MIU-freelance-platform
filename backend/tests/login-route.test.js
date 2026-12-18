@@ -24,6 +24,13 @@ function database(record = account) {
       create: async ({ data }) => { writes.push(data); return { expiresAt: data.expiresAt }; },
       updateMany: async ({ where }) => { revoked.push(where.tokenHash); return { count: 1 }; },
     },
+    // createVerifiedSession: one INSERT ... SELECT that re-checks the account.
+    // Template values, in order: id, tokenHash, lastSeenAt, expiresAt, userId, version.
+    $queryRaw: async (_strings, ...values) => {
+      if (!record || record.accountStatus !== "ACTIVE" || (record.credentialVersion ?? 0) !== values[5]) return [];
+      writes.push({ tokenHash: values[1], userId: values[4] });
+      return [{ id: values[0] }];
+    },
     $transaction: async callback => callback(prisma),
   };
   return { prisma, writes, revoked };
@@ -149,7 +156,7 @@ test("secure deployment cookies require HTTPS and use host-only Secure attribute
 
 test("storage failures return sanitized 500 responses and no usable session cookie", async () => {
   const { prisma } = database();
-  prisma.$transaction = async () => { throw new Error("private connection URL and token"); };
+  prisma.$queryRaw = async () => { throw new Error("private connection URL and token"); };
   await withServer({ getPrisma: () => prisma }, async post => {
     const response = await post(credentials);
     assert.equal(response.status, 500);

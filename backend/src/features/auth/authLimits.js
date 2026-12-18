@@ -30,7 +30,13 @@ function createAuthLimits({ store, secret, loginLimit = {} }) {
       return { events, expiresAt: expires(events, now, windowMs), result: { allowed: true, id, key: bucket, admittedAt: now } };
     });
   }
+  const loginIPLimit = () => [loginLimit.maxAttempts ?? limits.loginIP[0], loginLimit.windowMs ?? WINDOW_MS];
   return {
+    // Same bucket as middleware("loginIP"), for handlers that overlap it with other work.
+    admitLoginIP(ip) {
+      const [max, windowMs] = loginIPLimit();
+      return take("loginIP", [ip], max, windowMs);
+    },
     middleware(scope) {
       const [max, windowMs] = scope === "loginIP"
         ? [loginLimit.maxAttempts ?? limits.loginIP[0], loginLimit.windowMs ?? WINDOW_MS] : limits[scope];
