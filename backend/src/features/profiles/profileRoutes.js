@@ -4,6 +4,7 @@ const { requireSession } = require("../auth/requireSession");
 const { enforceSessionTransport } = require("../auth/sessionCookie");
 const { UUID, requireRoles } = require("../../shared/authorization");
 const { writeAudit } = require("../../shared/audit");
+const { isPubliclyVisible } = require("./publicSummary");
 const TEXT = { headline: 120, shortBio: 500, about: 5000, experience: 5000, location: 120,
   organizationName: 150, fieldOfStudy: 150, yearLabel: 80, availability: 100 };
 function validateProfile(input) {
@@ -82,8 +83,7 @@ function createProfileRouter({ getPrisma, allowedOrigins, secureCookies }) {
     res.set("Cache-Control", "no-store");
     if (!UUID.test(req.params.id)) return res.status(404).json({ ok: false });
     const user = await getPrisma().user.findUnique({ where: { id: req.params.id }, select: { ...accountSelect, profile: true } });
-    if (!user || user.accountStatus !== "ACTIVE" || !["STUDENT", "CLIENT"].includes(user.role) || !user.profile?.isPublic)
-      return res.status(404).json({ ok: false });
+    if (!isPubliclyVisible(user)) return res.status(404).json({ ok: false });
     return res.json({ ok: true, profile: present(user, user.profile, false) });
   });
   return router;
