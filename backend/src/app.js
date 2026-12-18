@@ -8,6 +8,8 @@ const { createFileRouter } = require("./features/files/fileRoutes");
 const { createAuthLimits } = require("./features/auth/authLimits");
 const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
 const { trustedProxySetting } = require("./features/auth/trustedProxy");
+const routes = require("./routes");
+const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
 function createApp({
   getPrisma = () => require("./config/prisma"),
@@ -43,6 +45,15 @@ function createApp({
   app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent, authLimits }));
   app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
   app.use("/api/v1", createFileRouter({ getPrisma, secureCookies, allowedOrigins, readObject }));
+
+  // Marketplace, finance and committee modules keep their own JSON parsing,
+  // 404 and error format; account routes above keep the stricter auth parsing.
+  const moduleApi = express.Router();
+  moduleApi.use(express.json());
+  moduleApi.use(routes);
+  moduleApi.use(notFoundHandler);
+  moduleApi.use(moduleErrorHandler);
+  app.use("/api/v1", moduleApi);
 
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
