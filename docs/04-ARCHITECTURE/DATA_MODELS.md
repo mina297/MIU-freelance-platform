@@ -8,6 +8,21 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+Settings restoration follow-up: `Profile.data.settings` privately stores the
+original account fields (`username`, `phone`, `country`, `city`, optional
+`dateOfBirth`), original workspace preferences and boolean visibility choices.
+Each section/key/type is validated; account email/role/status cannot be written
+through these fields. Public serializers omit `settings`, and apply public
+rate/availability/contact-link visibility. This uses the existing JSON column;
+no migration is required. Original frontend cards and fields are retained.
+
+Phase 2 Task 5 addition (18 December): `Profile.data.preferences` stores validated
+`language` (`en`, `ar`) and `appearance` (`light`, `dark`, `system`) for the owner;
+public profile serializers omit it. `PrivateFile.purpose = PROFILE_PHOTO` identifies
+account images stored in the private bucket. Replacement/removal marks prior
+photo records deleted under the owner row lock. No schema migration is needed.
+See [Task 5](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md).
+
 Authentication policy addition (18 December): AuthRateLimit stores `key` (HMAC
 digest primary key), bounded JSON `events` (request/failure/pending timestamps and
 random non-credential IDs), and indexed `expiresAt`. No user FK is intentional:
@@ -517,5 +532,20 @@ by this foundation.
 - [API Contracts](API_CONTRACTS.md)
 
 ## Freelancer discovery read model — Phase 1
+
+### Phase 2 Task 5 private settings and derived visibility
+
+`Profile.data.settings.account|privacy|preferences` stores validated private
+workspace values. `data.preferences` mirrors language/appearance for the
+existing account adapter; preference saves update both representations.
+Public profile serialization excludes both containers. Derived public
+`searchIndexable`/`allowClientMessages` combine publication, active status and
+privacy settings. `presence.online` uses valid sessions seen within five
+minutes; opt-in `lastActiveAt` uses the latest session timestamp. These are
+read models, not new persisted columns. M5 summary fields are unchanged.
+
+Removing a portfolio image nulls `PortfolioItem.fileId` and sets
+`PrivateFile.deletedAt`; the portfolio record survives. Replace/remove/delete
+serialize per owner and audit committed changes. No migration is required.
 
 The directory derives `{ id, displayName, services, skills, startingPriceEGP }` from published services and the marketplace public participant adapter. `services` contains matching `{ service, package }` pairs; `skills` contains their declared tags; `startingPriceEGP` is the minimum valid matching package price or `null`. It stores no profile edits, hourly rates, ratings, availability, identity evidence or authentication fields. Filters apply to the same service before grouping by provider. See [Freelancer Discovery](../06-MODULES/FREELANCER_DISCOVERY.md) for the pending Member 5 identity dependency.

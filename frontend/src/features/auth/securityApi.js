@@ -49,6 +49,7 @@ export async function securityRequest(path, body) {
     )
       return {
         ok: false,
+        status: response.status,
         errors: Object.fromEntries(
           Object.entries(result.errors).filter(
             ([key, value]) =>
@@ -66,6 +67,11 @@ export async function securityRequest(path, body) {
                 "languages",
                 "location",
                 "rateEGP",
+                "organizationName",
+                "fieldOfStudy",
+                "yearLabel",
+                "availability",
+                "experience",
               ].includes(key) &&
               typeof value === "string" &&
               value.length <= 300,
@@ -74,18 +80,24 @@ export async function securityRequest(path, body) {
       };
     return {
       ok: false,
+      status: response.status,
       errors: {
         form:
-          response.status === 429
-            ? "Too many attempts. Try again later."
-            : "Unable to complete the request. Try again later.",
+          response.status === 404
+            ? "This profile is private or unavailable."
+            : response.status === 429
+              ? "Too many attempts. Try again later."
+              : "Unable to complete the request. Try again later.",
       },
     };
   } catch {
     return {
       ok: false,
       errors: {
-        form: "We could not confirm the change. Check your connection before trying again.",
+        form:
+          body === undefined
+            ? "Could not load your profile. Check your connection and retry."
+            : "We could not confirm the change. Check your connection before trying again.",
       },
     };
   }

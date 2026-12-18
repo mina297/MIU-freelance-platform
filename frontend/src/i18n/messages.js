@@ -1251,6 +1251,19 @@ export const ar = {
   "Simulate expiry": "محاكاة انتهاء الجلسة",
   "Simulated Phase 1 review · Reviewing as":
     "تقييم تجريبي للمرحلة الأولى · التقييم باسم",
+  "Saved to your account. Visitors see it when your profile is published.":
+    "يُحفظ في حسابك. يراه الزوار عندما يكون ملفك منشورًا.",
+  "Could not load the portfolio. Try again later.":
+    "تعذر تحميل معرض الأعمال. حاول لاحقًا.",
+  "Portfolio item saved to your account.": "تم حفظ العمل في حسابك.",
+  "Portfolio item removed.": "تم حذف العمل.",
+  "Could not save this portfolio item. Try again.":
+    "تعذر حفظ هذا العمل. حاول مرة أخرى.",
+  "Could not remove this item. Try again.": "تعذر حذف هذا العمل. حاول مرة أخرى.",
+  "Choose a PNG, JPG or WebP image.": "اختر صورة PNG أو JPG أو WebP.",
+  "Choose a PNG, JPG or WebP image up to 5 MB.":
+    "اختر صورة PNG أو JPG أو WebP حتى 5 ميجابايت.",
+  "Remove “{value0}” from this profile?": "هل تريد إزالة «{value0}» من هذا الملف؟",
   "Simulated Phase 1 workflow": "مسار تجريبي للمرحلة الأولى",
   "Simulated access, progress, ratings, and finances. No backend or real identity verification.":
     "الوصول والتقدم والتقييمات والأموال محاكاة. لا توجد خوادم خلفية أو عملية تحقق حقيقية من الهوية.",

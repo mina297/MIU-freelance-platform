@@ -1,5 +1,32 @@
 // Draft Arabic settings copy, following the existing interface dictionary.
 export default {
+  "Could not refresh your profile. Showing previously loaded data.":
+    "تعذر تحديث الملف الشخصي. نعرض البيانات المحمّلة سابقًا.",
+  "Your session changed. Sign in again.":
+    "تغيّرت جلسة حسابك. سجّل الدخول مرة أخرى.",
+  "Saved account": "حساب محفوظ",
+  "PNG, JPG or WebP · max 2 MB": "PNG أو JPG أو WebP · بحد أقصى ٢ ميجابايت",
+  "Choose a PNG, JPG or WebP image up to 2 MB.":
+    "اختر صورة PNG أو JPG أو WebP بحجم لا يتجاوز ٢ ميجابايت.",
+  "Your profile is saved on the server.": "يُحفظ ملفك الشخصي على الخادم.",
+  "Profile saved to your account.": "تم حفظ الملف الشخصي في حسابك.",
+  "Could not load your profile. Try again later.":
+    "تعذر تحميل ملفك الشخصي. حاول مرة أخرى لاحقًا.",
+  "Could not load your profile. Check your connection and retry.":
+    "تعذر تحميل ملفك الشخصي. تحقق من اتصالك وأعد المحاولة.",
+  "Could not save profile changes. Try again later.":
+    "تعذر حفظ تغييرات الملف الشخصي. حاول مرة أخرى لاحقًا.",
+  "Your profile is saved on the server. Only published profiles are visible to visitors.":
+    "يُحفظ ملفك الشخصي على الخادم. لا يظهر للزوار إلا إذا نشرته.",
+  "Publish my profile": "نشر ملفي الشخصي",
+  "These profile settings are not available yet.":
+    "إعدادات الملف الشخصي هذه غير متاحة حاليًا.",
+  "Image storage is not configured.": "خدمة تخزين الصور غير مُعدّة.",
+  "Could not save profile photo. Your other changes were saved. Retry the photo.":
+    "تعذر حفظ الصورة. حُفظت تغييراتك الأخرى؛ أعد محاولة رفع الصورة.",
+  "Enter a first and last name of up to 80 characters each.":
+    "أدخل الاسم الأول واسم العائلة بحد أقصى ٨٠ حرفًا لكل منهما.",
+  "Choose a supported language and appearance.": "اختر لغة ومظهرًا مدعومين.",
   "Update password": "تحديث كلمة المرور",
   "{value0}% Complete": "مكتمل بنسبة {value0}%",
   "Profile completion details": "تفاصيل اكتمال الملف الشخصي",

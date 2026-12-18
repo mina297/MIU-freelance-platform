@@ -15,6 +15,7 @@ const empty = (phase = "ready") => ({
 export function createServerSession({
   api = authApi,
   onAuthenticated = () => {},
+  onStateChange = () => {},
 } = {}) {
   let state = empty("loading");
   let revision = 0;
@@ -25,6 +26,7 @@ export function createServerSession({
   const publish = (next, id) => {
     if (id !== revision) return;
     state = next;
+    onStateChange(next);
     listeners.forEach((listener) => listener());
   };
   const enqueue = (work) => {
@@ -95,7 +97,14 @@ export function createServerSession({
       const previous = state.session;
       const id = ++revision;
       publish(
-        { ...state, phase: "loading", error: null, errorAction: null },
+        // Keep mounted forms and file selections during focus/route checks.
+        // Initial hydration and security mutations still block access.
+        {
+          ...state,
+          phase: state.phase === "ready" ? "ready" : "loading",
+          error: null,
+          errorAction: null,
+        },
         id,
       );
       const operation = enqueue(async () => {

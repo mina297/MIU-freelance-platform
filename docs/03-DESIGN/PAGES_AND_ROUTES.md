@@ -7,6 +7,25 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+Latest user direction, 18 December: the original full Profile Settings interface
+and its eight existing student sections are restored. Client Profile settings
+again opens `/profile/edit`; the newly added client settings menu was removed.
+Existing page design, controls and content must be preserved unless the user
+explicitly requests a visual change. Remote persistence and upload repairs stay
+behind the original components. No CSS files changed. This supersedes the
+additional client query-menu navigation described in the earlier update below.
+
+### Task 5 profile integration — 18 December 2026
+
+Student profiles retain their existing header/cards/tabs with remote data. Client
+profiles now load remote data as well. Both owners can use
+`/profile?settings=account|professional|privacy|preferences|security`; student
+settings reuse the application sidebar, and client settings expose those existing
+query destinations in the profile workspace. Account photos persist remotely.
+Only the initial data/session check shows loading; subsequent successful session
+checks keep the active page/form mounted. See [Task 5](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md).
+This supersedes the unavailable-preferences statement in the earlier update below.
+
 ### Remote account/profile integration — 18 December 2026
 
 Active `/profile`, `/profile/edit`, `/students/:studentId` and `/clients/:clientId`

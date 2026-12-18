@@ -8,6 +8,9 @@ import {
   saveSettingsSection,
   SETTINGS_KEY,
   validateSettingsSection,
+  validateAccountFieldGroup,
+  accountIdentityKeys,
+  accountContactKeys,
   saveAccountFields,
   saveAccountIdentity,
   getProfileCompletion,
@@ -23,6 +26,27 @@ const session = {
     accountStatus: "active",
   },
 };
+
+test("account editors validate their own fields without hidden errors from other groups", () => {
+  const account = {
+    ...defaultSettings().account,
+    email: "fixture@example.test",
+    country: "Egypt",
+  };
+  assert.deepEqual(validateAccountFieldGroup(account, accountIdentityKeys), {});
+  assert.ok(validateAccountFieldGroup(account, accountContactKeys).email);
+  assert.ok(
+    validateAccountFieldGroup({ ...account, country: "" }, accountIdentityKeys)
+      .country,
+  );
+  assert.deepEqual(
+    validateAccountFieldGroup(
+      { ...account, email: "student@miuegypt.edu.eg", username: "!" },
+      accountContactKeys,
+    ),
+    {},
+  );
+});
 
 test("completion weights match saved fields and explain every missing contribution", () => {
   const empty = getProfileCompletion({}, { country: "Egypt" });
