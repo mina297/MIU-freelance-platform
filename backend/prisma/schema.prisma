@@ -415,6 +415,7 @@ model Order {
   status               OrderStatus        @default(AWAITING_PAYMENT)
   payments             Payment[]
   escrow               EscrowRecord?
+  escrowEvents         EscrowEvent[]
   requirements         OrderRequirement[]
   deliveries           Delivery[]
   revisionRequests     RevisionRequest[]
@@ -572,11 +573,44 @@ model EscrowRecord {
   feePiastres         Int
   status         EscrowStatus @default(HELD)
   releasedAt     DateTime?
+  // Set when escrow is released (what the student receives after the fee) or refunded.
+  payoutPiastres   Int?
+  refundedPiastres Int?
+  // Set when either party opens a dispute; a Finance case is opened for it.
+  disputeReason  String?
+  disputedAt     DateTime?
+  disputedById   String?      @db.Uuid
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   @@index([clientId, status])
   @@index([studentId, status])
+}
+
+enum EscrowEventType {
+  FUNDED_INITIAL
+  FUNDED_FINAL
+  ACCEPTED
+  RELEASED
+  REFUNDED
+  CANCELLED
+  DISPUTE_OPENED
+  DISPUTE_RESOLVED
+}
+
+// Append-only history of every money movement and decision on an order's escrow. It is
+// what the escrow timeline, the earnings history and the audit trail read.
+model EscrowEvent {
+  id             String          @id @default(uuid()) @db.Uuid
+  orderId        String          @db.Uuid
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  type           EscrowEventType
+  actorId        String?         @db.Uuid
+  amountPiastres Int             @default(0)
+  note           String?
+  createdAt      DateTime        @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 // Deduplicates provider (webhook) events: providerEventId is unique, so a replayed
