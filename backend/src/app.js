@@ -7,6 +7,7 @@ const { createSecurityRouter } = require("./features/auth/securityRoutes");
 const { createProfileRouter } = require("./features/profiles/profileRoutes");
 const { createFileRouter } = require("./features/files/fileRoutes");
 const { createPortfolioRouter } = require("./features/profiles/portfolioRoutes");
+const { createAvatarRouter } = require("./features/profiles/avatarRoutes");
 const { createSupabaseObjectReader, createSupabaseObjectStore } = require("./shared/privateFiles");
 const { createAuthLimits } = require("./features/auth/authLimits");
 const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
@@ -52,6 +53,7 @@ function createApp({
   app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
   app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent, authLimits }));
   app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
+  app.use("/api/v1", createAvatarRouter({ getPrisma, secureCookies, allowedOrigins, readObject, objectStore }));
   app.use("/api/v1", createPortfolioRouter({ getPrisma, secureCookies, allowedOrigins, readObject, objectStore }));
   app.use("/api/v1", createFileRouter({ getPrisma, secureCookies, allowedOrigins, readObject }));
 
