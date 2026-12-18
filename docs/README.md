@@ -47,6 +47,7 @@ This documentation is intended for:
 | [API Contracts](04-ARCHITECTURE/API_CONTRACTS.md)                 | API conventions; implemented and proposed endpoints |
 | [Member 2 — Marketplace API](04-ARCHITECTURE/M2_MARKETPLACE_API.md) | Implemented projects, proposals, services, orders, reviews, discovery and moderation endpoints |
 | [Member 4 — Public Help Center API](04-ARCHITECTURE/M4_PUBLIC_HELP.md) | Implemented public Help Center articles endpoint |
+| [Member 5 — Public student summary](04-ARCHITECTURE/M5_PUBLIC_STUDENT_SUMMARY.md) | Implemented public student summary with real ratings |
 
 ### 05 — Development
 

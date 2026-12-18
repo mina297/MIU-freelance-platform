@@ -31,6 +31,8 @@ import { useStudentProfile } from "./hooks/useStudentProfile.js";
 import FreelancerSettings from "./FreelancerSettings.jsx";
 import { publicProfileVisibility } from "./freelancerSettingsModel.js";
 import { isServerProfileId } from "./utils/remoteStudentProfile.js";
+import { usePublicStudentSummary } from "./hooks/usePublicStudentSummary.js";
+import { toProfileRatingSummary } from "./api/studentSummaryApi.js";
 import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /** Student profile overview, portfolio, qualifications and review tabs. */
@@ -76,6 +78,11 @@ export default function StudentProfilePage({
   });
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, studentId, "student");
+  // Server profiles get their rating from the public summary (real reviews); demo
+  // profiles keep their local rating. Until it loads, the stored zero is shown.
+  const summary = usePublicStudentSummary(studentId, {
+    enabled: isServerProfileId(studentId),
+  });
   useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
   const settingsOpen = isOwner && Boolean(settingsSection);
   useEffect(() => {
@@ -145,13 +152,20 @@ export default function StudentProfilePage({
       </Content>
     );
   }
+  const ratedProfile =
+    summary.status === "ready"
+      ? {
+          ...originalProfile,
+          ratingSummary: toProfileRatingSummary(summary.data.ratingSummary),
+        }
+      : originalProfile;
   const profile = isOwner
-    ? originalProfile
+    ? ratedProfile
     : {
-        ...originalProfile,
-        rateEGP: visibility.showRate ? originalProfile.rateEGP : null,
-        availability: visibility.showOnline ? originalProfile.availability : "",
-        links: visibility.showContact ? originalProfile.links : [],
+        ...ratedProfile,
+        rateEGP: visibility.showRate ? ratedProfile.rateEGP : null,
+        availability: visibility.showOnline ? ratedProfile.availability : "",
+        links: visibility.showContact ? ratedProfile.links : [],
       };
 
   function handleLeaveReview() {
