@@ -22,12 +22,7 @@ export { default as PortfolioItemModal } from "./components/PortfolioItemModal.j
 export { default as PortfolioItemForm } from "./components/PortfolioItemForm.jsx";
 export { default as PortfolioSection } from "./components/PortfolioSection.jsx";
 export { validatePortfolioItem } from "./utils/validatePortfolioItem.js";
-export {
-  getResolvedPortfolioItems,
-  upsertPortfolioItem,
-  deletePortfolioItem,
-} from "./utils/portfolioStorage.js";
-export { PORTFOLIO_OVERRIDES_STORAGE_KEY } from "./constants.js";
+export { getResolvedPortfolioItems } from "./utils/portfolioStorage.js";
 export { default as ReviewsSection } from "./components/ReviewsSection.jsx";
 export { default as CompletedJobsSection } from "./components/CompletedJobsSection.jsx";
 export {

@@ -10,6 +10,7 @@ const { isPubliclyVisible } = require("./publicSummary");
 const { MAX_ITEMS, MAX_IMAGE_BYTES, IMAGE_TYPES, sniffImageType, validatePortfolioItem, presentOwn, presentPublic } = require("./portfolio");
 
 const fileSelect = { select: { id: true, objectKey: true, mediaType: true, size: true, deletedAt: true } };
+const itemFields = { id: true, title: true, category: true, summary: true, monthLabel: true, tools: true, description: true, createdAt: true };
 const missing = res => res.status(404).json({ ok: false });
 
 function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readObject, objectStore }) {
@@ -24,7 +25,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
 
   router.get("/users/me/portfolio", ...guarded, async (req, res) => {
     const items = await getPrisma().portfolioItem.findMany({ where: { ownerId: req.auth.user.id },
-      orderBy: { createdAt: "asc" }, select: { id: true, title: true, description: true, createdAt: true, file: fileSelect } });
+      orderBy: { createdAt: "asc" }, select: { ...itemFields, file: fileSelect } });
     res.json({ ok: true, maxItems: MAX_ITEMS, items: items.map(presentOwn) });
   });
 
@@ -36,7 +37,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
       // A no-op update takes the account row lock, so concurrent requests cannot exceed the limit.
       await tx.user.updateMany({ where: { id: ownerId }, data: { updatedAt: new Date() } });
       if (await tx.portfolioItem.count({ where: { ownerId } }) >= MAX_ITEMS) return null;
-      const item = await tx.portfolioItem.create({ data: { ownerId, ...validation.data }, select: { id: true, title: true, description: true, createdAt: true } });
+      const item = await tx.portfolioItem.create({ data: { ownerId, ...validation.data }, select: itemFields });
       await writeAudit(tx, { actorId: ownerId, targetId: item.id, action: "PORTFOLIO_CHANGED" });
       return item;
     });
@@ -113,7 +114,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
       select: { id: true, role: true, accountStatus: true, profile: { select: { isPublic: true } } } });
     if (!isPubliclyVisible(owner) || owner.role !== "STUDENT") return missing(res);
     const items = await prisma.portfolioItem.findMany({ where: { ownerId: owner.id, fileId: { not: null } },
-      orderBy: { createdAt: "asc" }, select: { id: true, title: true, description: true, file: fileSelect } });
+      orderBy: { createdAt: "asc" }, select: { ...itemFields, file: fileSelect } });
     return res.json({ ok: true, items: items.filter(item => item.file && !item.file.deletedAt).map(presentPublic) });
   });
 

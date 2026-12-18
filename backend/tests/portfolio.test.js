@@ -63,7 +63,8 @@ async function withServer(w, options, run) {
     await run(call);
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
-const create = async (call, title = "Logo set", as = "owner") => (await (await call("/users/me/portfolio", { as, method: "POST", json: { title, description: "Fictional work" } })).json()).item;
+const fields = (title = "Logo set") => ({ title, category: "Branding", summary: "A fictional branding project for a campus club.", tools: ["Figma"], description: "Fictional work" });
+const create = async (call, title = "Logo set", as = "owner") => (await (await call("/users/me/portfolio", { as, method: "POST", json: fields(title) })).json()).item;
 const upload = (call, id, body = PNG, type = "image/png", as = "owner") => call(`/users/me/portfolio/${id}/image`, { as, method: "PUT", body, type });
 
 test("owner creates an item, uploads an image, lists it and views it", async () => {
@@ -90,11 +91,12 @@ test("only signed-in students manage portfolios; invalid input is rejected", asy
   await withServer(w, {}, async call => {
     assert.equal((await call("/users/me/portfolio")).status, 401);
     assert.equal((await call("/users/me/portfolio", { as: "client" })).status, 403);
-    assert.equal((await call("/users/me/portfolio", { as: "client", method: "POST", json: { title: "x" } })).status, 403);
-    for (const json of [{}, { title: "" }, { title: "a".repeat(121) }, { title: "ok", extra: 1 }, { title: "ok", description: "a".repeat(501) }, []])
+    assert.equal((await call("/users/me/portfolio", { as: "client", method: "POST", json: fields() })).status, 403);
+    for (const json of [{}, { ...fields(), title: "ab" }, { ...fields(), title: "a".repeat(81) }, { ...fields(), extra: 1 }, { ...fields(), description: "a".repeat(2001) },
+      { ...fields(), summary: "too short" }, { ...fields(), category: "Hacking" }, { ...fields(), tools: "Figma" }, { ...fields(), tools: Array(11).fill("x") }, { ...fields(), monthLabel: "a".repeat(21) }, []])
       assert.equal((await call("/users/me/portfolio", { as: "owner", method: "POST", json })).status, 400, JSON.stringify(json).slice(0, 40));
     assert.equal(w.counts().items, 0);
-    const foreign = await call("/users/me/portfolio", { as: "owner", method: "POST", json: { title: "ok" }, headers: { Origin: "https://evil.example" } });
+    const foreign = await call("/users/me/portfolio", { as: "owner", method: "POST", json: fields(), headers: { Origin: "https://evil.example" } });
     assert.equal(foreign.status, 403);
   });
 });
@@ -115,15 +117,27 @@ test("image upload accepts only real PNG, JPEG and WebP within 5 MB", async () =
     assert.equal((await upload(call, "not-a-uuid")).status, 404);
   });
 });
+test("the owner can edit an item's details without touching its image", async () => {
+  const w = world();
+  await withServer(w, {}, async call => {
+    const item = await create(call);
+    await upload(call, item.id);
+    const patch = await call(`/users/me/portfolio/${item.id}`, { as: "owner", method: "PATCH", json: { title: "New title", tools: ["Sketch"], category: "UI Design" } });
+    assert.equal(patch.status, 200);
+    const list = await (await call("/users/me/portfolio", { as: "owner" })).json();
+    assert.deepEqual([list.items[0].title, list.items[0].tools, list.items[0].category, list.items[0].hasImage], ["New title", ["Sketch"], "UI Design", true]);
+    assert.equal((await call(`/users/me/portfolio/${item.id}`, { as: "owner", method: "PATCH", json: { category: "Nope" } })).status, 400);
+  });
+});
 test("a student cannot touch another student's item and the 12-item limit holds", async () => {
   const w = world();
   await withServer(w, {}, async call => {
     const mine = await create(call);
     assert.equal((await upload(call, mine.id, PNG, "image/png", "other")).status, 404);
     assert.equal((await call(`/users/me/portfolio/${mine.id}`, { as: "other", method: "DELETE" })).status, 404);
-    assert.equal((await call(`/users/me/portfolio/${mine.id}`, { as: "other", method: "PATCH", json: { title: "hijack" } })).status, 404);
+    assert.equal((await call(`/users/me/portfolio/${mine.id}`, { as: "other", method: "PATCH", json: { title: "Hijacked" } })).status, 404);
     for (let i = 1; i < MAX_ITEMS; i++) await create(call, `Item ${i}`);
-    const extra = await call("/users/me/portfolio", { as: "owner", method: "POST", json: { title: "one too many" } });
+    const extra = await call("/users/me/portfolio", { as: "owner", method: "POST", json: fields("One too many") });
     assert.equal(extra.status, 409);
     assert.equal(w.counts().items, MAX_ITEMS);
   });
@@ -209,8 +223,11 @@ test("image type sniffing and item validation", () => {
   assert.equal(sniffImageType(WEBP), "image/webp");
   for (const bad of [Buffer.from("GIF89a-------"), Buffer.from("<svg xmlns=...></svg>"), Buffer.alloc(4), null, "png"])
     assert.equal(sniffImageType(bad), null);
-  assert.equal(validatePortfolioItem({ title: " Logo " }).data.title, "Logo");
+  assert.equal(validatePortfolioItem(fields(" Logo set ")).data.title, "Logo set");
+  assert.deepEqual(validatePortfolioItem({ ...fields(), tools: ["Figma", " Figma ", "Sketch"] }).data.tools, ["Figma", "Sketch"]);
   assert.equal(validatePortfolioItem({ description: "x" }, { partial: true }).ok, true);
+  assert.equal(validatePortfolioItem({ title: "ab" }, { partial: true }).ok, false);
+  assert.equal(validatePortfolioItem({ title: "Logo set" }).ok, false, "category and summary are required on create");
   assert.equal(validatePortfolioItem({}, { partial: true }).ok, false);
 });
 test("the storage writer targets the configured private bucket with the secret key and safe keys only", async () => {
