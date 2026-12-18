@@ -6,7 +6,7 @@ const { assertTestDatabase } = require("../../scripts/test-database-env");
 const { hashDemoPassword } = require("../../prisma/seed");
 const { registerUser } = require("../../src/features/auth/registerUser");
 const { verifyPassword } = require("../../src/features/auth/passwords");
-const { createDatabaseTestApp } = require("../helpers/testApp");
+const { createDatabaseTestApp, clearDatabaseTestRateLimits } = require("../helpers/testApp");
 const createApp = options => createDatabaseTestApp(prisma, options);
 const { loginUser } = require("../../src/features/auth/loginUser");
 const {
@@ -18,8 +18,8 @@ assertTestDatabase(process.env.DATABASE_URL);
 const prisma = require("../../src/config/prisma");
 const rollback = new Error("Intentional test transaction rollback");
 
-after(async () => prisma.$disconnect());
-beforeEach(async () => prisma.authRateLimit.deleteMany());
+after(async () => { await clearDatabaseTestRateLimits(prisma); await prisma.$disconnect(); });
+beforeEach(async () => clearDatabaseTestRateLimits(prisma));
 
 async function withRollback(operation, timeout = 10000) {
   await assert.rejects(

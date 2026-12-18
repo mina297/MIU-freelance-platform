@@ -22,8 +22,9 @@ import {
   parseCaseSummary,
   statusView,
   validateDecision,
+  formatWhen,
 } from "./verificationModel.js";
-import { PageHeading, SimulationNotice, formatWhen } from "./VerificationParts.jsx";
+import { PageHeading, SimulationNotice } from "./VerificationParts.jsx";
 import "./verification.css";
 
 const ROLE_LABEL = { STUDENT: "Student", CLIENT: "Client" };
@@ -48,28 +49,26 @@ function Detail({ api, caseId, onDecided }) {
   const [done, setDone] = useState(false);
 
   const fetchDetail = useCallback(
-    async (signal, { quiet = false } = {}) => {
-      if (!quiet) {
-        setLoad({ phase: "loading" });
-        setFailure(null);
-        setDone(false);
-      }
-      const result = await api.detail(caseId, { signal });
+    (signal) => api.detail(caseId, { signal }).then((result) => {
       if (signal?.aborted) return;
       if (!result.ok) return setLoad({ phase: "error", failure: result });
       setLoad({ phase: "ready", detail: result.data.data });
-    },
+    }),
     [api, caseId],
   );
 
   useEffect(() => {
-    setOutcome("");
-    setReason("");
-    setErrors({});
     const controller = new AbortController();
     void fetchDetail(controller.signal);
     return () => controller.abort();
   }, [fetchDetail]);
+
+  function reloadDetail() {
+    setLoad({ phase: "loading" });
+    setFailure(null);
+    setDone(false);
+    void fetchDetail();
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -82,7 +81,7 @@ function Detail({ api, caseId, onDecided }) {
     setSaving(false);
     if (!result.ok) return setFailure(result);
     onDecided();
-    await fetchDetail(undefined, { quiet: true });
+    await fetchDetail();
     setDone(true);
   }
 
@@ -99,7 +98,7 @@ function Detail({ api, caseId, onDecided }) {
             : "Check your connection and try again.",
         )}
         retryLabel={t("Try again")}
-        onRetry={load.failure.kind === "notFound" ? undefined : () => void fetchDetail()}
+        onRetry={load.failure.kind === "notFound" ? undefined : reloadDetail}
       />
     );
   }
@@ -197,7 +196,7 @@ function Detail({ api, caseId, onDecided }) {
             <p className="verification__error" role="alert">
               {t(message)}{" "}
               {failure.kind === "conflict" && (
-                <button type="button" className="verification__inline" onClick={() => void fetchDetail()}>
+                <button type="button" className="verification__inline" onClick={reloadDetail}>
                   {t("Reload case")}
                 </button>
               )}
@@ -231,15 +230,13 @@ export default function CommitteeVerificationPage({ api = verificationApi }) {
   const [selected, setSelected] = useState(null);
 
   const fetchQueue = useCallback(
-    async (signal, { keep = false } = {}) => {
-      if (!keep) setQueue({ phase: "loading" });
-      const result = await api.queue({ signal });
+    (signal) => api.queue({ signal }).then((result) => {
       if (signal?.aborted) return;
       if (!result.ok) return setQueue({ phase: "error", failure: result });
       const items = Array.isArray(result.data.data) ? result.data.data : [];
       setQueue({ phase: "ready", items });
       setSelected((current) => (current && items.some((i) => i.id === current) ? current : (items.find((i) => i.status === "ASSIGNED") ?? items[0])?.id ?? null));
-    },
+    }),
     [api],
   );
 
@@ -285,7 +282,7 @@ export default function CommitteeVerificationPage({ api = verificationApi }) {
                   : "Check your connection and try again.",
             )}
             retryLabel={t("Try again")}
-            onRetry={queue.failure.kind === "forbidden" ? undefined : () => void fetchQueue()}
+            onRetry={queue.failure.kind === "forbidden" ? undefined : () => { setQueue({ phase: "loading" }); void fetchQueue(); }}
           />
         )}
         {queue.phase === "ready" && queue.items.length === 0 && (
@@ -312,7 +309,7 @@ export default function CommitteeVerificationPage({ api = verificationApi }) {
               </ul>
             </Card>
             <Card as="section" className="verification__card" aria-label={t("Case details")}>
-              {selected && <Detail key={selected} api={api} caseId={selected} onDecided={() => void fetchQueue(undefined, { keep: true })} />}
+              {selected && <Detail key={selected} api={api} caseId={selected} onDecided={() => void fetchQueue()} />}
             </Card>
           </div>
         )}

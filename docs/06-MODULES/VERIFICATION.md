@@ -10,10 +10,27 @@ tags: [MIU, verification, identity]
 
 > **Phase 2 status.** The backend for submission, attempt history, committee review,
 > escalation and the BR-06 eligibility helper is implemented with **simulated evidence
-> only**; the frontend screens `/verify`, `/verify/pending` and `/committee/verification`
-> are still placeholders. See
+> only**. The frontend screens `/verify`, `/verify/pending` and `/committee/verification`
+> are implemented and connected to the simulated workflow. See
 > [Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md). Real capture,
 > recognition, liveness and provider integration remain planned.
+
+### Browser acceptance follow-up — 18 December 2026
+
+The existing screen layouts and shared navigation are preserved. Request results
+now update React state from promise callbacks; starting/retrying requests sets
+loading only from user actions, avoiding redundant effect-driven renders.
+Reviewer detail is keyed by case ID, so selecting another case resets its draft
+through remounting. Date formatting lives in the presentation model, leaving
+the shared JSX file with component-only exports for Fast Refresh.
+
+Local browser acceptance uses unique fictional accounts on the existing guarded
+test database, not a global verification reset. Preparation and cleanup are in
+`backend/scripts/verification-journey.js`; the cleanup checks fixture IDs/email/
+role and verifies that pre-existing account verification statuses are unchanged.
+See the handover for environment setup and verified scenarios. Environments
+without the migration still show unavailable feedback; this work does not apply
+the migration to Supabase or enable real identity processing.
 
 ## 1. Purpose
 

@@ -66,17 +66,91 @@ When the team approves a method, add it as an explicit field set by that method,
 
 `backend/prisma/migrations/20261218220000_add_verification_cases/migration.sql` adds `VerificationCase`, the `VerificationDocumentType` enum, the partial unique index `VerificationCase_one_active_per_user`, an `attempt >= 1` check and the same row-level-security lockdown as every other table. `schema.prisma` cannot express the partial index, so a future `prisma migrate dev` must keep it. **The migration was applied only to the isolated local test database. It has not been applied to Supabase.** Applying it there needs an explicit decision from the team.
 
-## Screens — what exists and what is needed
+## Screens — implemented simulated workflow
 
-Existing: `/verify`, `/verify/pending` (Student, Client) and `/committee/verification` (Verification) are registered in `frontend/src/app/routeConfig.js` but have no feature page; they show the generic placeholder. **No frontend file was changed.** To connect them the team must approve and add:
+`/verify`, `/verify/pending` (Student, Client) and `/committee/verification`
+(Verification) are registered to their feature pages in
+`frontend/src/app/routeConfig.js`. They use the existing shell and design system:
 
 1. `/verify` — instructions and consent, a clearly labelled simulated capture step, then `POST /verification/cases`. Handle: already active (200, `created: false`), already verified, not allowed to resubmit (409 `RESUBMISSION_NOT_REQUESTED`), capture incomplete (422), network failure with retry.
 2. `/verify/pending` — `GET /verification/me`: status, attempt history, reviewer reason, `canSubmit` link back to `/verify`.
 3. `/committee/verification` — the reviewer's assigned queue (`GET /committee/verification/cases`), a case detail (`GET …/:id`) and a decision form with a required reason. Show the simulated-evidence notice and never describe signals as verified facts.
 
-All three need loading, empty, error and English/Arabic states. Design them within the existing design system before implementation.
+All three have loading, empty/error and English/Arabic states and a simulation
+notice. The temporary client-document path is disclosed to applicants/reviewers.
+No camera, file upload or actual automated identity check is performed.
+
+### Repeatable browser acceptance without a database reset
+
+`backend/scripts/verification-journey.js` loads only `.env.test` through the
+existing localhost/`miu_freelance_test` guard. Set an absolute
+`VERIFICATION_JOURNEY_DIR` outside the repository for its local manifest/logs.
+Build the frontend first, then run from `backend/`:
+
+```text
+node scripts/verification-journey.js prepare
+node scripts/verification-journey.js serve
+```
+
+`prepare` creates seven new fictional accounts with unique IDs/emails and a
+run-specific rate-limit secret. It refuses to overwrite an existing run manifest.
+`serve` hosts the real app and built frontend at `http://127.0.0.1:3102`, with
+mock verification and no remote storage provider. It does not modify `.env` or
+the normal backend. `assign` uses the real admin API and selects only open review
+cases whose verification subjects belong to this run; `approve-escalated` selects
+only the run's student's escalated case. `inspect` reports this run's states.
+
+After browser acceptance, stop the preview and run `cleanup`. Cleanup validates
+fixture identities, deletes only their related cases/events/audits/accounts and
+compares all pre-existing user IDs/verification statuses to the saved baseline
+inside the same transaction. It does not reset other accounts, review cases or
+shared rate limits. Use a different directory for each subsequent run. The local
+manifest contains fictional test credentials and must not be committed/shared.
+
+Optional `network.json` in that directory injects failures only on verification
+routes: `{ "status": 503 }`, `{ "method": "POST", "status": 500 }`, or
+`{ "method": "POST", "status": 409 }`; `{}` restores normal responses.
+This is isolated test middleware, not product behavior.
+
+The previous external scratchpad `journey.mjs` was inspected but not executed;
+browser actions in this follow-up used the supported computer-use browser tool.
+No broad database reset was necessary.
 
 ## Tests
+
+### Latest follow-up results — 18 December 2026
+
+Executed in this follow-up: 11/11 frontend verification model/render tests,
+frontend lint and build, 29/29 focused backend verification/provider/case tests,
+and 34/34 real PostgreSQL integration tests. The additional integration check
+proves that aging/cleaning auth test fixtures preserves an unrelated rate-limit
+row. Auth integration hooks now track only keys created by their process, with
+a unique secret shared across that process's app instances; whole-table cleanup
+and unscoped rate-limit aging were removed. The complete frontend/backend unit
+suites were not rerun in this follow-up. The existing build-size advisory remains.
+
+The signed-in browser journey used the real API/database and the built frontend
+on 3102. Verified: applicant validation and submission for both roles; client
+provisional-path disclosure; pending state; a reviewer sees no cases before
+assignment; another reviewer sees no assigned cases; applicant committee access
+is denied; mandatory reviewer decision/reason; resubmission with retained
+attempts; client rejection and reason; escalation; final admin approval through
+the real API and the applicant's approved state; no new form after approval.
+Failure checks covered server-load error, 503 unavailable, retry recovery,
+failed POST retaining both checkboxes, successful POST retry, and 409 decision
+feedback followed by Reload case and a successful decision. Anonymous applicant
+and committee routes both redirected to Login.
+
+Viewport checks at 390×844 found no horizontal overflow on form/status/reviewer
+detail. Arabic status and reviewer screens were translated and RTL; reviewer
+desktop RTL at 1440×900 also fit. No native mobile-device or full screen-reader
+acceptance is claimed. Browser viewport overrides were reset after verification.
+
+The preview was stopped and its seven newly created accounts and related cases
+were removed using the guarded cleanup command. All seven pre-existing account
+IDs and verification statuses matched the baseline. The previously running test
+PostgreSQL cluster was left running. No Supabase migration, runtime `.env`
+change, page/CSS redesign, commit or push was performed.
 
 - `backend/tests/verification-eligibility.test.js` (5): eligibility matrix and strict input validation (unit).
 - `backend/tests/verification-provider.test.js` (5): provider selection, fail-closed placeholder, closed response shape, no media field in the request, 503 for a missing table.
@@ -85,8 +159,9 @@ All three need loading, empty, error and English/Arabic states. Design them with
 
 ## Not done / depends on others
 
-- Frontend screens (above) — need team approval of the design.
+- Real camera/media capture, provider integration and retention policy remain planned.
 - BR-06 enforcement — Member 2's routes.
 - Applicant notification of an outcome — Member 1's later notifications task; the applicant sees the result on `/verification/me`.
 - Retry limits, evidence retention and provider choice — team decisions (OD-19, OD-20).
-- Applying the migration to Supabase and a signed-in browser check.
+- Applying the migration to Supabase. Signed-in local browser checks are separate
+  from deployment verification on that environment.

@@ -26,17 +26,6 @@ export function StatusBadge({ status }) {
   return <Badge variant={view.badge}>{t(view.label)}</Badge>;
 }
 
-export function formatWhen(value, locale) {
-  if (typeof value !== "string") return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
 export function PageHeading({ eyebrow, title, intro, headingRef }) {
   return (
     <header className="verification__heading">
