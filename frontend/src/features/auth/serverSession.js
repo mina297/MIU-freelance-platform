@@ -71,6 +71,20 @@ export function createServerSession({
     });
   }
 
+  // Background check of an optimistic sign-in. Only a definitive mismatch revokes
+  // access; a network blip is left to the normal focus/route revalidation.
+  async function confirmSignIn(user, id) {
+    let confirmed;
+    try {
+      confirmed = await api.currentUser();
+    } catch {
+      return;
+    }
+    if (id !== revision) return;
+    if (confirmed.ok && confirmed.user.id === user.id) return;
+    if (!confirmed.ok && !confirmed.unauthenticated) return;
+    void controller.logout(true);
+  }
   const signIn = (call) => controller.signInFlow(call);
   const controller = {
     getSnapshot: () => state,
@@ -167,13 +181,11 @@ export function createServerSession({
             return result;
           }
           if (result.ok) {
-            const confirmed = await api.currentUser();
-            if (id !== revision) return cancelled();
-            if (confirmed.ok && confirmed.user.id === result.user.id)
-              return authenticated(confirmed.user, "server", id);
-            result = fail(
-              "Your sign-in could not be confirmed. Please try again.",
-            );
+            // Optimistic: the login response already carries the validated user,
+            // so grant access now and confirm the cookie in the background.
+            const granted = authenticated(result.user, "server", id);
+            if (granted.ok) void confirmSignIn(result.user, id);
+            return granted;
           }
         } catch {
           result = fail("Sign-in is unavailable. Please try again.");

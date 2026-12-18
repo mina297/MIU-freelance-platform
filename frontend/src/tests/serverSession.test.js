@@ -58,7 +58,7 @@ test("restore, confirmed login and logout keep identity private and restore thro
   assert.equal(refreshed.getSnapshot().session.user, null);
 });
 
-test("login must confirm the cookie identity before granting frontend access", async () => {
+test("login grants access immediately, then revokes it if the cookie identity is not confirmed", async () => {
   for (const confirmed of [
     missing(),
     { ok: true, user: user({ id: "different-user" }) },
@@ -74,9 +74,11 @@ test("login must confirm the cookie identity before granting frontend access", a
         },
       },
     });
-    assert.equal((await session.login({})).ok, false);
+    assert.equal((await session.login({})).ok, true);
+    await new Promise((done) => setTimeout(done, 0));
     assert.equal(cleaned, 1);
-    assert.equal(session.getSnapshot().session.status, "anonymous");
+    assert.notEqual(session.getSnapshot().session.status, "authenticated");
+    assert.equal(session.getSnapshot().session.user, null);
   }
 });
 
