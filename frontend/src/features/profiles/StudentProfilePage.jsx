@@ -23,11 +23,15 @@ import "./studentProfile.css";
 import {
   ProfileLoadingState,
   ProfileNotFoundState,
+  ProfileRequestFailedState,
+  ProfileUnavailableState,
 } from "./components/ProfileStates.jsx";
 import ProfileTabs from "./components/ProfileTabs.jsx";
 import ReviewsSection from "./components/ReviewsSection.jsx";
 import { DEFAULT_STUDENT_PROFILE_ID } from "./constants.js";
 import { useStudentProfile } from "./hooks/useStudentProfile.js";
+import { usePublicStudentSummary } from "./hooks/usePublicStudentSummary.js";
+import { composePublicStudentData } from "./utils/publicSummary.js";
 import FreelancerSettings from "./FreelancerSettings.jsx";
 import { publicProfileVisibility } from "./freelancerSettingsModel.js";
 
@@ -44,6 +48,8 @@ export default function StudentProfilePage({
   settingsSection,
   onSettingsSectionChange,
   onBackToProfile,
+  onBack,
+  summarySource = "local",
 }) {
   const auth = useContext(AuthContext);
   const { t } = useLanguage();
@@ -61,12 +67,26 @@ export default function StudentProfilePage({
   const [settingsVisited, setSettingsVisited] = useState(
     Boolean(settingsSection),
   );
-  const { status, data } = useStudentProfile(studentId, {
-    simulateDelay,
-    refreshKey: reviewRefreshKey,
-  });
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, studentId, "student");
+  // Visitors read name, skills and rating from the public summary API.
+  const summaryEnabled = summarySource === "api" && !isOwner;
+  const summary = usePublicStudentSummary(studentId, {
+    enabled: summaryEnabled,
+  });
+  const local = useStudentProfile(studentId, {
+    simulateDelay: summaryEnabled ? false : simulateDelay,
+    refreshKey: reviewRefreshKey,
+  });
+  const status = summaryEnabled
+    ? summary.status === "ready"
+      ? "ready"
+      : summary.status
+    : local.status;
+  const data =
+    summaryEnabled && summary.status === "ready"
+      ? composePublicStudentData(local.data, summary.data)
+      : local.data;
   const settingsOpen = isOwner && Boolean(settingsSection);
   useEffect(() => {
     if (settingsOpen)
@@ -82,6 +102,22 @@ export default function StudentProfilePage({
     return (
       <Content className="w-full bg-surface-page px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
         <ProfileLoadingState />
+      </Content>
+    );
+  }
+
+  if (summaryEnabled && status === "error") {
+    return (
+      <Content className="w-full bg-surface-page px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
+        <ProfileRequestFailedState onRetry={summary.retry} />
+      </Content>
+    );
+  }
+
+  if (summaryEnabled && (status === "not_found" || !data)) {
+    return (
+      <Content className="w-full bg-surface-page px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
+        <ProfileUnavailableState onBack={onBack} />
       </Content>
     );
   }

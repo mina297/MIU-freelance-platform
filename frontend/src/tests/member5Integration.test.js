@@ -75,8 +75,13 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       getStudentProfileById("student_001").profile.ratingSummary.count,
       0,
     );
+    // Visitors load /students/:id from the public summary API, so a server
+    // render shows the loading state (no heading yet); API states are covered
+    // by the public student summary tests.
+    const visitorHtml = render("/students/student_001");
+    assert.equal((visitorHtml.match(/<main\b/g) ?? []).length, 1);
+    assert.match(visitorHtml, /aria-busy="true"/);
     for (const path of [
-      "/students/student_001",
       "/clients/client_001",
       "/help",
       "/support/contact",
@@ -86,7 +91,7 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       assert.equal((html.match(/<h1\b/g) ?? []).length, 1, path);
       assert.doesNotMatch(html, /routing placeholder only/);
     }
-    assert.match(render("/students/student_001"), /Salma Farid/);
+    assert.match(render("/profile", student), /Omar Nabil/);
     assert.doesNotMatch(
       render("/students/student_001?tab=reviews"),
       />Leave a review<\/button>|Nour El-Sayed/,
@@ -162,7 +167,7 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       ).ok,
       false,
     );
-    const profile = render("/students/student_002?tab=reviews");
+    const profile = render("/profile?tab=reviews", student);
     assert.match(profile, /&lt;script&gt;Fictional review/);
     assert.doesNotMatch(profile, /<script>Fictional review/);
     assert.equal(

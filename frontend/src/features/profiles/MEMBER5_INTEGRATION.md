@@ -1,5 +1,18 @@
 # Member 5 — Profiles, Reviews and Support integration
 
+## Public student summary API — 17 December 2026
+
+Visitors on `/students/:studentId` now load the name, headline, skills and rating
+from `GET /api/v1/students/:id/summary` (Phase 2). The page shows loading,
+unavailable (missing or unpublished, deliberately indistinguishable) and request
+failed (with Try again) states, in English and Arabic including RTL. Owner views
+(`/profile`) and all other tabs still use Phase 1 local data. Run the backend
+(`cd backend && npm start`) and the frontend dev server, which proxies `/api` to
+port 3099 (override with `VITE_API_BASE_URL`). Backend data is still
+fixture-backed until Member 1's lookup lands. Reproduce states: published
+`/students/m5_sample_student_nour`; unavailable `/students/m5_sample_student_unpublished`
+or any unknown ID; failed: stop the backend; loading: throttle the network.
+
 ## Integrated freelancer settings — 3 December 2026
 
 Student Profile settings now swaps the local profile tabs/content for eight
