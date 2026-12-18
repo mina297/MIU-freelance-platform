@@ -14,7 +14,7 @@ const INCLUDE = {
 
 // Business rules for student services, packages and extras. The data layer, clock and
 // publishing policy are injected so every rule is testable without PostgreSQL.
-function createServicesService({ prisma, now = () => new Date(), canPublish = () => true }) {
+function createServicesService({ prisma, now = () => new Date(), canPublish = () => true, commitments }) {
   const serialize = (s) => ({
     id: s.id,
     providerId: s.studentId,
@@ -167,6 +167,28 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       if (!UUID.test(id)) return null;
       const service = await prisma.service.findUnique({ where: { id }, include: INCLUDE });
       return service && service.status === "PUBLISHED" ? service : null;
+    },
+
+    // Removal is allowed only for a listing no order references (FR-S07). Packages and
+    // extras go with it. Anyone with orders can pause the listing instead.
+    async removeService(user, id) {
+      if (!commitments) throw new Error("services service needs a commitments dependency to remove");
+      await loadOwned(user, id);
+      if (await commitments.hasServiceOrders(id)) {
+        throw new AppError(409, "SERVICE_COMMITTED", "This service has orders. Pause it instead of removing it.");
+      }
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.serviceExtra.deleteMany({ where: { serviceId: id } });
+          await tx.servicePackage.deleteMany({ where: { serviceId: id } });
+          await tx.service.delete({ where: { id, studentId: user.id } });
+        });
+      } catch (error) {
+        // An order created after the check still references the service (foreign key).
+        if (error.code === "P2003") throw new AppError(409, "SERVICE_COMMITTED", "This service has orders. Pause it instead of removing it.");
+        if (error.code === "P2025") return; // already removed: repeating the call is safe
+        throw error;
+      }
     },
 
     // Only published listings are public; the owner may also see drafts and paused ones.
