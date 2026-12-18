@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { PROFILE_LOAD_DELAY_MS } from "../constants.js";
 import { getStudentProfileById } from "../utils/getStudentProfile.js";
 import {
   fetchStudentProfile,
   isServerProfileId,
+  serverProfileRevision,
   toStudentProfileData,
 } from "../utils/remoteStudentProfile.js";
 
@@ -12,6 +13,11 @@ export function useStudentProfile(studentId, options = {}) {
   const { simulateDelay = true, refreshKey = 0 } = options;
   const [loadedId, setLoadedId] = useState(() =>
     simulateDelay ? null : studentId,
+  );
+  const savedRevision = useSyncExternalStore(
+    serverProfileRevision.subscribe,
+    serverProfileRevision.getSnapshot,
+    serverProfileRevision.getSnapshot,
   );
   const [remote, setRemote] = useState({ id: null, data: null });
 
@@ -54,7 +60,7 @@ export function useStudentProfile(studentId, options = {}) {
     return () => {
       cancelled = true;
     };
-  }, [studentId, useServer, refreshKey]);
+  }, [studentId, useServer, refreshKey, savedRevision]);
 
   if (useServer) {
     if (remote.id !== studentId) return { status: "loading", data: null };
