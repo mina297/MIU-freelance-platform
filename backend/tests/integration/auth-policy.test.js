@@ -5,12 +5,12 @@ const { once } = require("node:events");
 const { assertTestDatabase } = require("../../scripts/test-database-env");
 assert.equal(process.env.NODE_ENV, "test"); assertTestDatabase(process.env.DATABASE_URL);
 const prisma = require("../../src/config/prisma");
-const { createDatabaseTestApp } = require("../helpers/testApp");
+const { createDatabaseTestApp, clearDatabaseTestRateLimits, testRateLimitWhere } = require("../helpers/testApp");
 const { hashPassword } = require("../../src/features/auth/passwords");
 let passwordHash;
 before(async () => { passwordHash = await hashPassword("FictionalPolicy123!"); });
-beforeEach(async () => prisma.authRateLimit.deleteMany());
-after(async () => prisma.$disconnect());
+beforeEach(async () => clearDatabaseTestRateLimits(prisma));
+after(async () => { await clearDatabaseTestRateLimits(prisma); await prisma.$disconnect(); });
 
 async function apps(run, mailer = { send: async () => {} }) {
   const servers = Array.from({ length: 2 }, () => createDatabaseTestApp(prisma, { getPrisma: () => prisma,
@@ -31,7 +31,7 @@ async function account(run) {
   }
 }
 async function ageEvents(ms, onlyFirstFailure = false) {
-  for (const row of await prisma.authRateLimit.findMany()) {
+  for (const row of await prisma.authRateLimit.findMany({ where: testRateLimitWhere() })) {
     let changed = false;
     const events = row.events.map(event => {
       if (!onlyFirstFailure || (!changed && event.kind === "failure")) { changed = true; return { ...event, at: event.at - ms }; }
@@ -64,10 +64,25 @@ test("PostgreSQL shares registration budgets across instances and parallel reque
     assert.equal(responses.filter(response => response.status === 429).length, 5);
     await ageEvents(900001);
     assert.equal((await post(1, "/auth/register", {})).status, 400);
-    const rows = await prisma.authRateLimit.findMany();
+    const rows = await prisma.authRateLimit.findMany({ where: testRateLimitWhere() });
     assert.ok(rows.every(row => /^[a-f0-9]{64}$/.test(row.key)));
     assert.ok(!JSON.stringify(rows).includes("192.0.2.1"));
   });
+});
+
+test("rate-limit fixture aging and cleanup preserve unrelated test records", async () => {
+  const key = randomUUID().replaceAll("-", "").padEnd(64, "0");
+  const unrelated = await prisma.authRateLimit.create({ data: {
+    key, events: [{ id: "unrelated-fixture", kind: "request", at: Date.now() }], expiresAt: new Date(Date.now() + 3600000),
+  } });
+  try {
+    await apps(async post => {
+      assert.equal((await post(0, "/auth/register", {})).status, 400);
+      await ageEvents(900001);
+      await clearDatabaseTestRateLimits(prisma);
+      assert.deepEqual(await prisma.authRateLimit.findUnique({ where: { key } }), unrelated);
+    });
+  } finally { await prisma.authRateLimit.deleteMany({ where: { key } }); }
 });
 
 test("real Login counts five rolling failures, clears on success, and cannot lock out the same account from another IP", async () => {
