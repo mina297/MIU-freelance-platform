@@ -252,42 +252,32 @@ POST   /api/v1/committee/verification/cases/:id/decision
 
 Biometric uploads require a later provider-specific privacy and security design.
 
-### Projects and Proposals
+### Projects, Proposals, Services, Orders, Reviews, Discovery — Implemented (M2)
+
+Implemented on 18 December 2026. Roles, bodies, statuses and rules are in
+[Member 2 — Marketplace API](M2_MARKETPLACE_API.md); this list replaces the earlier proposal.
 
 ```text
-GET    /api/v1/projects
-POST   /api/v1/projects
-GET    /api/v1/projects/:id
+GET    /api/v1/categories | /skills
+GET    /api/v1/projects | /projects/mine | /projects/:id
+POST   /api/v1/projects | /projects/:id/publish | /close | /cancel
 PATCH  /api/v1/projects/:id
-GET    /api/v1/projects/:id/proposals
-POST   /api/v1/projects/:id/proposals
-PATCH  /api/v1/proposals/:id
-POST   /api/v1/proposals/:id/withdraw
-POST   /api/v1/proposals/:id/accept
+GET    /api/v1/projects/:id/proposals          POST /api/v1/projects/:id/proposals
+GET    /api/v1/proposals/mine                  PATCH /api/v1/proposals/:id
+POST   /api/v1/proposals/:id/withdraw | /shortlist | /unshortlist | /reject | /accept
+GET    /api/v1/services | /services/mine | /services/:id
+POST   /api/v1/services | /services/:id/publish | /pause | /quote | /orders
+PATCH  /api/v1/services/:id                    DELETE /api/v1/services/:id
+GET    /api/v1/orders | /orders/:id
+POST   /api/v1/orders/:id/requirements | /deliveries | /revision-requests | /complete | /review
+GET    /api/v1/orders/:id/requirements | /deliveries | /review
+GET    /api/v1/students/:id/reviews
+GET    /api/v1/freelancers | /matching/projects | /matching/services | /matching/freelancers
+POST   /api/v1/reports
+POST   /api/v1/committee/marketplace/cases/:id/review-visibility
 ```
 
-### Services
-
-```text
-GET    /api/v1/services
-POST   /api/v1/services
-GET    /api/v1/services/:id
-PATCH  /api/v1/services/:id
-GET    /api/v1/services/:id/packages
-```
-
-### Orders
-
-```text
-GET    /api/v1/orders
-POST   /api/v1/orders
-GET    /api/v1/orders/:id
-GET    /api/v1/orders/:id/messages
-POST   /api/v1/orders/:id/messages
-POST   /api/v1/orders/:id/deliveries
-POST   /api/v1/orders/:id/revisions
-POST   /api/v1/orders/:id/accept-delivery
-```
+Order messages are not implemented; requirement notes cover client instructions for now.
 
 ### Payments — Sandbox/Future Integration
 
