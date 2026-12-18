@@ -19,6 +19,7 @@ router.use(require("./modules/quotes").router);
 router.use(require("./modules/orders").router);
 router.use(require("./modules/deliveries").router);
 router.use(require("./modules/reviews").router);
+router.use(require("./modules/discovery").router);
 router.use(require("./modules/dashboard"));
 router.use(require("./modules/admin"));
 router.use(require("./modules/payments"));

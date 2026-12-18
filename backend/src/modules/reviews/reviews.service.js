@@ -1,14 +1,8 @@
 const { AppError } = require("../../shared/errors");
+const { publicName } = require("../../shared/names");
 const { UUID, parseReviewInput, parseListQuery } = require("./reviews.validation");
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Review not found.");
-
-// "Mina Zakaria" is shown as "Mina Z." so a public review never exposes a full name.
-function publicName(fullName) {
-  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return null;
-  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0]}.`;
-}
 
 // Client-to-student reviews of completed orders (M2, FR-C14). Orders are read through
 // the orders service so a stranger's order is indistinguishable from a missing one.
