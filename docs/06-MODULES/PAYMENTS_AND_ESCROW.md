@@ -86,6 +86,8 @@ Implemented in `backend/src/modules/payments/escrowPolicy.js` (sandbox only, no 
 - **Allowed moves:** Held → Release Pending, Refunded or Disputed; Release Pending →
   Released or Disputed; Disputed → Released or Refunded. Released and Refunded are final.
   Only Held is written today; release, refund and dispute endpoints come in later steps.
+- **Escrow page:** `/escrow/:orderId` in the frontend renders that view for the order's
+  client and freelancer (see [Pages and Routes](../03-DESIGN/PAGES_AND_ROUTES.md)).
 - **Escrow view** (`GET /orders/:id/escrow`) returns total, held, remaining, fee and
   payout, all in EGP and marked simulated.
 
