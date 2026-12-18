@@ -214,6 +214,12 @@ test("an empty article list is a successful catalogue", async () => {
   assert.deepEqual(result.articles, []);
   assert.equal(result.categories[0].id, "getting-started");
   assert.equal(result.translationStatus, "draft");
+
+  const bare = captureFetch(() =>
+    Promise.resolve(jsonResponse(200, { language: "en", direction: "ltr", translationStatus: "approved", categories: [], articles: [] })),
+  );
+  const empty = await getHelpArticles({ fetchImpl: bare.fetchImpl });
+  assert.deepEqual([empty.categories, empty.articles, empty.language], [[], [], "en"]);
 });
 
 test("returned tag tokens are copies of the response tokens", async () => {
@@ -287,26 +293,25 @@ test("a structured HTTP error keeps the server code and does not return articles
   );
 });
 
-test("an HTTP failure without an error envelope hides the response text", async () => {
-  const client = captureFetch(() =>
-    Promise.resolve(
-      new Response("database password secret", {
-        status: 502,
-        headers: { "content-type": "text/plain" },
-      }),
-    ),
-  );
-
-  await assert.rejects(
-    () => getHelpArticles({ fetchImpl: client.fetchImpl }),
-    (error) => {
-      assert.ok(error instanceof HelpArticlesError);
-      assert.equal(error.status, 502);
-      assert.equal(error.code, "HTTP_ERROR");
-      assert.equal(error.message.includes("secret"), false);
-      return true;
-    },
-  );
+test("an HTTP failure without a complete error envelope hides the response text", async () => {
+  const responses = [
+    [502, () => new Response("database password secret", { status: 502, headers: { "content-type": "text/plain" } })],
+    [500, () => errorResponse(500, { error: { code: "INTERNAL_ERROR", message: "database password secret" } })],
+  ];
+  for (const [status, respond] of responses) {
+    const client = captureFetch(() => Promise.resolve(respond()));
+    await assert.rejects(
+      () => getHelpArticles({ fetchImpl: client.fetchImpl }),
+      (error) => {
+        assert.ok(error instanceof HelpArticlesError);
+        assert.equal(error.status, status);
+        assert.equal(error.code, "HTTP_ERROR");
+        assert.equal(error.message.includes("secret"), false);
+        assert.deepEqual(error.details, []);
+        return true;
+      },
+    );
+  }
 });
 
 test("a network failure rejects and does not invent a catalogue", async () => {
@@ -384,54 +389,6 @@ test("a missing Arabic sentence is kept as null", async () => {
   assert.deepEqual(result.articles[0].body, [null]);
   assert.deepEqual(result.categories, []);
   assert.equal(result.articles[0].id, "help_article_egp_payments");
-});
-
-// Neither list is required to contain records. Both empty is still success.
-test("empty category and article lists are a successful catalogue", async () => {
-  const client = captureFetch(() =>
-    Promise.resolve(
-      jsonResponse(200, {
-        language: "en",
-        direction: "ltr",
-        translationStatus: "approved",
-        categories: [],
-        articles: [],
-      }),
-    ),
-  );
-
-  const result = await getHelpArticles({ fetchImpl: client.fetchImpl });
-
-  assert.deepEqual(result.categories, []);
-  assert.deepEqual(result.articles, []);
-  assert.equal(result.language, "en");
-  assert.equal(result.translationStatus, "approved");
-});
-
-// An error object without a details list is incomplete, so its text is not shown.
-test("an error envelope without a details list uses the fixed HTTP failure", async () => {
-  const client = captureFetch(() =>
-    Promise.resolve(
-      errorResponse(500, {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "database password secret",
-        },
-      }),
-    ),
-  );
-
-  await assert.rejects(
-    () => getHelpArticles({ fetchImpl: client.fetchImpl }),
-    (error) => {
-      assert.ok(error instanceof HelpArticlesError);
-      assert.equal(error.status, 500);
-      assert.equal(error.code, "HTTP_ERROR");
-      assert.equal(error.message.includes("secret"), false);
-      assert.deepEqual(error.details, []);
-      return true;
-    },
-  );
 });
 
 test("a cancelled request is an abort and not a network error", async () => {
