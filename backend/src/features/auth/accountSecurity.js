@@ -24,7 +24,7 @@ async function requestReset(email, prisma, mailer, { now = Date.now, onDeliveryE
       const current = await tx.user.findUnique({ where: { id: user.id }, select: { credentialVersion: true } });
       await tx.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: requestedAt } });
       await tx.passwordReset.create({ data: { userId: user.id, tokenHash,
-        credentialVersion: current.credentialVersion, expiresAt: new Date(requestedAt.getTime() + RESET_TTL_MS) } });
+        createdAt: requestedAt, credentialVersion: current.credentialVersion, expiresAt: new Date(requestedAt.getTime() + RESET_TTL_MS) } });
       await writeAudit(tx, { targetId: user.id, action: "PASSWORD_RESET_REQUESTED" });
       return true;
     });

@@ -1,4 +1,5 @@
 import { emailError, normalizeEmail } from "./validation.js";
+import { rateLimitFeedback } from "./rateLimitFeedback.js";
 
 export const LOGIN_NOTICE =
   "Sign in with your saved account. Your session uses a protected cookie.";
@@ -58,8 +59,9 @@ export function createAuthApi({ fetchImpl, timeoutMs = 20000 } = {}) {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
       });
+      if (response.status === 429) return { status: 429, data: null, response };
       const data = await response.json();
-      return { status: response.status, data };
+      return { status: response.status, data, response };
     } catch {
       return { status: 0, data: null };
     } finally {
@@ -80,15 +82,14 @@ export function createAuthApi({ fetchImpl, timeoutMs = 20000 } = {}) {
       )
         errors.password = "Enter your password (up to 128 characters).";
       if (Object.keys(errors).length) return { ok: false, errors };
-      const { status, data } = await request("/api/v1/auth/login", {
+      const { status, data, response } = await request("/api/v1/auth/login", {
         body: { email, password: values.password },
       });
       if (status === 401)
         return fail(
           "Email or password is incorrect, or the account is unavailable.",
         );
-      if (status === 429)
-        return fail("Too many sign-in attempts. Please try again later.");
+      if (status === 429) return rateLimitFeedback(response);
       const user =
         status === 200 && data?.ok === true ? serverAccount(data.user) : null;
       return user

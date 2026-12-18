@@ -1,5 +1,12 @@
 # MIU Backend
 
+Current auth limits use shared PostgreSQL storage, rolling windows, private HMAC
+identifiers and explicit trusted-proxy configuration. See
+[Authentication Security Policy](../AUTHENTICATION_SECURITY_POLICY.md) for exact
+quotas, required AUTH_RATE_LIMIT_SECRET, tests and the user's button behavior.
+This supersedes historical in-memory/10-login-request defaults below. Apply
+migrations/regenerate Prisma and restart the backend when updating.
+
 Phase 2 Express application with a shared Prisma Client, initial User migration
 and email registration/Login APIs with database-backed HttpOnly cookie sessions.
 Current-user session checks and Logout are implemented. Frontend email registration

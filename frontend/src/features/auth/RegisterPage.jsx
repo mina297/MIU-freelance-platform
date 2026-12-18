@@ -43,6 +43,7 @@ export default function RegisterPage() {
         value0: role === ROLES.STUDENT ? "student" : "client",
       })}
       submitLabel={t("Create account")}
+      pendingLabel="Creating account…"
       notice={REGISTRATION_NOTICE}
       initialValues={{
         country: "Egypt",

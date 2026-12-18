@@ -7,6 +7,19 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Authentication policy implementation — 18 December 2026
+
+Shared PostgreSQL rate-limit buckets now replace the earlier process-local IP
+limiter. Forgot's normalized-identifier cooldown returns generic 429 with Retry-After
+for known and unknown addresses. Login failures use a rolling email/IP budget plus
+an IP request budget; Register has its requested five/IP limit. Counter state is
+HMAC-pseudonymized and protected from browser database roles. The required shared
+secret is configured privately; restart the backend after updating.
+Remaining boundaries: shared NATs share IP quotas; actual production proxy topology,
+live browser/mobile acceptance and real inbox delivery are unverified. Durable mail
+dispatch remains separate. Frontend cooldowns reset on remount but server limits
+remain effective. See [the policy](../../AUTHENTICATION_SECURITY_POLICY.md).
+
 ## Password reset audit follow-up — 18 December 2026
 
 The earlier multi-link and per-account throttling gaps are fixed: issuance consumes
