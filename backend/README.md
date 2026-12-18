@@ -859,3 +859,45 @@ database-free unit tests (15 new: eligibility by status, validation, one review 
 even in parallel, wrong-side and stranger access, hidden reviews, summary maths, privacy
 of the reviewer name, HTTP access). **Unverified until applied to the real database:** the
 migration itself (including the CHECK constraint and unique index), and live endpoints.
+
+## Discovery and skills matching API
+
+Branch `feat/m2-discovery-matching-api` adds read-only, public discovery over open
+projects and published services (SRS FR-V02, FR-S04, FR-C07; NFR-11). It adds no tables
+and no migration; it reads through the projects, services and taxonomy services.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/freelancers` | Students with at least one published service matching every filter: `q` (name, title, description, skill and category labels), `category`, `skill`, `priceMin`/`priceMax` (EGP, on the service's starting price), `sort` (`name`, `name_desc`, `price_low`, `services`), `page`, `pageSize` (up to 50). |
+| `GET /api/v1/matching/projects` | Open projects for chosen `skills` (comma list, up to 10) and/or `category`. |
+| `GET /api/v1/matching/services` | Published services for chosen skills and/or category, with the provider's public name. |
+| `GET /api/v1/matching/freelancers` | Students matched through their single best published service. |
+
+**How matching works (disclosed in every response as `method`).** Rule-based, no AI:
+listings are ranked by how many of the selected skills they list, then by title (or
+name) and id. A chosen category is a strict filter; with skills selected, at least one
+must overlap. Each result has `match.explanation` in plain words (for example "Matches 2
+of your 3 selected skills: React, Figma."), the shared skill ids and a `partial` flag.
+There is no score, confidence or probability, and price, ratings, reviews, orders and
+the caller's account are never used. A student's skills from different services are
+never combined. This mirrors the Phase 1 `/recommendations` and `/freelancers` rules.
+
+**Privacy.** People appear only as first name and last initial ("Salma F."), through the
+shared `src/shared/names.js` (also used by reviews). Drafts and paused services, and
+non-open projects, never appear. Unknown skills or categories return 400, so a typo is
+never shown as "no matches".
+
+**Limits.** Each request considers at most the 500 newest open projects or published
+services (`MAX_CANDIDATES`); the directory is grouped and paged after that, in memory.
+Fine for the academic catalogue; a larger catalogue would need database-side grouping.
+
+**Not included (deliberately):** AI or learned matching, profile-based matching
+(profiles are M1/M5's, and matching inputs are always chosen explicitly), availability,
+ratings in ranking, saving feedback ("helpful/not relevant") or committee escalation
+(OD-11 and the AI and Quality Committee's work are open).
+
+**Verified:** 337 database-free unit tests (15 new), and a real-database run against
+Supabase with temporary fictional listings (deleted afterwards; row counts unchanged):
+11 of 11 checks passed. That run found a bug the unit tests had hidden: projects expose
+`requiredSkillIds` while services expose `skillIds`, and `/matching/projects` crashed.
+It is fixed, and the test stub now uses the real field names.
