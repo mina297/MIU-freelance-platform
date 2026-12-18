@@ -417,7 +417,8 @@ accounts have no usable password until an activation flow exists, so they cannot
 sign in yet.
 
 Not implemented yet, listed in each response's `pending` array instead of returning
-invented numbers: orders, payments, earnings, escrow (need M2 orders and M3 payments).
+invented numbers: `orders` (M2 owns the order lifecycle). Payments, earnings and escrow
+now come from the ledger described below.
 
 ### Pending sync with M1/M2
 
@@ -431,3 +432,47 @@ Verification: `npm test` passed all 104 unit tests, including role-access,
 own-records-only, rollback and audit tests with an in-memory Prisma stand-in. The new
 migration SQL was generated with `prisma migrate diff` but was **not applied** to a
 database, so real SQL, persistence after restart and the frontend connection are untested.
+
+## Payments and escrow API (M3) — 18 December 2026
+
+**Sandbox only.** A test provider chooses the outcome; no money moves and no card data
+exists. Every payment, transaction and escrow response carries `simulated: true`.
+Amounts are integer piastres in the database and EGP in the API.
+
+| Route | Role | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/payments/checkout` | Client | Pay an order. Needs an `Idempotency-Key` header and `orderId`; optional `amountEGP` (checked, never trusted) and `testScenario` (`success`, `decline`, `delayed`) |
+| `POST /api/v1/payments/provider-events` | Provider (signature) | Delayed result. `X-Provider-Signature` is an HMAC of the event using `PAYMENT_TEST_WEBHOOK_SECRET`; without the secret it answers 503 |
+| `GET /api/v1/payments/:id` | Client (owner), Super Admin | One payment attempt |
+| `GET /api/v1/orders/:id/escrow` | Order's client or student, Super Admin | Escrow status (`AWAITING_FUNDING` until paid) |
+| `GET /api/v1/transactions` | Client, Student, Super Admin | Own history, paged. Students see completed payments only |
+| `GET /api/v1/earnings` | Student | Held and released EGP from the student's own escrow rows |
+
+Rules: the payable amount is always the order's agreed amount. A retried checkout with
+the same key returns the same attempt; a new attempt is refused while one is pending or
+paid. Result, ledger row, escrow and the order's move to `IN_PROGRESS` are written in one
+transaction, so a failed or pending payment never starts funded work. A repeated provider
+event is recognised by its id and has no second effect; a late or conflicting event on a
+finished payment is ignored. If the provider is down, the attempt stays `PENDING`.
+
+Dashboards now report real payment totals: client `payments`, student `earnings` and
+Super Admin `finance`, all read from the same ledger and escrow rows, and a test checks that
+they reconcile.
+
+Migration `20261218140000_add_payments_and_escrow` adds `Payment`, `PaymentTransaction`,
+`EscrowRecord`, `ProviderEvent` and, as a **placeholder, `Order` (TODO: sync with M2)**
+with `OrderStatus`. `src/modules/payments/orders.adapter.js` is the only code touching
+orders; M2 should replace it with calls to their order service and drop the placeholder
+model, keeping `agreedAmountPiastres`. There is no endpoint to create orders yet, so a
+demo needs M2's order creation.
+
+**Not implemented, awaiting decisions:** fees, release to the student, refunds, disputes,
+partial (50%) funding, remaining payments, Finance Committee review, a real sandbox
+provider. Checkout charges the full agreed amount; the frontend's 50% demo is separate.
+Payment results are not written to the audit log (no signed-in actor for provider events);
+the immutable ledger is the record.
+
+Verification: `npm test` passed all 125 unit tests (idempotency, decline, delayed and
+repeated events, rollback, role access, own-records-only, reconciliation) using an in-memory
+Prisma stand-in. The migration was generated with `prisma migrate diff` and **not applied**;
+real SQL, row locking, concurrency and persistence after restart are untested.
