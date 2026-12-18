@@ -236,6 +236,22 @@ function createProjectsService({ prisma, now = () => new Date(), commitments }) 
       return page(items.map((item) => serialize(item)), total, query);
     },
 
+    // Candidates for skills matching (discovery module): open projects only, public fields
+    // only, newest first, at most `limit`. With skills, at least one must be required.
+    async findOpenCandidates({ categoryId, skillIds = [], limit }) {
+      const items = await prisma.project.findMany({
+        where: {
+          status: "OPEN",
+          ...(categoryId ? { categoryId } : {}),
+          ...(skillIds.length ? { skills: { some: { id: { in: skillIds } } } } : {}),
+        },
+        orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
+        include: INCLUDE,
+        take: limit,
+      });
+      return items.map((item) => serialize(item));
+    },
+
     async listMyProjects(user, rawQuery) {
       const query = parseListQuery(rawQuery);
       const status = rawQuery.status;
