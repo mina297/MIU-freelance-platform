@@ -41,7 +41,7 @@ function itemToForm(item) {
     toolsText: Array.isArray(item.tools) ? item.tools.join(", ") : "",
     imageSrc: item.imageSrc ?? "",
     imageAlt: item.imageAlt ?? "",
-    imageFile: null,
+    imageFile: item.imageFile ?? null,
   };
 }
 
@@ -69,7 +69,7 @@ export default function PortfolioItemForm({
   const { t } = useLanguage();
 
   const [form, setForm] = useState(() =>
-    mode === "edit" && initialItem ? itemToForm(initialItem) : emptyForm(),
+    initialItem ? itemToForm(initialItem) : emptyForm(),
   );
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
@@ -152,7 +152,9 @@ export default function PortfolioItemForm({
         </h3>
         {remote ? (
           <p className="mt-1 text-sm text-ink-secondary">
-            {t("Saved to your account. Visitors see it when your profile is published.")}
+            {t(
+              "Saved to your account. Visitors see it when your profile is published.",
+            )}
           </p>
         ) : (
           <p className="mt-1 text-sm text-ink-secondary">

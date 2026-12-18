@@ -70,7 +70,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
       if (item.file) await tx.privateFile.update({ where: { id: item.file.id }, data: { deletedAt: new Date() } });
       await writeAudit(tx, { actorId: ownerId, targetId: item.id, action: "PORTFOLIO_CHANGED" });
     });
-    if (item.file) await removeQuietly(item.file.objectKey);
+    if (item.file) void removeQuietly(item.file.objectKey);
     return res.json({ ok: true });
   });
 
@@ -101,7 +101,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
       await removeQuietly(key);
       throw error;
     }
-    if (item.file) await removeQuietly(item.file.objectKey);
+    if (item.file) void removeQuietly(item.file.objectKey);
     return res.json({ ok: true });
   });
 
@@ -136,7 +136,7 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
     const body = await readObject(file.objectKey);
     if (!Buffer.isBuffer(body) || body.length !== file.size) throw new Error("Invalid private object.");
     res.set({ "Content-Type": file.mediaType, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cross-Origin-Resource-Policy": "same-site", "Cache-Control": "private, max-age=60" });
+      "Cross-Origin-Resource-Policy": "same-site", "Cache-Control": "no-store" });
     return res.send(body);
   });
   return router;

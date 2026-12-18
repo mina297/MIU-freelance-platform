@@ -8,6 +8,26 @@ tags: [MIU, React, frontend]
 
 # MIU Freelance Platform — Frontend Architecture
 
+### Member 1 immediate feedback and resource reuse — 18 December 2026
+
+Profile resources use a bounded, session-scoped in-memory cache in
+`features/profiles/utils/profileCache.js`. Successful reads remain fresh for 30
+seconds; pages render cached data synchronously, then refresh expired entries in
+the background. Pending reads deduplicate; committed writes replace snapshots;
+generation checks discard responses from a prior account/session. Owner data and
+public data use separate keys. Cache contents and optimistic previews never enter
+localStorage, sessionStorage or persistent service-worker caches.
+
+`profilePreload.js` warms owner profile/portfolio resources after a confirmed
+session and prefetches existing profile links on hover/focus. Cache lifecycle
+changes run before session subscribers receive a new identity. Security mutations
+still invalidate access before revalidation. Settings writes serialize and merge
+individual patches against the last confirmed server version. UI updates use
+`optimisticActions.js` with latest-intent guards, rollback and explicit retry;
+profile previews are separate from confirmed data used by subsequent writes.
+Authorization failures remove affected data instead of serving a successful cache
+fallback. See [settings behavior](../06-MODULES/FREELANCER_SETTINGS.md).
+
 ### Remote account/profile sources — Task 2 completion, 18 December 2026
 
 AuthProvider no longer imports localAuthStore, mock users, preview registration or
