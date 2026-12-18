@@ -1,5 +1,5 @@
 import { useLanguage } from "../../../i18n/LanguageContext.js";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState, useRef } from "react";
 import { AuthContext } from "../../../contexts/AuthContext.js";
 import Modal from "../../../components/ui/Modal.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -14,6 +14,7 @@ import {
   fetchOwnPortfolio,
   fetchPublicPortfolio,
   savePortfolioItem,
+  getCachedPortfolio,
 } from "../utils/remotePortfolio.js";
 
 export default function PortfolioSection({
@@ -30,7 +31,9 @@ export default function PortfolioSection({
   const allowed =
     remote && isOwner && ownsProfile(session, studentId, "student");
   const [items, setItems] = useState(() =>
-    remote ? [] : getResolvedPortfolioItems(studentId),
+    remote
+      ? (getCachedPortfolio(studentId, allowed) ?? [])
+      : getResolvedPortfolioItems(studentId),
   );
   const [busy, setBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -38,22 +41,46 @@ export default function PortfolioSection({
   const [editor, setEditor] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [message, setMessage] = useState("");
+  const [messageFailed, setMessageFailed] = useState(false);
+  const [retry, setRetry] = useState(null);
+  const mutation = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const loadRemote = useCallback(async () => {
+    const revision = mutation.current;
     const result = allowed
       ? await fetchOwnPortfolio(studentId)
       : await fetchPublicPortfolio(studentId);
+    if (!mounted.current || revision !== mutation.current || result.cancelled)
+      return;
     setLoadFailed(!result.ok);
     if (result.ok) setItems(result.items);
+    else if ([401, 403, 404].includes(result.status)) {
+      setItems([]);
+      setSelected(null);
+    }
   }, [allowed, studentId]);
   useEffect(() => {
     if (!remote) return undefined;
     let active = true;
-    (allowed ? fetchOwnPortfolio(studentId) : fetchPublicPortfolio(studentId))
-      .then((result) => {
-        if (!active) return;
-        setLoadFailed(!result.ok);
-        if (result.ok) setItems(result.items);
-      });
+    const revision = mutation.current;
+    (allowed
+      ? fetchOwnPortfolio(studentId)
+      : fetchPublicPortfolio(studentId)
+    ).then((result) => {
+      if (!active || revision !== mutation.current || result.cancelled) return;
+      setLoadFailed(!result.ok);
+      if (result.ok) setItems(result.items);
+      else if ([401, 403, 404].includes(result.status)) {
+        setItems([]);
+        setSelected(null);
+      }
+    });
     return () => {
       active = false;
     };
@@ -63,41 +90,86 @@ export default function PortfolioSection({
     onPortfolioChange?.();
   };
   async function saveRemote(item) {
+    if (busy) return;
+    const previous = items;
+    const draft = editor;
+    const existingId = draft?.mode === "edit" ? draft.item.id : undefined;
+    mutation.current++;
     setBusy(true);
+    setMessageFailed(false);
+    setRetry(null);
+    setItems((current) =>
+      existingId
+        ? current.map((row) => (row.id === existingId ? item : row))
+        : [...current, item],
+    );
+    setEditor(null);
+    setMessage(t("Saving…"));
     const result = await savePortfolioItem(item, {
-      existingId: editor?.mode === "edit" ? editor.item.id : undefined,
+      existingId,
     });
+    if (!mounted.current) return;
     setBusy(false);
     if (result.ok) {
+      setItems((current) =>
+        current.map((row) =>
+          row.id === item.id ? { ...row, id: result.id } : row,
+        ),
+      );
       refresh();
       setEditor(null);
       setMessage("Portfolio item saved to your account.");
       return;
     }
-    if (result.imageFailed) refresh();
+    setItems(previous);
+    setSelected((current) => (current?.id === item.id ? null : current));
+    setEditor(
+      draft?.mode === "edit" ? { ...draft, item } : { mode: "add", item },
+    );
+    setMessageFailed(true);
+    if (result.imageFailed) {
+      // Metadata already exists: retry its image instead of creating a duplicate.
+      setEditor({ mode: "edit", item: { ...item, id: result.id } });
+      refresh();
+    }
     setMessage(
       Object.values(result.errors ?? {})[0] ??
         "Could not save this portfolio item. Try again.",
     );
   }
-  async function removeRemote() {
+  async function removeRemote(target = pendingDelete) {
+    if (busy || !target) return;
+    const previous = items;
+    mutation.current++;
     setBusy(true);
-    const result = await deleteRemotePortfolioItem(pendingDelete.id);
+    setItems((current) => current.filter((item) => item.id !== target.id));
+    setPendingDelete(null);
+    setMessage(t("Saving…"));
+    setMessageFailed(false);
+    setRetry(null);
+    const result = await deleteRemotePortfolioItem(target.id);
+    if (!mounted.current) return;
     setBusy(false);
     if (result.ok) {
       refresh();
       setPendingDelete(null);
       setMessage("Portfolio item removed.");
-    } else setMessage("Could not remove this item. Try again.");
+    } else {
+      setItems(previous);
+      setMessageFailed(true);
+      setMessage(t("Could not remove this item. Try again."));
+      setRetry(() => () => void removeRemote(target));
+    }
   }
   const save = saveRemote;
-  const remove = removeRemote;
+  const remove = () => removeRemote();
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-xl font-semibold">{t("Portfolio")}</h2>
         {allowed && (
           <Button
+            disabled={busy}
             onClick={() => {
               setEditor({ mode: "add", item: null });
               setMessage("");
@@ -107,7 +179,16 @@ export default function PortfolioSection({
           </Button>
         )}
       </div>
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role={messageFailed ? "alert" : "status"}>
+          {t(message)}{" "}
+          {retry && (
+            <Button variant="outline" onClick={retry}>
+              {t("Retry")}
+            </Button>
+          )}
+        </p>
+      )}
       {loadFailed && (
         <p role="alert">
           {t("Could not load the portfolio. Try again later.")}
@@ -115,7 +196,7 @@ export default function PortfolioSection({
       )}
       <PortfolioGallery
         items={items}
-        isOwner={allowed}
+        isOwner={allowed && !busy}
         onSelectItem={setSelected}
         onEditItem={
           allowed
@@ -134,7 +215,9 @@ export default function PortfolioSection({
       />
       <Modal
         open={Boolean(allowed && editor)}
-        onClose={() => setEditor(null)}
+        onClose={() => {
+          if (!busy) setEditor(null);
+        }}
         title={t(
           editor?.mode === "edit"
             ? t("Edit portfolio item")
@@ -149,7 +232,9 @@ export default function PortfolioSection({
               mode={editor.mode}
               initialItem={editor.item}
               studentId={studentId}
-              onCancel={() => setEditor(null)}
+              onCancel={() => {
+                if (!busy) setEditor(null);
+              }}
               onSave={save}
               remote={remote}
               saving={busy}
@@ -160,7 +245,9 @@ export default function PortfolioSection({
       </Modal>
       <Modal
         open={Boolean(allowed && pendingDelete)}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => {
+          if (!busy) setPendingDelete(null);
+        }}
         title={t("Delete portfolio item?")}
         description={t(
           remote

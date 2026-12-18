@@ -39,6 +39,9 @@ function world({ ownerPublic = true } = {}) {
       delete: async ({ where }) => { items = items.filter(i => i.id !== where.id); },
     },
     privateFile: {
+      findMany: async ({ where }) => files.filter(f => f.ownerId === where.ownerId && f.purpose === where.purpose && !f.deletedAt),
+      findFirst: async ({ where }) => files.find(f => f.ownerId === where.ownerId && f.purpose === where.purpose && !f.deletedAt) ?? null,
+      updateMany: async ({ where, data }) => { for (const f of files) if (f.ownerId === where.ownerId && f.purpose === where.purpose && !f.deletedAt) Object.assign(f, data); },
       create: async ({ data }) => { const file = { id: randomUUID(), deletedAt: null, ...data }; files.push(file); return file; },
       update: async ({ where, data }) => { Object.assign(files.find(f => f.id === where.id), data); },
     },
@@ -66,6 +69,51 @@ async function withServer(w, options, run) {
 const fields = (title = "Logo set") => ({ title, category: "Branding", summary: "A fictional branding project for a campus club.", tools: ["Figma"], description: "Fictional work" });
 const create = async (call, title = "Logo set", as = "owner") => (await (await call("/users/me/portfolio", { as, method: "POST", json: fields(title) })).json()).item;
 const upload = (call, id, body = PNG, type = "image/png", as = "owner") => call(`/users/me/portfolio/${id}/image`, { as, method: "PUT", body, type });
+
+test("student and client photos persist, replace and remove with owner/public privacy", async () => {
+  const w = world({ ownerPublic: false });
+  await withServer(w, {}, async call => {
+    const put = as => call("/users/me/profile/image", { as, method: "PUT", body: PNG, type: "image/png" });
+    assert.equal((await put()).status, 401);
+    assert.equal((await put("owner")).status, 200);
+    const path = `/profiles/${ids.owner}/image`;
+    assert.equal((await call(path)).status, 404);
+    assert.equal((await call(path, { as: "other" })).status, 404);
+    const image = await call(path, { as: "owner" });
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get("cache-control"), "no-store");
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), PNG);
+    w.users[ids.owner].profile.isPublic = true;
+    assert.equal((await call(path)).status, 200);
+    assert.equal((await put("owner")).status, 200);
+    assert.equal(w.counts().files.filter(f => f.ownerId === ids.owner && !f.deletedAt).length, 1);
+    assert.equal((await put("client")).status, 200);
+    assert.equal((await call(`/profiles/${ids.client}/image`)).status, 200);
+    w.users[ids.owner].accountStatus = "SUSPENDED";
+    assert.equal((await call(path)).status, 404);
+    assert.equal((await put("owner")).status, 401);
+    w.users[ids.owner].accountStatus = "ACTIVE";
+    assert.equal((await call("/users/me/profile/image", { as: "owner", method: "DELETE" })).status, 200);
+    assert.equal((await call(path, { as: "owner" })).status, 404);
+  });
+});
+
+test("photo validation, missing storage and failed audit never publish an upload", async () => {
+  const w = world();
+  await withServer(w, {}, async call => {
+    for (const [body, type, status] of [[JPEG, "image/png", 415], [PNG, "image/svg+xml", 415], [Buffer.alloc(2_000_001), "image/png", 413]])
+      assert.equal((await call("/users/me/profile/image", { as: "owner", method: "PUT", body, type })).status, status);
+    w.prisma.auditEvent.create = async () => { throw new Error("private database failure"); };
+    const failed = await call("/users/me/profile/image", { as: "owner", method: "PUT", body: PNG, type: "image/png" });
+    assert.equal(failed.status, 500);
+    assert.ok(!(await failed.text()).includes("database failure"));
+    assert.equal(w.counts().files.length, 0);
+    assert.equal(w.store.size, 0);
+  });
+  await withServer(w, { objectStore: undefined }, async call => {
+    assert.equal((await call("/users/me/profile/image", { as: "owner", method: "PUT", body: PNG, type: "image/png" })).status, 503);
+  });
+});
 
 test("owner creates an item, uploads an image, lists it and views it", async () => {
   const w = world();

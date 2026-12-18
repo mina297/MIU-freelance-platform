@@ -9,13 +9,19 @@ import {
 } from "../features/auth/securityApi.js";
 import SessionFeedback from "../features/auth/SessionFeedback.jsx";
 import { clearLegacyAccountData } from "../features/auth/clearLegacyAccountData.js";
+import {
+  syncProfileSession,
+  preloadProfileHref,
+} from "../features/profiles/utils/profilePreload.js";
 
 const unavailable = () => ({
   ok: false,
   errors: { form: "This account operation is not available yet." },
 });
 export default function AuthProvider({ children }) {
-  const [server] = useState(() => createServerSession());
+  const [server] = useState(() =>
+    createServerSession({ onStateChange: syncProfileSession }),
+  );
   const auth = useSyncExternalStore(
     server.subscribe,
     server.getSnapshot,
@@ -29,9 +35,17 @@ export default function AuthProvider({ children }) {
     };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
+    const preload = (event) => {
+      const link = event.target.closest?.("a[href]");
+      if (link) preloadProfileHref(link.href, window.location.origin);
+    };
+    document.addEventListener("pointerover", preload);
+    document.addEventListener("focusin", preload);
     return () => {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("pointerover", preload);
+      document.removeEventListener("focusin", preload);
     };
   }, [server]);
   const securityMutation = async (path, values) => {

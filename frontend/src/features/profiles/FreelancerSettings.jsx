@@ -1,4 +1,10 @@
-import { useContext, useEffect, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { ApplicationShellContext } from "../../components/navigation/NavigationContext.js";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -53,6 +59,18 @@ import {
 } from "./freelancerSettingsModel.js";
 import { passwordError } from "../auth/mockAuth.js";
 import "./freelancerSettings.css";
+import {
+  isServerProfileId,
+  fetchOwnServerProfile,
+  getConfirmedProfile,
+  serverProfileRevision,
+} from "./utils/remoteStudentProfile.js";
+import {
+  settingsFromProfile,
+  settingsData,
+  saveRemoteSettings,
+} from "./utils/serverSettings.js";
+import { createOptimisticActions } from "./utils/optimisticActions.js";
 
 const sectionIcons = {
   account: UserRound,
@@ -155,14 +173,36 @@ function SettingsWorkspace({
   }, [hash, section, locationKey]);
   const { t, language, setLanguage } = useLanguage();
   const { appearance, theme, setAppearance } = useTheme();
+  const remote = isServerProfileId(profile.id);
+  const cachedProfile = getConfirmedProfile(profile.id)?.profile;
+  const profileRevision = useSyncExternalStore(
+    serverProfileRevision.subscribe,
+    serverProfileRevision.getSnapshot,
+    serverProfileRevision.getSnapshot,
+  );
+  const [remoteBusy, setRemoteBusy] = useState(remote && !cachedProfile);
   const [initial] = useState(() => {
     try {
-      return { data: loadSettings(profile.id), error: "" };
+      return {
+        data: remote
+          ? cachedProfile
+            ? settingsFromProfile(
+                cachedProfile,
+                auth.accountInformation?.email ?? "",
+              )
+            : defaultSettings()
+          : loadSettings(profile.id),
+        error: "",
+      };
     } catch (error) {
       return { data: defaultSettings(), error: error.message };
     }
   });
   const [saved, setSaved] = useState(initial.data);
+  const confirmedSettings = useRef(initial.data);
+  const dirtyDraft = useRef(false);
+  const [optimistic] = useState(createOptimisticActions);
+  useEffect(() => () => optimistic.clear(), [optimistic]);
   const [loadError, setLoadError] = useState(initial.error);
   const [drafts, setDrafts] = useState(() => ({
     ...initial.data,
@@ -179,16 +219,49 @@ function SettingsWorkspace({
   const [method, setMethod] = useState(sampleMethods[0].id);
   const [contactEdit, setContactEdit] = useState(false);
   const [editing, setEditing] = useState({});
+  useEffect(() => {
+    if (!remote) return;
+    let active = true;
+    fetchOwnServerProfile().then((record) => {
+      if (!active) return;
+      setRemoteBusy(false);
+      if (!record) {
+        setLoadError(
+          "Could not load your profile. Check your connection and retry.",
+        );
+        return;
+      }
+      const data = settingsFromProfile(
+        record,
+        auth.accountInformation?.email ?? "",
+      );
+      setSaved(data);
+      confirmedSettings.current = data;
+      if (!dirtyDraft.current) setDrafts(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [remote, profile.id, auth.accountInformation?.email, profileRevision]);
   const current =
     settingsTabs.find((tab) => tab.id === section) ?? settingsTabs[0];
   const SectionIcon = sectionIcons[current.id];
   const SectionHeading = inApplicationShell ? "h1" : "h2";
-  const notify = (id, text, error = false) =>
-    setMessages((previous) => ({ ...previous, [id]: { text, error } }));
-  function reloadSavedSettings() {
+  const notify = (id, text, error = false, retry) =>
+    setMessages((previous) => ({ ...previous, [id]: { text, error, retry } }));
+  async function reloadSavedSettings() {
     try {
-      const data = loadSettings(profile.id);
+      const record = remote ? await fetchOwnServerProfile() : null;
+      if (remote && !record)
+        throw new Error(
+          "Could not load your profile. Check your connection and retry.",
+        );
+      const data = remote
+        ? settingsFromProfile(record, auth.accountInformation?.email ?? "")
+        : loadSettings(profile.id);
       setSaved(data);
+      confirmedSettings.current = data;
+      dirtyDraft.current = false;
       setDrafts(data);
       setLoadError("");
       setErrors({});
@@ -197,18 +270,69 @@ function SettingsWorkspace({
     }
   }
   function update(id, key, value) {
+    dirtyDraft.current = true;
     setDrafts((previous) => ({
       ...previous,
       [id]: { ...previous[id], [key]: value },
     }));
     setMessages((previous) => ({ ...previous, [id]: null }));
   }
-  function save(id, value = drafts[id]) {
+  async function save(id, value = drafts[id]) {
+    if (remoteBusy) return false;
     const nextErrors = validateSettingsSection(id, value);
     setErrors((previous) => ({ ...previous, [id]: nextErrors }));
     if (Object.keys(nextErrors).length) {
       notify(id, "Fix the highlighted fields before saving.", true);
       return false;
+    }
+    if (remote) {
+      const previous = confirmedSettings.current[id];
+      return (
+        await optimistic.run(id, {
+          apply: () => {
+            setDrafts((state) => ({ ...state, [id]: value }));
+            setSaved((state) => ({ ...state, [id]: value }));
+            setEditing((state) => ({ ...state, [id]: false }));
+            if (id === "preferences") {
+              setLanguage(value.language);
+              setAppearance?.(value.appearance);
+            }
+            notify(id, "Saving…");
+          },
+          request: () => saveRemoteSettings(id, value),
+          confirmed: (result) => {
+            confirmedSettings.current = {
+              ...confirmedSettings.current,
+              [id]: result,
+            };
+          },
+          commit: () => notify(id, "Profile saved to your account."),
+          rollback: () => {
+            const restored = confirmedSettings.current[id] ?? previous;
+            setDrafts((state) => ({
+              ...state,
+              [id]: Object.fromEntries(
+                Object.entries(state[id]).map(([key, current]) => [
+                  key,
+                  current === value[key] ? restored[key] : current,
+                ]),
+              ),
+            }));
+            setSaved((state) => ({ ...state, [id]: restored }));
+            if (id === "preferences") {
+              setLanguage(restored.language);
+              setAppearance?.(restored.appearance);
+            }
+          },
+          failed: (error) =>
+            notify(
+              id,
+              error.message || "Could not save changes. Please retry.",
+              true,
+              () => void save(id, value),
+            ),
+        })
+      ).ok;
     }
     try {
       const result = saveSettingsSection(auth.session, id, value);
@@ -270,6 +394,20 @@ function SettingsWorkspace({
     }));
   }
   function saveIdentity(patch) {
+    if (remote) {
+      confirmedSettings.current = {
+        ...confirmedSettings.current,
+        account: {
+          ...confirmedSettings.current.account,
+          ...accountValues(accountIdentityKeys),
+        },
+      };
+      setSaved((previous) => ({
+        ...previous,
+        account: { ...previous.account, ...accountValues(accountIdentityKeys) },
+      }));
+      return;
+    }
     const result = saveAccountIdentity(
       auth.session,
       patch,
@@ -277,8 +415,9 @@ function SettingsWorkspace({
     );
     setSaved((previous) => ({ ...previous, account: result }));
   }
-  function saveContact(event) {
+  async function saveContact(event) {
     event.preventDefault();
+    if (remoteBusy) return;
     if (!contactEdit) return;
     if (Object.keys(validateAccountFields(accountContactKeys)).length) {
       notify(
@@ -286,6 +425,52 @@ function SettingsWorkspace({
         "Fix the highlighted fields before saving.",
         true,
       );
+      return;
+    }
+    if (remote) {
+      if (drafts.account.email !== (auth.accountInformation?.email ?? "")) {
+        notify("account-contact", "Email changes are not available yet.", true);
+        return;
+      }
+      const value = {
+        ...confirmedSettings.current.account,
+        ...accountValues(accountContactKeys),
+      };
+      const run = () =>
+        optimistic.run("account-contact", {
+          apply: () => {
+            setSaved((state) => ({ ...state, account: value }));
+            setContactEdit(false);
+            notify("account-contact", "Saving…");
+          },
+          request: () => saveRemoteSettings("account", value),
+          confirmed: (result) => {
+            confirmedSettings.current = {
+              ...confirmedSettings.current,
+              account: result,
+            };
+          },
+          commit: () =>
+            notify("account-contact", "Profile saved to your account."),
+          rollback: () => {
+            setSaved((state) => ({
+              ...state,
+              account: confirmedSettings.current.account,
+            }));
+            setDrafts((state) => ({
+              ...state,
+              account: confirmedSettings.current.account,
+            }));
+          },
+          failed: (error) =>
+            notify(
+              "account-contact",
+              error.message || "Could not save changes. Please retry.",
+              true,
+              () => void run(),
+            ),
+        });
+      await run();
       return;
     }
     try {
@@ -314,7 +499,46 @@ function SettingsWorkspace({
       document.getElementById("account-email")?.focus(),
     );
   }
-  function saveToggle(id, key, value) {
+  async function saveToggle(id, key, value) {
+    if (remoteBusy) return;
+    if (remote) {
+      dirtyDraft.current = true;
+      await optimistic.run(`${id}:${key}`, {
+        apply: () => {
+          setDrafts((state) => ({
+            ...state,
+            [id]: { ...state[id], [key]: value },
+          }));
+          notify(`${id}-toggle`, "Saving…");
+        },
+        request: () =>
+          saveRemoteSettings(id, { [key]: value }, { patch: true }),
+        confirmed: (result) => {
+          confirmedSettings.current = {
+            ...confirmedSettings.current,
+            [id]: result,
+          };
+          setSaved((state) => ({ ...state, [id]: result }));
+        },
+        commit: () => {
+          notify(`${id}-toggle`, "Profile saved to your account.");
+          if (id === "privacy") onProfileSaved?.();
+        },
+        rollback: () =>
+          setDrafts((state) => ({
+            ...state,
+            [id]: { ...state[id], [key]: confirmedSettings.current[id][key] },
+          })),
+        failed: (error) =>
+          notify(
+            `${id}-toggle`,
+            error.message || "Could not save changes. Please retry.",
+            true,
+            () => void saveToggle(id, key, value),
+          ),
+      });
+      return;
+    }
     try {
       // Save just the switch; unrelated form drafts and global preferences stay put.
       const currentSaved = loadSettings(profile.id)[id];
@@ -344,6 +568,7 @@ function SettingsWorkspace({
       value={drafts[id][key]}
       error={t(errors[id]?.[key])}
       maxLength={500}
+      disabled={remoteBusy}
       onChange={(event) => update(id, key, event.target.value)}
       {...props}
     />
@@ -353,6 +578,7 @@ function SettingsWorkspace({
       label={t(label)}
       value={drafts[id][key]}
       error={t(errors[id]?.[key])}
+      disabled={remoteBusy}
       onChange={(event) => update(id, key, event.target.value)}
     >
       {options.map(([value, text]) => (
@@ -369,6 +595,11 @@ function SettingsWorkspace({
         className={messages[id].error ? "settings-error" : "settings-success"}
       >
         {t(messages[id].text)}
+        {messages[id].retry && (
+          <Button variant="outline" onClick={messages[id].retry}>
+            {t("Retry")}
+          </Button>
+        )}
       </p>
     );
   const actions = (id) => (
@@ -384,13 +615,24 @@ function SettingsWorkspace({
       )}
     </>
   );
-  function confirm() {
+  async function confirm() {
     if (confirmation === "sessions") {
-      auth.logout();
+      if (remote) {
+        const result = await auth.revokeAllSessions();
+        if (!result.ok) {
+          notify(
+            "security-toggle",
+            result.errors?.form ??
+              "Unable to complete the request. Try again later.",
+            true,
+          );
+          return;
+        }
+      } else auth.logout();
       return;
     }
     if (["delete", "deactivate"].includes(confirmation)) {
-      if (!save("management", { request: confirmation })) return;
+      if (!(await save("management", { request: confirmation }))) return;
       notify(
         "management",
         "Simulation recorded. Your local account and data remain available; no backend action was performed.",
@@ -406,6 +648,14 @@ function SettingsWorkspace({
     setConfirmText("");
   }
   function download() {
+    if (remote) {
+      notify(
+        "management",
+        "These profile settings are not available yet.",
+        true,
+      );
+      return;
+    }
     try {
       const content = accountExport(
         auth.session,
@@ -450,7 +700,11 @@ function SettingsWorkspace({
     });
   }
   return (
-    <div className="freelancer-settings" data-settings-view={current.id}>
+    <div
+      className="freelancer-settings"
+      data-settings-view={current.id}
+      aria-busy={remoteBusy}
+    >
       {!inApplicationShell && (
         <div className="settings-heading">
           <div>
@@ -533,6 +787,12 @@ function SettingsWorkspace({
                     validateAccountFields(accountIdentityKeys)
                   }
                   saveOverride={saveIdentity}
+                  serverDataPatch={(data) =>
+                    settingsData(data, "account", {
+                      ...saved.account,
+                      ...accountValues(accountIdentityKeys),
+                    })
+                  }
                   accountEmail={auth.accountInformation?.email ?? ""}
                   additionalFields={
                     <>
@@ -650,7 +910,10 @@ function SettingsWorkspace({
           {id === "security" && (
             <div className="settings-security">
               {current.id === "security" && (
-                <PasswordSettings changePassword={auth.changeOwnPassword} />
+                <PasswordSettings
+                  changePassword={auth.changeOwnPassword}
+                  remote={remote}
+                />
               )}
               <SettingsCard
                 title="Security preferences"
@@ -1093,7 +1356,7 @@ function formatPreferenceDate(preferences) {
     .replace("DD", parts.day);
 }
 
-function PasswordSettings({ changePassword }) {
+function PasswordSettings({ changePassword, remote = false }) {
   const [editing, setEditing] = useState(false);
   const { t } = useLanguage();
   const [values, setValues] = useState({
@@ -1130,7 +1393,14 @@ function PasswordSettings({ changePassword }) {
     setMessage(null);
     try {
       const result = await changePassword(values);
-      setMessage({ error: !result.ok, text: result.message });
+      setMessage({
+        error: !result.ok,
+        text:
+          result.message ||
+          (result.ok
+            ? "Password changed. Sign in again."
+            : Object.values(result.errors ?? {}).join(" ")),
+      });
       if (result.ok) {
         setEditing(false);
         setValues({ currentPassword: "", password: "", confirmPassword: "" });
@@ -1156,7 +1426,9 @@ function PasswordSettings({ changePassword }) {
       <form onSubmit={submit} noValidate>
         <p className="profile-muted">
           {t(
-            "Update your local demo password. This changes sign-in in this browser only.",
+            remote
+              ? "Changing your password signs out all sessions."
+              : "Update your local demo password. This changes sign-in in this browser only.",
           )}
         </p>
         <fieldset
