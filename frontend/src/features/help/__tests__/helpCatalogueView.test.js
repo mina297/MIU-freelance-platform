@@ -38,26 +38,54 @@ const articles = [
   },
 ];
 
-test("an empty search keeps every article in the selected category", () => {
-  assert.deepEqual(
-    filterHelpArticles(articles, "  ", "payments").map((article) => article.id),
-    ["help_article_egp_payments"],
-  );
-  assert.equal(filterHelpArticles(articles, "", "all").length, 2);
+const ids = (list) => list.map((article) => article.id);
+const EGP = "help_article_egp_payments";
+const PROFILE = "help_article_create_profile";
+
+test("search covers title, body, tags and tag labels, never ids or slugs", () => {
+  const label = (tag) => (tag === "payments" ? "Billing" : tag);
+  const cases = [
+    // [query, category, tagLabel, expected ids]
+    ["  ", "payments", undefined, [EGP]],
+    ["", "all", undefined, [EGP, PROFILE]],
+    [null, "all", undefined, [EGP, PROFILE]],
+    ["الجنيه", "all", undefined, [EGP]],
+    ["الجنيه", "getting-started", undefined, []],
+    ["profile", "getting-started", undefined, [PROFILE]],
+    ["EGP", "all", undefined, [EGP]],
+    ["discover", "all", undefined, [PROFILE]],
+    ["egp-payments-overview", "all", undefined, []],
+    [PROFILE, "all", undefined, []],
+    ["missing sentence", "all", undefined, []],
+    ["billing", "all", label, [EGP]],
+    ["billing", "all", undefined, []],
+    ["billing", "getting-started", label, []],
+  ];
+  for (const [query, category, tagLabel, expected] of cases) {
+    assert.deepEqual(ids(filterHelpArticles(articles, query, category, tagLabel)), expected, `${query} / ${category}`);
+  }
+  assert.equal(filterHelpArticles(articles).length, 2);
+  assert.deepEqual(articles[0].tags, ["payments", "egp"]);
+
+  const sparse = { id: "sparse", slug: "sparse", categoryId: "payments", title: null, summary: null };
+  assert.deepEqual(filterHelpArticles([sparse], "anything", "payments"), []);
+  assert.equal(filterHelpArticles([sparse], " ", "payments")[0], sparse);
 });
 
-test("search uses the API text, including Arabic, and skips null sentences", () => {
-  const matches = filterHelpArticles(articles, "الجنيه", "all");
+test("article lookup is by exact slug and category lookup by id", () => {
+  assert.equal(findHelpArticleBySlug(articles, "egp-payments-overview").id, EGP);
+  for (const slug of [EGP, "EGP-payments-overview", " missing ", ""]) {
+    assert.equal(findHelpArticleBySlug(articles, slug), null);
+  }
+  assert.equal(findHelpArticleBySlug([], "egp-payments-overview"), null);
+  assert.equal(findHelpArticleBySlug(null, "egp-payments-overview"), null);
+  assert.equal(findHelpArticleBySlug([articles[1], { ...articles[1], id: "second" }], "create-your-profile").id, PROFILE);
 
-  assert.deepEqual(
-    matches.map((article) => article.slug),
-    ["egp-payments-overview"],
-  );
-  assert.equal(
-    filterHelpArticles(articles, "profile", "getting-started")[0].id,
-    "help_article_create_profile",
-  );
-  assert.deepEqual(filterHelpArticles(articles, "missing sentence", "all"), []);
+  const categories = [{ id: "payments", label: null }, { id: "getting-started", label: "Getting started" }];
+  assert.equal(findHelpCategoryById(categories, "getting-started").label, "Getting started");
+  assert.equal(findHelpCategoryById(categories, "payments").label, null);
+  assert.equal(findHelpCategoryById(categories, "missing"), null);
+  assert.equal(findHelpCategoryById(categories, ""), null);
 });
 
 test("a cancelled or replaced Help Center request is ignored", () => {
@@ -110,116 +138,6 @@ test("a settled Help Center request updates the page only when it is current", (
     catalogue,
     error: null,
   });
-});
-
-test("search matches a tag or a body sentence and ignores the slug and id", () => {
-  assert.equal(
-    filterHelpArticles(articles, "EGP", "all")[0].id,
-    "help_article_egp_payments",
-  );
-  assert.equal(
-    filterHelpArticles(articles, "discover", "all")[0].slug,
-    "create-your-profile",
-  );
-  assert.deepEqual(
-    filterHelpArticles(articles, "egp-payments-overview", "all"),
-    [],
-  );
-  assert.deepEqual(
-    filterHelpArticles(articles, "help_article_create_profile", "all"),
-    [],
-  );
-  assert.deepEqual(
-    filterHelpArticles(articles, "الجنيه", "getting-started"),
-    [],
-  );
-});
-
-test("search matches a localized tag label and keeps the API token", () => {
-  const article = {
-    id: "help_article_egp_payments",
-    slug: "egp-payments-overview",
-    categoryId: "payments",
-    title: "Other title",
-    summary: null,
-    body: ["No label text here"],
-    tags: ["payments"],
-  };
-  const label = (tag) => (tag === "payments" ? "المدفوعات" : tag);
-
-  assert.equal(
-    filterHelpArticles([article], "المدفوعات", "all", label)[0],
-    article,
-  );
-  assert.equal(
-    filterHelpArticles([article], "PAYMENTS", "all", label)[0],
-    article,
-  );
-  assert.deepEqual(article.tags, ["payments"]);
-  assert.deepEqual(
-    filterHelpArticles(
-      [article],
-      "المدفوعات",
-      "getting-started",
-      label,
-    ),
-    [],
-  );
-  assert.deepEqual(filterHelpArticles([article], "المدفوعات", "all"), []);
-});
-
-test("a blank query and a sparse article still return the selected category", () => {
-  const sparse = {
-    id: "help_article_sparse",
-    slug: "sparse",
-    categoryId: "payments",
-    title: null,
-    summary: null,
-  };
-
-  assert.equal(filterHelpArticles(articles, null, "all").length, 2);
-  assert.equal(filterHelpArticles(articles).length, 2);
-  assert.deepEqual(filterHelpArticles([sparse], "anything", "payments"), []);
-  assert.equal(
-    filterHelpArticles([sparse], " ", "payments")[0],
-    sparse,
-  );
-});
-
-test("article lookup uses the slug and category lookup uses the category id", () => {
-  assert.equal(
-    findHelpArticleBySlug(articles, "egp-payments-overview").id,
-    "help_article_egp_payments",
-  );
-  assert.equal(
-    findHelpArticleBySlug(articles, "help_article_egp_payments"),
-    null,
-  );
-  assert.equal(findHelpArticleBySlug(articles, "EGP-payments-overview"), null);
-  assert.equal(findHelpArticleBySlug(articles, " missing "), null);
-  assert.equal(findHelpArticleBySlug(articles, ""), null);
-  assert.equal(findHelpArticleBySlug([], "egp-payments-overview"), null);
-  assert.equal(findHelpArticleBySlug(null, "egp-payments-overview"), null);
-
-  const duplicated = [articles[1], { ...articles[1], id: "second" }];
-
-  assert.equal(
-    findHelpArticleBySlug(duplicated, "create-your-profile").id,
-    "help_article_create_profile",
-  );
-
-  const categories = [
-    { id: "payments", label: null },
-    { id: "getting-started", label: "Getting started" },
-  ];
-
-  assert.equal(
-    findHelpCategoryById(categories, "getting-started").label,
-    "Getting started",
-  );
-  assert.equal(findHelpCategoryById(categories, "payments").label, null);
-  assert.equal(findHelpCategoryById(categories, "missing"), null);
-  assert.equal(findHelpCategoryById(categories, ""), null);
 });
 
 test("a language change and a retry keep only the current catalogue", () => {
