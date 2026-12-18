@@ -169,3 +169,26 @@ test("actual AuthForm markup shows per-action loading, only Reset is natively di
     await vite.close();
   }
 });
+
+test("a successful forgot-password request locks the button for the cooldown without a second request", async () => {
+  let now = 0,
+    requests = 0;
+  const controller = createAuthSubmission({
+    now: () => now,
+    schedule: () => 1,
+    cancel: () => {},
+    successCooldownSeconds: 60,
+  });
+  const work = async () => {
+    requests++;
+    return { ok: true, message: "sent" };
+  };
+  await controller.submit(work, {});
+  assert.equal(controller.getSnapshot().remainingSeconds, 60);
+  assert.equal(submitButtonDisabled(controller.getSnapshot(), true), true);
+  assert.equal((await controller.submit(work, {})).ignored, true);
+  assert.equal(requests, 1);
+  now = 60000;
+  await controller.submit(work, {});
+  assert.equal(requests, 2);
+});

@@ -65,9 +65,17 @@ Sources: [test-domain restriction](https://resend.com/docs/knowledge-base/403-er
 Generic acceptance does not prove inbox delivery or that an account exists.
 Wait at least 60 seconds before requesting another link for the same account.
 Only the latest issued link remains usable; repeated requests during the cooldown
-receive the generic reply without sending another email. Old links are also
+receive HTTP 429 with Retry-After, consistently for registered and unregistered
+addresses, without sending another email. The form displays the remaining wait.
+Old links are also
 invalidated after successful reset, password change or all-session sign-out.
 Unconfigured mail returns a clear unavailable message. Provider/network failures
 do not expose account existence. Initial mail dispatch is in-process, so a server
 restart during dispatch may require requesting another link; a durable outbox is
 still needed before production rollout.
+
+Verification on 18 December 2026: with an explicitly authorized recipient and an
+active remote account, the existing reset service generated a real link and Resend
+accepted the branded message (HTTP 200). Inbox arrival, email-client rendering and
+live reset completion still require recipient acceptance. No recipient address or
+reset secret is retained in this record.

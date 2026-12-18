@@ -4,7 +4,7 @@ const { requireSession } = require("../auth/requireSession");
 const { enforceSessionTransport } = require("../auth/sessionCookie");
 const { UUID, requireRoles } = require("../../shared/authorization");
 const { writeAudit } = require("../../shared/audit");
-const TEXT = { headline: 120, shortBio: 500, about: 5000, location: 120,
+const TEXT = { headline: 120, shortBio: 500, about: 5000, experience: 5000, location: 120,
   organizationName: 150, fieldOfStudy: 150, yearLabel: 80, availability: 100 };
 function validateProfile(input) {
   const errors = {};

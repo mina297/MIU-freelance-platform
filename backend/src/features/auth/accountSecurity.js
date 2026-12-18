@@ -3,6 +3,21 @@ const { hashPassword, verifyPassword } = require("./passwords");
 const { writeAudit } = require("../../shared/audit");
 const { RESET_TTL_MS, RESET_COOLDOWN_MS } = require("./recoveryPolicy");
 const digest = token => createHash("sha256").update(token).digest("hex");
+const PASSWORD_HISTORY_LIMIT = 5; // the current password plus the four before it
+const REUSED_PASSWORD = { ok: false, errors: { password: "Choose a password you have not used among your last 5 passwords." } };
+async function passwordReused(prisma, userId, currentHash, password) {
+  if (await verifyPassword(password, currentHash)) return true;
+  const previous = await prisma.passwordHistory.findMany({ where: { userId }, orderBy: { createdAt: "desc" },
+    take: PASSWORD_HISTORY_LIMIT - 1, select: { passwordHash: true } });
+  for (const entry of previous) if (await verifyPassword(password, entry.passwordHash)) return true; // sequential: scrypt is memory-heavy
+  return false;
+}
+async function rememberPassword(tx, userId, oldHash) {
+  await tx.passwordHistory.create({ data: { userId, passwordHash: oldHash } });
+  const stale = await tx.passwordHistory.findMany({ where: { userId }, orderBy: { createdAt: "desc" },
+    skip: PASSWORD_HISTORY_LIMIT - 1, select: { id: true } });
+  if (stale.length) await tx.passwordHistory.deleteMany({ where: { id: { in: stale.map(entry => entry.id) } } });
+}
 const invalidReset = () => ({ ok: false, errors: { form: "This reset link is invalid or expired. Request a new one." } });
 
 async function requestReset(email, prisma, mailer, { now = Date.now, onDeliveryError = () => {} } = {}) {
@@ -44,6 +59,7 @@ async function resetPassword(values, prisma) {
   const reset = await prisma.passwordReset.findUnique({ where: { tokenHash }, include: { user: true } });
   if (!reset || reset.usedAt || reset.expiresAt <= new Date() || reset.user.accountStatus !== "ACTIVE" ||
       reset.credentialVersion !== reset.user.credentialVersion) return invalidReset();
+  if (await passwordReused(prisma, reset.userId, reset.user.passwordHash, values.password)) return REUSED_PASSWORD;
   const passwordHash = await hashPassword(values.password);
   try {
     return await prisma.$transaction(async tx => {
@@ -51,6 +67,7 @@ async function resetPassword(values, prisma) {
       const updated = await tx.user.updateMany({ where: { id: reset.userId, accountStatus: "ACTIVE",
         credentialVersion: reset.credentialVersion }, data: { passwordHash, credentialVersion: { increment: 1 } } });
       if (updated.count !== 1) return invalidReset();
+      await rememberPassword(tx, reset.userId, reset.user.passwordHash);
       const consumed = await tx.passwordReset.updateMany({ where: { id: reset.id, usedAt: null,
         expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
       if (consumed.count !== 1) throw new Error("RESET_CONFLICT");
@@ -69,11 +86,13 @@ async function changePassword(userId, values, prisma) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.accountStatus !== "ACTIVE" || !await verifyPassword(values.currentPassword, user.passwordHash))
     return { ok: false, errors: { currentPassword: "Current password is incorrect or the account is unavailable." } };
+  if (await passwordReused(prisma, userId, user.passwordHash, values.password)) return REUSED_PASSWORD;
   const passwordHash = await hashPassword(values.password);
   return prisma.$transaction(async tx => {
     const changed = await tx.user.updateMany({ where: { id: userId, accountStatus: "ACTIVE",
       credentialVersion: user.credentialVersion }, data: { passwordHash, credentialVersion: { increment: 1 } } });
     if (changed.count !== 1) return { ok: false, errors: { form: "Account security changed. Sign in and try again." } };
+    await rememberPassword(tx, userId, user.passwordHash);
     await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
     await tx.passwordReset.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
     await writeAudit(tx, { actorId: userId, targetId: userId, action: "PASSWORD_CHANGED" });

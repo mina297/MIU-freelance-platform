@@ -19,6 +19,11 @@ const adapter = new PrismaPg({
 });
 
 // CommonJS caches this module, so features share one client and connection pool.
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient({
+  adapter,
+  // Remote pooler round trips can exceed Prisma's local-oriented defaults.
+  // Keep acquisition and execution bounded; failed transactions still roll back.
+  transactionOptions: { maxWait: 5000, timeout: 15000 },
+});
 
 module.exports = prisma;

@@ -14,7 +14,7 @@ let passwordHash;
 before(async () => { passwordHash = await hashPassword("OldFictional123!"); });
 function database() {
   const user = { id, firstName: "Demo", lastName: "Client", email: "demo@example.test", role: "CLIENT", accountStatus: "ACTIVE", verificationStatus: "PENDING", credentialVersion: 0, passwordHash, lastResetRequestedAt: null };
-  const resets = [], audits = [], sessions = [{ revokedAt: null }];
+  const resets = [], audits = [], history = [], sessions = [{ revokedAt: null }];
   const prisma = {
     user: {
       findUnique: async ({ where }) => where.id === id || where.email === user.email ? { ...user } : null,
@@ -40,17 +40,23 @@ function database() {
         return { count };
       },
     },
+    passwordHistory: {
+      create: async ({ data }) => { history.push({ id: randomUUID(), createdAt: new Date(history.length), ...data }); },
+      findMany: async ({ where, orderBy, take, skip = 0 }) => history.filter(h => h.userId === where.userId)
+        .sort((a, b) => b.createdAt - a.createdAt).slice(skip, take === undefined ? undefined : skip + take),
+      deleteMany: async ({ where }) => { for (const id of where.id.in) history.splice(history.findIndex(h => h.id === id), 1); },
+    },
     session: { updateMany: async ({ data }) => { sessions.forEach(s => Object.assign(s, data)); return { count: sessions.length }; } },
     auditEvent: { create: async ({ data }) => { audits.push(data); } },
   };
   prisma.$transaction = async fn => {
-    const backup = structuredClone({ user, resets, audits, sessions });
+    const backup = structuredClone({ user, resets, audits, history, sessions });
     try { return await fn(prisma); } catch (e) {
       Object.assign(user, backup.user); resets.splice(0, resets.length, ...backup.resets);
-      audits.splice(0, audits.length, ...backup.audits); sessions.splice(0, sessions.length, ...backup.sessions); throw e;
+      audits.splice(0, audits.length, ...backup.audits); history.splice(0, history.length, ...backup.history); sessions.splice(0, sessions.length, ...backup.sessions); throw e;
     }
   };
-  return { prisma, user, resets, audits, sessions };
+  return { prisma, user, resets, audits, history, sessions };
 }
 
 test("security validation rejects impersonation, malformed tokens and invalid password policies", () => {
@@ -144,6 +150,30 @@ test("password changes revoke all sessions and old credential versions cannot cr
   db.prisma.session.findUnique = async () => ({ id, credentialVersion: 0, user: db.user,
     expiresAt: new Date(Date.now() + 100000), lastSeenAt: new Date(), revokedAt: null });
   assert.equal(await getSessionUser("ab".repeat(32), db.prisma), null);
+});
+test("password change rejects the current and four previous passwords, then allows the oldest again", async () => {
+  const db = database();
+  const passwords = ["OldFictional123!", ...Array.from({ length: 5 }, (_, i) => `Fictional${i}Pass${i + 1}!`)];
+  for (let i = 1; i < passwords.length; i++)
+    assert.equal((await changePassword(id, { currentPassword: passwords[i - 1], password: passwords[i] }, db.prisma)).ok, true);
+  assert.equal(db.history.length, 4);
+  for (const reused of passwords.slice(1)) {
+    const result = await changePassword(id, { currentPassword: passwords.at(-1), password: reused }, db.prisma);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.password);
+  }
+  assert.equal(db.user.credentialVersion, 5);
+  assert.equal((await changePassword(id, { currentPassword: passwords.at(-1), password: passwords[0] }, db.prisma)).ok, true);
+});
+test("reset rejects a recent password without consuming the link and accepts a new one afterwards", async () => {
+  const db = database(); let token;
+  await (await requestReset(db.user.email, db.prisma, { send: async value => { token = value.token; } })).deliver();
+  assert.equal((await resetPassword({ token, password: "OldFictional123!" }, db.prisma)).errors.password.length > 0, true);
+  assert.equal(db.user.credentialVersion, 0);
+  assert.equal(db.resets[0].usedAt, null);
+  assert.equal((await resetPassword({ token, password: "BrandNew789!" }, db.prisma)).ok, true);
+  assert.equal(db.history.length, 1);
+  assert.equal(await verifyPassword("OldFictional123!", db.history[0].passwordHash), true);
 });
 test("Resend adapter uses a configured trusted origin and never accepts request-host URLs", async () => {
   assert.equal(createRecoveryMailer({ env: {} }), null);
