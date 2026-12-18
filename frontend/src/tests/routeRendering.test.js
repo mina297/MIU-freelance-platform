@@ -712,7 +712,8 @@ test("all five authentication routes render labeled forms or role selection", as
         assert.match(html, /href="\/terms#user-agreement"/);
         assert.match(html, /aria-label="Show Password"/);
         assert.match(html, /lucide-eye-off/);
-        assert.doesNotMatch(html, /Sign up with Google|google.student@/);
+        assert.match(html, /Sign up with Google/);
+        assert.doesNotMatch(html, /google.student@/);
       }
       if (path === "/reset-password")
         assert.match(html, /This reset link is invalid or expired/);

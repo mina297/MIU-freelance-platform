@@ -13,6 +13,7 @@ import {
   syncProfileSession,
   preloadProfileHref,
 } from "../features/profiles/utils/profilePreload.js";
+import SaveNoticeHost from "../features/profiles/components/SaveNoticeHost.jsx";
 import { createAccountPreferences } from "../features/profiles/utils/accountPreferences.js";
 import { LanguageContext, useLanguage } from "../i18n/LanguageContext.js";
 import { ThemeContext, useTheme } from "../theme/ThemeContext.js";
@@ -164,6 +165,7 @@ export default function AuthProvider({ children }) {
             }}
           />
           {children}
+          <SaveNoticeHost />
         </AuthContext.Provider>
       </ThemeContext.Provider>
     </LanguageContext.Provider>

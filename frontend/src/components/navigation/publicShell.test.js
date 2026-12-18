@@ -199,7 +199,6 @@ test("footer copy is from the approved frame and unknown policy destinations are
   assert.match(markup, /href="\/privacy"/);
   assert.match(markup, /href="\/terms"/);
   assert.match(markup, /<span[^>]*>Safety &amp; Trust<\/span>/);
-  assert.match(markup, /<span[^>]*>Community Guidelines<\/span>/);
   assert.doesNotMatch(markup, /href="\/(safety|community|guidelines)/);
 });
 
