@@ -63,14 +63,35 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
     if (!UUID.test(req.params.id)) return missing(res);
     const ownerId = req.auth.user.id;
     const prisma = getPrisma();
-    const item = await prisma.portfolioItem.findFirst({ where: { id: req.params.id, ownerId }, select: { id: true, file: fileSelect } });
-    if (!item) return missing(res);
-    await prisma.$transaction(async tx => {
+    const item = await prisma.$transaction(async tx => {
+      await tx.user.updateMany({ where: { id: ownerId }, data: { updatedAt: new Date() } });
+      const item = await tx.portfolioItem.findFirst({ where: { id: req.params.id, ownerId }, select: { id: true, file: fileSelect } });
+      if (!item) return null;
       await tx.portfolioItem.delete({ where: { id: item.id } });
       if (item.file) await tx.privateFile.update({ where: { id: item.file.id }, data: { deletedAt: new Date() } });
       await writeAudit(tx, { actorId: ownerId, targetId: item.id, action: "PORTFOLIO_CHANGED" });
+      return item;
     });
+    if (!item) return missing(res);
     if (item.file) void removeQuietly(item.file.objectKey);
+    return res.json({ ok: true });
+  });
+
+  router.delete("/users/me/portfolio/:id/image", ...guarded, async (req, res) => {
+    if (!UUID.test(req.params.id)) return missing(res);
+    const ownerId = req.auth.user.id;
+    const result = await getPrisma().$transaction(async tx => {
+      await tx.user.updateMany({ where: { id: ownerId }, data: { updatedAt: new Date() } });
+      const item = await tx.portfolioItem.findFirst({ where: { id: req.params.id, ownerId }, select: { id: true, file: fileSelect } });
+      if (!item) return null;
+      if (!item.file) return { retired: null };
+      await tx.portfolioItem.update({ where: { id: item.id }, data: { fileId: null } });
+      await tx.privateFile.update({ where: { id: item.file.id }, data: { deletedAt: new Date() } });
+      await writeAudit(tx, { actorId: ownerId, targetId: item.id, action: "PORTFOLIO_CHANGED" });
+      return { retired: item.file.objectKey };
+    });
+    if (!result) return missing(res);
+    if (result.retired) void removeQuietly(result.retired);
     return res.json({ ok: true });
   });
 
@@ -89,19 +110,25 @@ function createPortfolioRouter({ getPrisma, allowedOrigins, secureCookies, readO
     if (!objectStore) return res.status(503).json({ ok: false, errors: { form: "Image storage is not configured." } });
     const key = `portfolio/${ownerId}/${randomUUID()}.${IMAGE_TYPES[declared]}`;
     await objectStore.write(key, body, declared);
+    let retired;
     try {
-      await prisma.$transaction(async tx => {
+      retired = await prisma.$transaction(async tx => {
+        await tx.user.updateMany({ where: { id: ownerId }, data: { updatedAt: new Date() } });
+        const latest = await tx.portfolioItem.findFirst({ where: { id: item.id, ownerId }, select: { id: true, file: fileSelect } });
+        if (!latest) { const error = new Error("Portfolio unavailable."); error.code = "PORTFOLIO_MISSING"; throw error; }
         const file = await tx.privateFile.create({ data: { ownerId, objectKey: key, purpose: "PORTFOLIO",
           filename: `portfolio-${item.id}.${IMAGE_TYPES[declared]}`, mediaType: declared, size: body.length }, select: { id: true } });
         await tx.portfolioItem.update({ where: { id: item.id }, data: { fileId: file.id } });
-        if (item.file) await tx.privateFile.update({ where: { id: item.file.id }, data: { deletedAt: new Date() } });
+        if (latest.file) await tx.privateFile.update({ where: { id: latest.file.id }, data: { deletedAt: new Date() } });
         await writeAudit(tx, { actorId: ownerId, targetId: item.id, action: "PORTFOLIO_CHANGED" });
+        return latest.file?.objectKey;
       });
     } catch (error) {
       await removeQuietly(key);
+      if (error.code === "PORTFOLIO_MISSING") return missing(res);
       throw error;
     }
-    if (item.file) void removeQuietly(item.file.objectKey);
+    if (retired) void removeQuietly(retired);
     return res.json({ ok: true });
   });
 

@@ -6,6 +6,7 @@ import { securityRequest } from "../auth/securityApi.js";
 import AuthForm from "../auth/AuthForm.jsx";
 import { ApplicationShellContext } from "../../components/navigation/NavigationContext.js";
 import "./studentProfile.css";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 const textFields = [
   ["headline", "Headline", 120],
@@ -245,6 +246,7 @@ export default function RemoteProfilePage({
   expectedRole,
   editing = false,
 }) {
+  useProfileRobots(false);
   const Content = useContext(ApplicationShellContext) ? "main" : "div";
   const { t } = useLanguage();
   const navigate = useNavigate();

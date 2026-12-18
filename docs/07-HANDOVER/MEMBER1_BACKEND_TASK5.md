@@ -4,6 +4,58 @@
 
 ## Immediate actions and preloading — latest follow-up
 
+### Completion verification — 18 December 2026
+
+This section supersedes earlier pending client-preference, image-removal and
+local database/browser acceptance notes below. Task 5's supported profile,
+portfolio, preference, visibility and M5 helper scope is implemented. It does
+not complete Task 6 or mark whole SRS requirements complete.
+
+- Both roles restore language/appearance from their own account. The existing
+  appearance menu saves immediately, rolls back failed changes and offers Try
+  again through existing feedback. Student workspace previews avoid duplicate
+  writes. Delayed hydration and account switches cannot overwrite newer choices.
+- `DELETE /api/v1/users/me/portfolio/:id/image` removes only the image, retains
+  the item, retires its private-file record and audits the transaction. Repeating
+  removal is harmless. Image replacement/removal/item deletion serialize on the
+  owner row and re-read the current image inside the transaction.
+- Public profile responses include safe `searchIndexable`,
+  `allowClientMessages` and privacy-filtered `presence` metadata. Online means an
+  unrevoked, unexpired session seen within five minutes. Last-active timestamps
+  require explicit opt-in. Private settings remain excluded. Public API robots
+  headers and profile-route head metadata follow indexing consent; robots hints
+  do not replace access checks. `canContactStudent` is supplied for Task 6's
+  future conversation creation, not an implemented messaging endpoint.
+- Account editors validate their own field group. An unrelated hidden email
+  error no longer blocks saving identity/photo changes.
+
+Executed verification: backend unit/HTTP suite 331/331; isolated local PostgreSQL
+integration suite 22/22, including both roles, real PNG bytes, privacy, denied
+access, concurrent version conflicts and persistence after closing/recreating
+the backend and database connection. All 23 migrations were applied only to a
+new local `miu_freelance_test` cluster. No runtime account database was modified.
+The integration runner now includes `tests/integration/profiles.test.js`.
+The final broad frontend run was 460/462; its two failures remain the existing
+footer and Google-signup copy assertions described below. The subsequently added
+account-field regression passed in the six-test settings-model run. Focused
+preferences/auth/portfolio/cache checks passed 26/26. Lint and production build
+passed; the existing chunk-size advisory remains.
+
+An isolated real-API browser preview verified client Arabic/dark persistence
+after reload, separate student English/light restoration, photo selection
+without route reload, persisted photo after reload, and a saved portfolio image.
+A five-second forced save failure left the page usable, immediately previewed
+the choice, rolled it back with an error and successfully retried. The 390px
+profile had no horizontal overflow; the original account-settings panel did
+overflow. Its layout/CSS was preserved per the user's explicit instruction.
+Real-device and full assistive-technology acceptance remain unperformed.
+
+The optional `backend/scripts/preview-task5.js` runs only with `NODE_ENV=test`,
+the guarded local test URL, and an absolute dedicated `TASK5_PREVIEW_DIR`.
+It serves the existing frontend build on 3101 with fictional accounts/files.
+An optional `network.json` in that directory accepts
+`{ "delayMs": 5000, "fail": true }` to exercise rollback; `{}` restores service.
+
 The user requested immediate visual actions with rollback/error/retry and faster
 page entry, while explicitly preserving the original design. Supported settings
 switches, preferences/contact saves, profile text previews and portfolio

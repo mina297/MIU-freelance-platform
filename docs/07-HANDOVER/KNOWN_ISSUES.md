@@ -7,6 +7,25 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Task 5 final acceptance — 18 December 2026
+
+The previously pending local real-database and signed-in browser checks below
+are completed for Task 5. Isolated PostgreSQL integration passed 22/22,
+including durable profile/preferences/image storage across backend restart.
+Browser checks confirmed client preference restoration, account separation,
+photo-picker stability, saved profile/portfolio images and a five-second save
+failure with immediate preview, rollback, error and successful retry.
+
+Remaining limitations: first uncached access needs network/session checks;
+the frontend broad suite has two existing footer/Google-signup copy failures
+(460/462 passed); build retains its large-chunk advisory. At 390px the original
+account-settings panel horizontally overflows, while the profile fits. Its CSS
+and layout were preserved at the user's explicit request. Real-device and full
+assistive-technology acceptance remain unperformed. Notifications/messaging
+delivery, financial operations and account deletion remain other task scopes.
+The client-contact guard is ready for Task 6; no conversation endpoint is claimed.
+See [Task 5](MEMBER1_BACKEND_TASK5.md).
+
 ## Immediate feedback and cached profile entry — 18 December 2026
 
 M1 profile/settings/portfolio actions now support immediate display, confirmed
