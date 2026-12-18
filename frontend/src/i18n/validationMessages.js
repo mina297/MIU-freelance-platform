@@ -22,6 +22,14 @@ export default {
     "كلمة المرور الحالية غير صحيحة أو الحساب غير متاح.",
   "Choose a password you have not used among your last 5 passwords.":
     "اختر كلمة مرور لم تستخدمها ضمن آخر 5 كلمات مرور.",
+  "Profile saved to your account.": "تم حفظ الملف الشخصي في حسابك.",
+  "Publish my profile so visitors can see it":
+    "انشر ملفي الشخصي ليراه الزوار",
+  "Could not load your profile. Try again later.":
+    "تعذّر تحميل ملفك الشخصي. حاول لاحقًا.",
+  "Could not save profile changes. Try again later.":
+    "تعذّر حفظ تغييرات الملف الشخصي. حاول لاحقًا.",
+  "Links must start with https://.": "يجب أن تبدأ الروابط بـ https://.",
   "Account security changed. Sign in and try again.":
     "تغيّرت إعدادات أمان الحساب. سجّل الدخول وحاول مرة أخرى.",
   "Changing your password signs out all sessions.":
