@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
-const { createApp } = require("../src/app");
+const { createApp } = require("./helpers/testApp");
 const { validateProfile } = require("../src/features/profiles/profileRoutes");
 const { createPrivateFileAccess, createSupabaseObjectReader } = require("../src/shared/privateFiles");
 const { requireRoles } = require("../src/shared/authorization");

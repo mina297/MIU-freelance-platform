@@ -8,6 +8,18 @@ tags: [MIU, authentication, accounts]
 
 # Authentication Module
 
+18 December policy update: see
+[Authentication Security Policy](../../AUTHENTICATION_SECURITY_POLICY.md), which
+supersedes earlier rate-limit defaults. Shared PostgreSQL buckets protect Register,
+Login and recovery across instances. Forgot's 60-second normalized-identifier limit
+returns private generic 429/Retry-After for registered and unregistered addresses.
+Login allows five rolling failures per email/IP pair, with a separate IP request
+budget and no global attacker-triggerable hard account lock. New reset records
+have an explicit 900000 ms createdAt-to-expiresAt lifetime. The user approved
+immediate native disabling for Reset only; all auth forms disable during cooldown
+and ignore duplicate in-flight submissions. Existing auth/session/provider design
+is preserved; no SRS requirement is automatically marked complete.
+
 The [Member 1 Task 1 review](../07-HANDOVER/MEMBER1_BACKEND_TASK1.md) records
 foundation verification: 6 unit/HTTP tests, 2 local PostgreSQL integration tests,
 local fictional seed checks and a successful read-only Supabase connection.

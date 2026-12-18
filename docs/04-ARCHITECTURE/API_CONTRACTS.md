@@ -10,6 +10,17 @@ tags: [MIU, API, backend]
 
 ## Status
 
+Current auth restriction contract (18 December) is in
+[Authentication Security Policy](../../AUTHENTICATION_SECURITY_POLICY.md), which
+supersedes historical rate-limit defaults below. Rate-limited requests return
+`429`, `Cache-Control: no-store`, integer `Retry-After` seconds and
+`{ok:false,code:"RATE_LIMITED",retryAfterSeconds,errors:{form:...}}`.
+Forgot repeats within 60 seconds now return this same generic restriction for
+both registered and unregistered normalized addresses, across IPs. Register permits
+five accepted JSON requests/IP/rolling 15 minutes. Login permits five rolling
+credential failures per email/IP pair and 30 requests/IP/15 minutes independently.
+No account existence, limiter key or password/reset secret is returned.
+
 > [!WARNING]
 > Unless explicitly marked implemented below, endpoints are proposed future API
 > conventions, not finalized SRS endpoint specifications or implementation claims.

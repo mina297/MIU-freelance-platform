@@ -30,6 +30,7 @@ export default function LoginPage() {
       pillSubmit
       title={t("Sign in")}
       submitLabel={t("Sign in")}
+      pendingLabel="Signing in…"
       notice={LOGIN_NOTICE}
       afterSubmit={
         <>

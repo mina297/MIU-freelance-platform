@@ -1,4 +1,5 @@
 import { validateRegistration, normalizeEmail } from "./validation.js";
+import { rateLimitFeedback } from "./rateLimitFeedback.js";
 
 export const API_REGISTRATION_COUNTRIES = Object.freeze(["Egypt"]);
 export const REGISTRATION_NOTICE =
@@ -70,6 +71,7 @@ export async function registerAccount(
       signal: controller.signal,
     });
     if (response.status >= 500) return unavailable();
+    if (response.status === 429) return rateLimitFeedback(response);
     const body = await response.json();
     if (response.status === 409 && body.code === "EMAIL_IN_USE") {
       return {

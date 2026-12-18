@@ -1,4 +1,5 @@
 import { emailError, normalizeEmail, passwordError } from "./validation.js";
+import { rateLimitFeedback } from "./rateLimitFeedback.js";
 
 export async function requestPasswordRecovery(value) {
   const email = normalizeEmail(value);
@@ -38,6 +39,7 @@ export async function securityRequest(path, body) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(20000),
     });
+    if (response.status === 429) return rateLimitFeedback(response);
     const result = await response.json();
     if (response.ok && result?.ok === true) return result;
     if (

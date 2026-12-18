@@ -5,6 +5,9 @@ const { createSessionRouter } = require("./features/auth/sessionRoutes");
 const { createSecurityRouter } = require("./features/auth/securityRoutes");
 const { createProfileRouter } = require("./features/profiles/profileRoutes");
 const { createFileRouter } = require("./features/files/fileRoutes");
+const { createAuthLimits } = require("./features/auth/authLimits");
+const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
+const { trustedProxySetting } = require("./features/auth/trustedProxy");
 
 function createApp({
   getPrisma = () => require("./config/prisma"),
@@ -16,11 +19,16 @@ function createApp({
       "http://localhost:3099", "http://127.0.0.1:3099",
     ],
   loginLimit,
+  rateLimitStore,
+  rateLimitSecret = process.env.AUTH_RATE_LIMIT_SECRET,
+  trustedProxies = process.env.AUTH_TRUSTED_PROXIES,
   mailer,
   recoveryEvent,
   readObject,
 } = {}) {
   const app = express();
+  app.set("trust proxy", trustedProxySetting(trustedProxies));
+  const authLimits = createAuthLimits({ store: rateLimitStore ?? createPostgresRateLimitStore(getPrisma), secret: rateLimitSecret, loginLimit });
 
   app.get("/api/v1/health", (req, res) => {
     res.status(200).json({
@@ -29,10 +37,10 @@ function createApp({
     });
   });
 
-  app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins }));
-  app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimit }));
+  app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins, authLimits }));
+  app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, authLimits }));
   app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
-  app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent }));
+  app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent, authLimits }));
   app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
   app.use("/api/v1", createFileRouter({ getPrisma, secureCookies, allowedOrigins, readObject }));
 

@@ -38,6 +38,8 @@ export default function ResetPasswordPage() {
     <AuthForm
       title={t("Reset password")}
       submitLabel={t("Reset password")}
+      pendingLabel="Resetting…"
+      disableWhileSubmitting
       notice="Use your email reset link within 15 minutes. Each link works once."
       fields={[
         {

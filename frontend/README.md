@@ -1,5 +1,12 @@
 # MIU Freelance Platform Frontend
 
+Authentication policy update: Reset disables immediately during processing;
+other auth submit buttons remain natively enabled with per-action loading copy
+while duplicate API calls are ignored. Every auth form disables during a server
+429 cooldown, displays Retry-After remaining seconds and re-enables automatically.
+No cooldown is stored in browser storage; backend limits remain authoritative.
+See [the security policy](../AUTHENTICATION_SECURITY_POLICY.md).
+
 This directory contains the React frontend for the MIU Freelance Platform,
 with Phase 1 previews and incremental Phase 2 API connections.
 
