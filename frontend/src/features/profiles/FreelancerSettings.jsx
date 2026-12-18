@@ -56,6 +56,7 @@ import {
   settingsTabs,
   settingsSectionHeadings,
   validateSettingsSection,
+  validateAccountFieldGroup,
 } from "./freelancerSettingsModel.js";
 import { passwordError } from "../auth/mockAuth.js";
 import "./freelancerSettings.css";
@@ -294,13 +295,14 @@ function SettingsWorkspace({
             setSaved((state) => ({ ...state, [id]: value }));
             setEditing((state) => ({ ...state, [id]: false }));
             if (id === "preferences") {
-              setLanguage(value.language);
-              setAppearance?.(value.appearance);
+              setLanguage(value.language, { persist: false });
+              setAppearance?.(value.appearance, { persist: false });
             }
             notify(id, "Saving…");
           },
           request: () => saveRemoteSettings(id, value),
           confirmed: (result) => {
+            if (id === "preferences") auth.syncPreferences?.(result);
             confirmedSettings.current = {
               ...confirmedSettings.current,
               [id]: result,
@@ -320,8 +322,8 @@ function SettingsWorkspace({
             }));
             setSaved((state) => ({ ...state, [id]: restored }));
             if (id === "preferences") {
-              setLanguage(restored.language);
-              setAppearance?.(restored.appearance);
+              setLanguage(restored.language, { persist: false });
+              setAppearance?.(restored.appearance, { persist: false });
             }
           },
           failed: (error) =>
@@ -339,8 +341,8 @@ function SettingsWorkspace({
       setSaved((previous) => ({ ...previous, [id]: result }));
       setDrafts((previous) => ({ ...previous, [id]: result }));
       if (id === "preferences") {
-        setLanguage(value.language);
-        setAppearance?.(value.appearance);
+        setLanguage(value.language, { persist: false });
+        setAppearance?.(value.appearance, { persist: false });
       }
       notify(id, "Changes saved locally in this browser.");
       setEditing((previous) => ({ ...previous, [id]: false }));
@@ -364,10 +366,10 @@ function SettingsWorkspace({
     return Object.fromEntries(keys.map((key) => [key, drafts.account[key]]));
   }
   function validateAccountFields(keys) {
-    const invalid = validateSettingsSection("account", {
-      ...saved.account,
-      ...accountValues(keys),
-    });
+    const invalid = validateAccountFieldGroup(
+      { ...saved.account, ...accountValues(keys) },
+      keys,
+    );
     setErrors((previous) => ({
       ...previous,
       account: {
