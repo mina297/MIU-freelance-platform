@@ -34,7 +34,7 @@
 .student-dashboard select:focus-visible,
 .student-dashboard summary:focus-visible,
 .student-dashboard input:focus-visible {
-  outline: 3px solid var(--theme-focus, #2563eb);
+  outline: 3px solid var(--theme-focus, #000000);
   outline-offset: 4px;
 }
 .student-dashboard button:hover,
@@ -335,8 +335,8 @@
   background: var(--theme-accent-surface, #fdf2f3);
 }
 .sd-in-progress {
-  color: var(--theme-info-text, #2563eb);
-  background: var(--theme-info-surface, #eff6ff);
+  color: var(--theme-info-text, #000000);
+  background: var(--theme-info-surface, #f2f2f2);
 }
 .sd-more {
   width: 32px;

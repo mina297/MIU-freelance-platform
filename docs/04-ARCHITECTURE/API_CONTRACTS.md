@@ -270,8 +270,14 @@ POST   /api/v1/payments/checkout
 GET    /api/v1/payments/:id
 GET    /api/v1/orders/:id/escrow
 GET    /api/v1/transactions
+GET    /api/v1/earnings
+POST   /api/v1/payments/provider-events
 POST   /api/v1/refunds/request
 ```
+
+`GET /earnings` (student) and `POST /payments/provider-events` (signed sandbox events) are
+implemented as sandbox endpoints. Checkout requires an `Idempotency-Key` header. Refunds
+remain unimplemented.
 
 These routes are proposals only. Actual payment endpoints, webhook handling, and escrow architecture depend on approved providers and legal arrangements.
 
@@ -284,6 +290,23 @@ POST   /api/v1/admin/committee-accounts
 PATCH  /api/v1/admin/committee-accounts/:id
 GET    /api/v1/admin/audit-events
 ```
+
+### Committee Cases — Implemented (sandbox)
+
+```text
+GET    /api/v1/admin/cases
+POST   /api/v1/admin/cases
+GET    /api/v1/admin/cases/:id
+POST   /api/v1/admin/cases/:id/assign
+POST   /api/v1/admin/cases/:id/decision
+GET    /api/v1/committee/finance/cases
+GET    /api/v1/committee/finance/cases/:id
+POST   /api/v1/committee/finance/cases/:id/resolve
+POST   /api/v1/committee/finance/cases/:id/escalate
+```
+
+Reviewers see only cases assigned to them. Support and AI/Quality will reuse the same
+workflow under `/committee/support/cases` and `/committee/ai-quality/cases`.
 
 ### Support and Quality
 
