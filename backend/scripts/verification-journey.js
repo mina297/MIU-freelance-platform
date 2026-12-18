@@ -116,6 +116,18 @@ async function cleanup(run) {
     await tx.reviewCaseEvent.deleteMany({ where: { caseId: { in: caseIds } } });
     await tx.reviewCase.deleteMany({ where: { id: { in: caseIds } } });
     await tx.verificationCase.deleteMany({ where: { userId: { in: ids } } });
+    if (run.orderIds) {
+      assert.equal(run.orderIds.length, 2);
+      run.orderIds.forEach(id => assert.match(id, /^[a-f0-9-]{36}$/));
+      const orders = await tx.order.findMany({ where: { id: { in: run.orderIds } } });
+      assert.ok(orders.every(order => order.clientId === run.users.client.id && order.studentId === run.users.student.id), "Refusing to clean another account's order.");
+      await tx.notification.deleteMany({ where: { userId: { in: ids } } });
+      await tx.orderAttachment.deleteMany({ where: { orderId: { in: run.orderIds } } });
+      await tx.orderMessage.deleteMany({ where: { orderId: { in: run.orderIds } } });
+      await tx.privateFile.deleteMany({ where: { ownerId: { in: ids } } });
+      await tx.orderRequirement.deleteMany({ where: { orderId: { in: run.orderIds } } });
+      await tx.order.deleteMany({ where: { id: { in: run.orderIds } } });
+    }
     await tx.committeeAccount.deleteMany({ where: { userId: { in: ids } } });
     await tx.user.deleteMany({ where: { id: { in: ids } } });
     const existing = await tx.user.findMany({ where: { id: { in: run.baseline.map(user => user.id) } }, select: { id: true, verificationStatus: true }, orderBy: { id: "asc" } });
@@ -130,17 +142,26 @@ async function serve(run) {
   const { createApp } = require("../src/app");
   const app = express();
   app.use(async (req, res, next) => {
-    if (/^\/api\/v1\/(verification|committee\/verification)\//.test(req.path)) {
+    if (/^\/api\/v1\/(verification|committee\/verification|orders|notifications)(\/|$)/.test(req.path)) {
       let mode = {};
       try { mode = JSON.parse(await fs.readFile(path.join(directory, "network.json"), "utf8")); } catch { /* Normal test service. */ }
       if (mode.method && mode.method !== req.method) return next();
+      if (mode.path && !req.path.endsWith(mode.path)) return next();
       if (mode.delayMs) await new Promise(resolve => setTimeout(resolve, Math.min(10000, mode.delayMs)));
       if (mode.status) return res.status(mode.status).json({ error: { code: mode.status === 409 ? "CONFLICT" : mode.status === 503 ? "FEATURE_UNAVAILABLE" : "TEST_NETWORK_FAILURE" } });
     }
     next();
   });
+  const objectPath = key => {
+    assert.ok(key.split("/").every(part => /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/.test(part)), "Unsafe test object key.");
+    return path.join(directory, "objects", ...key.split("/"));
+  };
+  const objectStore = run.orderIds ? {
+    write: async (key, body) => { const filename = objectPath(key); await fs.mkdir(path.dirname(filename), { recursive: true }); await fs.writeFile(filename, body); },
+    remove: async key => fs.unlink(objectPath(key)).catch(error => { if (error.code !== "ENOENT") throw error; }),
+  } : null;
   app.use(createApp({ getPrisma: () => prisma, secureCookies: false, allowedOrigins: [BASE],
-    rateLimitSecret: run.rateLimitSecret, readObject: null, objectStore: null, googleClientId: "" }));
+    rateLimitSecret: run.rateLimitSecret, readObject: objectStore ? key => fs.readFile(objectPath(key)) : null, objectStore, googleClientId: "" }));
   const dist = path.resolve(__dirname, "../../frontend/dist");
   app.use(express.static(dist));
   app.get(/.*/, (req, res) => res.sendFile(path.join(dist, "index.html")));
@@ -153,6 +174,21 @@ async function main() {
   const action = process.argv[2];
   if (action === "prepare") return prepare();
   const run = await readManifest();
+  if (action === "seed-orders") {
+    assert.ok(!run.orderIds, "Use a fresh fixture run.");
+    run.orderIds = [randomUUID(), randomUUID()];
+    await fs.writeFile(manifestPath, JSON.stringify(run, null, 2));
+    await prisma.$transaction(async tx => {
+      for (const [index, id] of run.orderIds.entries()) await tx.order.create({ data: {
+        id, source: index ? "SERVICE" : "PROJECT", clientId: run.users.client.id, studentId: run.users.student.id,
+        agreedAmountPiastres: 15000, deliveryDays: 3, status: "IN_PROGRESS",
+        terms: index ? { type: "service", package: { name: "Fictional package", description: "Local communication acceptance", pricePiastres: 15000, deliveryDays: 3, includedFeatures: ["Fictional handover"] }, extras: [] }
+          : { type: "project", project: { title: "Fictional communication order" } },
+      } });
+    });
+    await fs.writeFile(path.join(directory, "fictional-notes.txt"), "Fictional local order attachment. No personal information.\n");
+    console.log("Prepared two isolated order fixtures for communication acceptance."); return;
+  }
   if (action === "serve") { await serve(run); return true; }
   if (action === "assign") return assign(run);
   if (action === "inspect") return inspect(run);
@@ -164,7 +200,7 @@ async function main() {
     const result = await request(run, "admin", "POST", `/admin/verification/cases/${item.id}/decision`, { outcome: "APPROVED", reason: "Fictional browser acceptance review." });
     assert.equal(result.status, 200); console.log("Approved only this run's escalated student case."); return;
   }
-  throw new Error("Use prepare, serve, assign, inspect, approve-escalated or cleanup.");
+  throw new Error("Use prepare, seed-orders, serve, assign, inspect, approve-escalated or cleanup.");
 }
 main().then(serving => serving || prisma.$disconnect()).catch(async error => {
   console.error(error.code || error.name, error.message.startsWith("Invalid `") ? "Fixture operation failed." : error.message);

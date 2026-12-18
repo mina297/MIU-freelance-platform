@@ -13,6 +13,7 @@ const { createAuthLimits } = require("./features/auth/authLimits");
 const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
 const { trustedProxySetting } = require("./features/auth/trustedProxy");
 const { attachSessionUser } = require("./features/auth/attachSessionUser");
+const { createCommunicationRouter } = require("./modules/communication/routes");
 const routes = require("./routes");
 const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
@@ -62,6 +63,11 @@ function createApp({
   const moduleApi = express.Router();
   moduleApi.use(attachSessionUser({ getPrisma, secureCookies, allowedOrigins }));
   moduleApi.use(express.json());
+  const lazyCommunicationPrisma = new Proxy({}, { get: (_, key) => {
+    const client = getPrisma(); const value = client[key];
+    return typeof value === "function" ? value.bind(client) : value;
+  } });
+  moduleApi.use(createCommunicationRouter({ prisma: lazyCommunicationPrisma, objectStore, readObject }));
   moduleApi.use(routes);
   moduleApi.use(notFoundHandler);
   moduleApi.use(moduleErrorHandler);
