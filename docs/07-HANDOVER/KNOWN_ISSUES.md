@@ -7,6 +7,22 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Identity verification backend — 18 December 2026
+
+Backend implemented with simulated evidence only (submission, attempt history, one active
+case per user enforced by the database, committee review through Member 3's case system,
+escalation, audited evidence access, BR-06 eligibility helper). Isolated PostgreSQL
+integration now passes 32/32 including 10 verification tests; backend unit run 378 of 379
+passed in one run (one slow hashing test hit the 30 s limit and passed alone, 15/15).
+Not done: the three frontend screens (`/verify`, `/verify/pending`,
+`/committee/verification` still show placeholders; design needs approval), BR-06 is **not
+enforced** by any marketplace route until Member 2 wires `requireVerified`, applicant
+notifications, and applying the migration to Supabase. The integration database
+(`miu_freelance_test`, `127.0.0.1:55436`) had to be recreated because it was absent; three
+existing integration tests were corrected for the faster login's `$queryRaw`. Open
+decisions OD-18 to OD-20 below. See
+[Member 1 verification](MEMBER1_BACKEND_VERIFICATION.md).
+
 ## Task 5 final acceptance — 18 December 2026
 
 The previously pending local real-database and signed-in browser checks below
@@ -372,6 +388,9 @@ pagination exposes only the available records. See
 | OD-15 | Permissions           | Finalize fine-grained committee authorization rules.                                                                                                                                                                                                                                 |
 | OD-16 | Academic Deliverables | Confirm whether the complete working React frontend is mandatory for the Phase 1 discussion beyond SRS/prototypes.                                                                                                                                                                   |
 | OD-17 | Public Policy Content | Supply and approve Terms and Privacy text, responsible owner and publication/version details against actual project practices. Member 4 pages are explicitly labeled placeholders; route integration remains with Member 1. Related unresolved decisions include OD-03 and OD-05–07. |
+| OD-18 | Client Affiliation | Approve the account-origin method that distinguishes an MIU-connected client from an external one (FR-C02). **Interim, incomplete:** every client is currently asked for a government ID (flagged `provisional` in the API). No client is labelled external or MIU-connected and no verification claims MIU affiliation. |
+| OD-19 | Verification Retries | Decide any limit on resubmissions, whether a rejected user may reapply on their own, and who may reopen a rejected case. Currently a reviewer must request each resubmission and there is no attempt limit. |
+| OD-20 | Evidence Retention | Approve the identity-evidence retention period, storage and provider. Until then only simulated evidence exists, and BR-06 enforcement points are Member 2's to choose. |
 
 **23 October 2026 — OD-12 presentation update:** Member 4's controlled
 `components/navigation/LanguageSwitcher.jsx` is implemented using the existing

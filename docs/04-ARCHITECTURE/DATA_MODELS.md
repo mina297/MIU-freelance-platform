@@ -435,6 +435,16 @@ Suggested attributes:
 
 Protected evidence should be managed separately from public profile information.
 
+**Implemented (Phase 2, simulated evidence):** one row per attempt. Fields: `id`,
+`userId`, `attempt` (unique with `userId`), `documentType` (`MIU_STUDENT_ID` |
+`GOVERNMENT_ID`), `status` (the `VerificationStatus` enum), `consentVersion`,
+`consentAcceptedAt`, `evidence` (a simulated descriptor, never image data), `reviewerId`,
+`decisionReason`, `reviewedAt`, timestamps. A partial unique index allows one
+`PENDING`/`ESCALATED` row per user. Review, assignment and escalation use a `ReviewCase`
+with `subjectType = "VerificationCase"`. No client affiliation field exists because no
+approved method distinguishes MIU-connected from external clients (OD-18). Details:
+[Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md).
+
 ## 11. CommitteeCase
 
 Suggested attributes:
