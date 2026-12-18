@@ -36,6 +36,27 @@ export function isIgnoredHelpResult(active, error) {
 }
 
 /**
+ * Hide a catalogue that belongs to another language.
+ * The language provider re-renders before the effect clears the previous
+ * response, so this keeps the old article off the first paint.
+ *
+ * @param {{
+ *   status: "loading" | "ready" | "error",
+ *   catalogue: { language?: string } | null,
+ *   error: unknown,
+ * }} request
+ * @param {string} language Language currently selected in the provider.
+ * @returns {typeof request}
+ */
+export function helpRequestForLanguage(request, language) {
+  if (request.catalogue && request.catalogue.language !== language) {
+    return loadingHelpState();
+  }
+
+  return request;
+}
+
+/**
  * Turn one settled request into the next screen state.
  * Returns null when a newer request owns the page, so the caller must
  * not call setState. A visible failure stores the error and clears the
@@ -134,7 +155,8 @@ export function useHelpArticles() {
   }, [language, retryCount]);
 
   return {
-    ...state,
+    // Drop a catalogue whose language is no longer selected.
+    ...helpRequestForLanguage(state, language),
     retry() {
       // Ask again for the language already selected. The effect clears
       // the catalogue, so a failed retry cannot leave the old list up.

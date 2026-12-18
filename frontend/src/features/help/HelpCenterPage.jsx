@@ -1,8 +1,16 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useMemo, useState } from "react";
+import EmptyState from "../../components/feedback/EmptyState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
 import { searchHelpContent } from "../../data/fixtures/help.js";
 import FaqAccordion from "./components/FaqAccordion.jsx";
 import { filterHelpArticles } from "./filterHelpArticles.js";
+import {
+  helpArticleEmptyKind,
+  helpCountedLabel,
+  helpTagLabel,
+} from "./helpCopy.js";
 import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
@@ -14,23 +22,45 @@ import { useHelpArticles } from "./useHelpArticles.js";
  * localized, so titles, summaries, and category labels are not passed
  * through t(). FAQ entries remain the Phase 1 fixtures and still use t().
  *
- * Loading, empty, error, and retry sentences are dictionary keys. Their
- * Arabic copy is deferred. Until those entries exist, t() shows the
- * English sentence.
+ * Loading, empty, error, and retry sentences come from the Help Center
+ * dictionary. An empty API list, a search with no hits, and a category
+ * with no hits use different sentences. The result count is a pluralized
+ * dictionary sentence. Tag search includes the display label and leaves
+ * the API token unchanged. The screen does not substitute fixture articles.
  *
  * @param {{
  *   onOpenArticle?: (slug: string) => void,
  *   onContactSupport?: () => void,
+ *   requestState?: {
+ *     status: "loading" | "ready" | "error",
+ *     catalogue: import("./api/getHelpArticles.js").PublicHelpCatalogue | null,
+ *     error: Error | null,
+ *     retry: () => void,
+ *   } | null,
+ *   initialQuery?: string,
+ *   initialCategory?: string,
  * }} props
+ *   `requestState` replaces the live request. Tests use it to render a
+ *   settled catalogue without a network call. The public page leaves it unset.
+ *   `initialQuery` and `initialCategory` are the starting filters.
  */
-export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
-  const { t } = useLanguage();
-  const { status, catalogue, error, retry } = useHelpArticles();
+export default function HelpCenterPage({
+  onOpenArticle,
+  onContactSupport,
+  requestState = null,
+  initialQuery = "",
+  initialCategory = "all",
+}) {
+  const { language, t } = useLanguage();
+  const liveRequest = useHelpArticles();
+  // `error` stays on the request. Its message is English client text, so the
+  // dictionary sentence below is what the visitor reads.
+  const { status, catalogue, retry } = requestState ?? liveRequest;
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
 
   // Category IDs are the same in both languages, so the selection survives a language change.
-  const [activeCategory, setActiveCategory] = useState("all");
+  const [activeCategory, setActiveCategory] = useState(initialCategory);
 
   // Search the loaded catalogue only. searchHelpContent is for FAQs, not articles.
   const articles = useMemo(() => {
@@ -38,8 +68,14 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
       return [];
     }
 
-    return filterHelpArticles(catalogue.articles, query, activeCategory);
-  }, [catalogue, status, query, activeCategory]);
+    // The label is searched beside the token. helpTagLabel does not rewrite tags.
+    return filterHelpArticles(
+      catalogue.articles,
+      query,
+      activeCategory,
+      (tag) => helpTagLabel(tag, t),
+    );
+  }, [catalogue, status, query, activeCategory, t]);
 
   // FAQ search still translates fixture questions. Article text is not included.
   const faqs = useMemo(() => {
@@ -53,7 +89,27 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
   }, [query, t, activeCategory]);
 
   const catalogueArticles = catalogue?.articles ?? [];
-  const searchIsBlank = query.trim() === "";
+  const emptyKind =
+    status === "ready" && articles.length === 0
+      ? helpArticleEmptyKind({
+          catalogueCount: catalogueArticles.length,
+          query,
+          categoryId: activeCategory,
+        })
+      : null;
+
+  // A search miss can also have a category selected. Clearing both
+  // returns the visitor to the full loaded catalogue.
+  function clearArticleFilters() {
+    setQuery("");
+    setActiveCategory("all");
+  }
+
+  // A blank query is not a search. The phrases are pluralized, then placed
+  // in one dictionary sentence. Arabic phrases are a draft.
+  const summaryQuery = query.trim();
+  const articleLabel = helpCountedLabel(language, "article", articles.length);
+  const faqLabel = helpCountedLabel(language, "faq", faqs.length);
 
   return (
     <div className="w-full bg-surface-page">
@@ -118,42 +174,40 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
             </button>
           </div>
 
-          {/* Loading, the request error, and Try again stay on the dictionary until Arabic copy is added. */}
+          {/* Dictionary chrome. The client error text stays English, so it is not shown in place of this sentence. */}
           {status === "loading" ? (
-            <p
-              role="status"
-              className="rounded-panel border border-dashed border-border-soft bg-[var(--theme-surface,#fff)] p-6 text-sm text-ink-secondary"
-            >
-              {t("Loading help articles…")}
-            </p>
+            <LoadingState message={t("Loading help articles…")} />
           ) : null}
 
           {status === "error" ? (
-            <div
-              role="alert"
-              className="rounded-panel border border-dashed border-border-soft bg-[var(--theme-surface,#fff)] p-6 text-sm text-ink-secondary"
-            >
-              <p>
-                {error?.message ||
-                  t("Help articles could not be loaded.")}
-              </p>
-              <button
-                type="button"
-                onClick={retry}
-                className="mt-3 text-sm font-semibold text-[var(--theme-accent,var(--color-miu-red))]"
-              >
-                {t("Try again")}
-              </button>
-            </div>
+            <ErrorState
+              title={t("Help articles could not be loaded.")}
+              description=""
+              onRetry={retry}
+              retryLabel={t("Try again")}
+              announce
+              headingLevel={3}
+            />
           ) : null}
 
-          {status === "ready" && articles.length === 0 ? (
-            <p className="rounded-panel border border-dashed border-border-soft bg-[var(--theme-surface,#fff)] p-6 text-sm text-ink-secondary">
-              {/* An empty catalogue is not the same as a search that missed. A category with no hits still uses the existing match sentence. */}
-              {searchIsBlank && catalogueArticles.length === 0
-                ? t("No help articles are available.")
-                : `${t("No articles match “")}${query}”.`}
-            </p>
+          {emptyKind ? (
+            <EmptyState
+              headingLevel={3}
+              description=""
+              title={
+                emptyKind === "catalogue"
+                  ? t("No help articles are available.")
+                  : emptyKind === "search"
+                    ? t("No articles match “{query}”.", {
+                        query: query.trim(),
+                      })
+                    : t("No articles in this category.")
+              }
+              onAction={
+                emptyKind === "catalogue" ? undefined : clearArticleFilters
+              }
+              actionLabel={t("Clear filters")}
+            />
           ) : null}
 
           {status === "ready" && catalogue && articles.length > 0 ? (
@@ -193,12 +247,20 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
         </section>
 
         {status === "ready" ? (
-          <p className="text-xs text-ink-secondary">
-            {`Showing ${articles.length} article${
-              articles.length === 1 ? "" : "s"
-            } and ${faqs.length} FAQ${faqs.length === 1 ? "" : "s"}${
-              query ? ` for “${query}”` : ""
-            }.`}
+          <p
+            className="text-xs text-ink-secondary"
+            dir={catalogue?.direction}
+          >
+            {summaryQuery
+              ? t("Showing {articles} and {faqs} for “{query}”.", {
+                  articles: articleLabel,
+                  faqs: faqLabel,
+                  query: summaryQuery,
+                })
+              : t("Showing {articles} and {faqs}.", {
+                  articles: articleLabel,
+                  faqs: faqLabel,
+                })}
           </p>
         ) : null}
       </div>

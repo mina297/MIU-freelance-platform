@@ -11,6 +11,7 @@ import {
   findHelpCategoryById,
 } from "../filterHelpArticles.js";
 import {
+  helpRequestForLanguage,
   isIgnoredHelpResult,
   settleHelpArticles,
 } from "../useHelpArticles.js";
@@ -128,7 +129,43 @@ test("search matches a tag or a body sentence and ignores the slug and id", () =
     filterHelpArticles(articles, "help_article_create_profile", "all"),
     [],
   );
-  assert.deepEqual(filterHelpArticles(articles, "الجنيه", "getting-started"), []);
+  assert.deepEqual(
+    filterHelpArticles(articles, "الجنيه", "getting-started"),
+    [],
+  );
+});
+
+test("search matches a localized tag label and keeps the API token", () => {
+  const article = {
+    id: "help_article_egp_payments",
+    slug: "egp-payments-overview",
+    categoryId: "payments",
+    title: "Other title",
+    summary: null,
+    body: ["No label text here"],
+    tags: ["payments"],
+  };
+  const label = (tag) => (tag === "payments" ? "المدفوعات" : tag);
+
+  assert.equal(
+    filterHelpArticles([article], "المدفوعات", "all", label)[0],
+    article,
+  );
+  assert.equal(
+    filterHelpArticles([article], "PAYMENTS", "all", label)[0],
+    article,
+  );
+  assert.deepEqual(article.tags, ["payments"]);
+  assert.deepEqual(
+    filterHelpArticles(
+      [article],
+      "المدفوعات",
+      "getting-started",
+      label,
+    ),
+    [],
+  );
+  assert.deepEqual(filterHelpArticles([article], "المدفوعات", "all"), []);
 });
 
 test("a blank query and a sparse article still return the selected category", () => {
@@ -183,4 +220,52 @@ test("article lookup uses the slug and category lookup uses the category id", ()
   assert.equal(findHelpCategoryById(categories, "payments").label, null);
   assert.equal(findHelpCategoryById(categories, "missing"), null);
   assert.equal(findHelpCategoryById(categories, ""), null);
+});
+
+test("a language change and a retry keep only the current catalogue", () => {
+  const failure = new HelpArticlesError(
+    "NETWORK_ERROR",
+    "Help Center articles could not be loaded.",
+  );
+  const english = {
+    language: "en",
+    direction: "ltr",
+    articles: [{ id: "help_article_egp_payments" }],
+    categories: [],
+  };
+  const arabic = {
+    language: "ar",
+    direction: "rtl",
+    articles: [{ id: "help_article_egp_payments" }],
+    categories: [],
+  };
+
+  assert.equal(settleHelpArticles(true, { error: failure }).status, "error");
+  assert.equal(settleHelpArticles(false, { catalogue: english }), null);
+  assert.deepEqual(settleHelpArticles(true, { catalogue: arabic }), {
+    status: "ready",
+    catalogue: arabic,
+    error: null,
+  });
+  assert.equal(settleHelpArticles(false, { error: failure }), null);
+});
+
+test("a catalogue from another language is hidden on the first paint", () => {
+  const english = {
+    status: "ready",
+    catalogue: { language: "en", direction: "ltr" },
+    error: null,
+  };
+  const hidden = helpRequestForLanguage(english, "ar");
+
+  assert.equal(hidden.status, "loading");
+  assert.equal(hidden.catalogue, null);
+  assert.deepEqual(helpRequestForLanguage(english, "en"), english);
+  assert.deepEqual(
+    helpRequestForLanguage(
+      { status: "error", catalogue: null, error: new Error("failed") },
+      "ar",
+    ).status,
+    "error",
+  );
 });
