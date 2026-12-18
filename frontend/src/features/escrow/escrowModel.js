@@ -29,7 +29,10 @@ export const escrowStatusVariants = {
 };
 
 const isAmount = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+const isText = (value) => typeof value === "string" && value.length > 0;
+const isList = (value) => Array.isArray(value);
 const AMOUNT_FIELDS = [
+  "refundedEGP",
   "amountEGP",
   "totalEGP",
   "initialInstallmentEGP",
@@ -47,6 +50,28 @@ export function parseEscrow(data) {
   if (typeof data.orderStatus !== "string") return null;
   if (!AMOUNT_FIELDS.every((field) => isAmount(data[field]))) return null;
   if (!Number.isFinite(data.platformFeePercent)) return null;
+  const next = data.nextPayment;
+  if (next !== null && !(next && Number.isInteger(next.installment) && isAmount(next.amountEGP))) return null;
+  const dispute = data.dispute;
+  if (dispute !== null && !(dispute && isText(dispute.reason) && isText(dispute.openedAt))) return null;
+  const actions = data.actions;
+  if (!actions || !["canPay", "canCancel", "canDispute"].every((key) => typeof actions[key] === "boolean")) return null;
+  if (!isList(data.payments) || !isList(data.events)) return null;
+  const payments = data.payments.map((item) => ({
+    id: item?.id,
+    installment: item?.installment,
+    amountEGP: item?.amountEGP,
+    status: item?.status,
+    createdAt: item?.createdAt,
+  }));
+  const events = data.events.map((item) => ({
+    type: item?.type,
+    amountEGP: item?.amountEGP,
+    note: typeof item?.note === "string" ? item.note : null,
+    createdAt: item?.createdAt,
+  }));
+  if (!payments.every((item) => isText(item.id) && Number.isInteger(item.installment) && isAmount(item.amountEGP) && isText(item.status))) return null;
+  if (!events.every((item) => isText(item.type) && isAmount(item.amountEGP) && isText(item.createdAt))) return null;
   return {
     orderId: data.orderId,
     orderStatus: data.orderStatus,
@@ -60,7 +85,13 @@ export function parseEscrow(data) {
     platformFeePercent: data.platformFeePercent,
     platformFeeEGP: data.platformFeeEGP,
     studentPayoutEGP: data.studentPayoutEGP,
+    refundedEGP: data.refundedEGP,
     latestPaymentStatus: data.latestPaymentStatus ?? null,
+    nextPayment: next,
+    dispute,
+    actions: { canPay: actions.canPay, canCancel: actions.canCancel, canDispute: actions.canDispute },
+    payments,
+    events,
     simulated: true,
   };
 }
