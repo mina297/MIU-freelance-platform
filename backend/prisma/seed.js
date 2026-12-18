@@ -1,4 +1,5 @@
 const { hashPassword: hashDemoPassword } = require("../src/features/auth/passwords");
+const { CATEGORIES, SKILLS } = require("./taxonomy");
 const DEMO_PASSWORD = "MiuLocalDemo2026!";
 const SEED_USERS = Object.freeze([
   {
@@ -60,6 +61,18 @@ async function seedUsers(prisma) {
   );
 }
 
+// Idempotent: reruns refresh nothing and never delete existing taxonomy rows.
+async function seedTaxonomy(prisma) {
+  await prisma.$transaction([
+    ...CATEGORIES.map((item) =>
+      prisma.category.upsert({ where: { id: item.id }, update: {}, create: item, select: { id: true } }),
+    ),
+    ...SKILLS.map((item) =>
+      prisma.skill.upsert({ where: { id: item.id }, update: {}, create: item, select: { id: true } }),
+    ),
+  ]);
+}
+
 async function main() {
   let prisma;
   try {
@@ -67,7 +80,8 @@ async function main() {
     assertDevelopmentTarget(process.env.DATABASE_URL, process.env.NODE_ENV);
     prisma = require("../src/config/prisma");
     await seedUsers(prisma);
-    console.log("Development seed complete: Student, Client and Admin accounts ensured.");
+    await seedTaxonomy(prisma);
+    console.log("Development seed complete: demo accounts and marketplace taxonomy ensured.");
   } catch (error) {
     console.error("Seed failed. Check the local database, migration and seed account conflicts.");
     if (error.code) console.error(`Error code: ${error.code}`);
@@ -88,6 +102,7 @@ module.exports = {
   assertDevelopmentTarget,
   hashDemoPassword,
   seedUsers,
+  seedTaxonomy,
   SEED_USERS,
   DEMO_PASSWORD,
 };
