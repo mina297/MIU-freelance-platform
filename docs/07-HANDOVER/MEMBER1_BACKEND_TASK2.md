@@ -127,3 +127,31 @@ controller/provider/recovery/policy group passed 17/17, and frontend lint/build
 passed. Earlier full frontend results were 417/420 before two related fixes passed
 focused follow-ups; the unrelated footer mismatch remains. No full frontend green
 suite, inbox arrival, live link click-through or browser interaction is claimed.
+
+## Integration with main (18 December 2026)
+
+Merging `origin/main` exposed three conflicts with the marketplace, finance and
+committee modules. Resolution:
+
+- **Audit table:** both modules defined `AuditEvent`. It is now one table (nullable
+  `actorId`, `targetType` default `ACCOUNT`, text `targetId`, optional `reason`,
+  `outcome` default `SUCCESS`). `shared/audit.js` (account events, strict allowlists)
+  and `modules/audit` (committee/admin decisions) both write it. Migration
+  `20261218130000_add_committee_accounts_and_audit` was made idempotent because the
+  account migrations had already created the table; `20261218170000_unify_audit_events`
+  reconciles the shape. A development database that applied the original `130000`
+  before the account migrations must be reset (`prisma migrate reset`).
+- **Identity for module routes:** `features/auth/attachSessionUser.js` sets `req.user`
+  from the server session cookie only, for the marketplace, finance and committee
+  routes (cookie-authenticated writes also require an allowed origin).
+  Without a valid session those routes answer 401.
+- **Database exposure:** `20261218180000_protect_marketplace_tables` enables RLS and
+  revokes browser-role grants on every public table. Re-run the same protection when
+  a later migration adds tables.
+- **App wiring:** `app.js` keeps the account routers and mounts the module router with
+  its own JSON parsing and error format.
+
+Status: unit tests pass with fake databases. The new migrations (`130000` retry,
+`140000`, `150000`, `160000_google_sign_in`, `170000`, `180000`) were not applied to
+Supabase in this change; the earlier `130000` attempt is recorded as failed there and
+must be marked rolled back first (`prisma migrate resolve --rolled-back`).

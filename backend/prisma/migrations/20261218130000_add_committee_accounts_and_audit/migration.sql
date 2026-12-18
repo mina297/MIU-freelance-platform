@@ -1,11 +1,16 @@
+-- Idempotent on purpose: the account module (M1) already created "AuditEvent" in an
+-- earlier migration, and its shape is unified in 20261218170000_unify_audit_events.
+
 -- CreateEnum
-CREATE TYPE "CommitteeType" AS ENUM ('VERIFICATION', 'MARKETPLACE_OPERATIONS', 'FINANCE', 'SUPPORT_DISPUTES', 'AI_QUALITY');
+DO $$ BEGIN
+  CREATE TYPE "CommitteeType" AS ENUM ('VERIFICATION', 'MARKETPLACE_OPERATIONS', 'FINANCE', 'SUPPORT_DISPUTES', 'AI_QUALITY');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- AlterEnum
-ALTER TYPE "Role" ADD VALUE 'COMMITTEE';
+ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'COMMITTEE';
 
 -- CreateTable
-CREATE TABLE "CommitteeAccount" (
+CREATE TABLE IF NOT EXISTS "CommitteeAccount" (
     "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "committee" "CommitteeType" NOT NULL,
@@ -16,8 +21,8 @@ CREATE TABLE "CommitteeAccount" (
     CONSTRAINT "CommitteeAccount_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
-CREATE TABLE "AuditEvent" (
+-- CreateTable (skipped when the account module's table already exists)
+CREATE TABLE IF NOT EXISTS "AuditEvent" (
     "id" UUID NOT NULL,
     "actorId" UUID NOT NULL,
     "action" TEXT NOT NULL,
@@ -31,25 +36,12 @@ CREATE TABLE "AuditEvent" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "CommitteeAccount_userId_key" ON "CommitteeAccount"("userId");
+CREATE UNIQUE INDEX IF NOT EXISTS "CommitteeAccount_userId_key" ON "CommitteeAccount"("userId");
 
 -- CreateIndex
-CREATE INDEX "CommitteeAccount_committee_idx" ON "CommitteeAccount"("committee");
-
--- CreateIndex
-CREATE INDEX "AuditEvent_createdAt_idx" ON "AuditEvent"("createdAt");
-
--- CreateIndex
-CREATE INDEX "AuditEvent_actorId_createdAt_idx" ON "AuditEvent"("actorId", "createdAt");
-
--- CreateIndex
-CREATE INDEX "AuditEvent_targetType_targetId_idx" ON "AuditEvent"("targetType", "targetId");
-
--- CreateIndex
-CREATE INDEX "AuditEvent_action_createdAt_idx" ON "AuditEvent"("action", "createdAt");
+CREATE INDEX IF NOT EXISTS "CommitteeAccount_committee_idx" ON "CommitteeAccount"("committee");
 
 -- AddForeignKey
-ALTER TABLE "CommitteeAccount" ADD CONSTRAINT "CommitteeAccount_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "AuditEvent" ADD CONSTRAINT "AuditEvent_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "CommitteeAccount" ADD CONSTRAINT "CommitteeAccount_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
