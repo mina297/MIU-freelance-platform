@@ -1,4 +1,4 @@
-const { createHash, randomBytes } = require("node:crypto");
+const { createHash, randomBytes, randomUUID } = require("node:crypto");
 const { ACCOUNT_FIELDS, toAccountSummary } = require("./accountSummary");
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -35,6 +35,26 @@ async function createSession(userId, prisma, expectedVersion) {
   });
   // This secret is for a future HttpOnly cookie, never a JSON response or log.
   return { token, expiresAt: saved.expiresAt };
+}
+
+// One statement: the account is re-checked (still ACTIVE, same credential version) and
+// the session row inserted atomically, so credential changes or suspensions that land
+// between verification and issuance cannot produce a session. Costs one round trip.
+async function createVerifiedSession(userId, prisma, expectedVersion) {
+  if (typeof userId !== "string" || !userId || !Number.isInteger(expectedVersion)) return null;
+  const token = randomBytes(32).toString("hex");
+  const now = Date.now();
+  const expiresAt = new Date(now + SESSION_TTL_MS);
+  const inserted = await prisma.$queryRaw`INSERT INTO "Session"
+      ("id", "userId", "credentialVersion", "tokenHash", "lastSeenAt", "expiresAt")
+    SELECT ${randomUUID()}::uuid, u."id", u."credentialVersion", ${tokenHash(token)},
+      (to_timestamp(${now}::double precision / 1000.0) AT TIME ZONE 'UTC'),
+      (to_timestamp(${expiresAt.getTime()}::double precision / 1000.0) AT TIME ZONE 'UTC')
+    FROM "User" u
+    WHERE u."id" = ${userId}::uuid AND u."accountStatus" = 'ACTIVE'
+      AND u."credentialVersion" = ${expectedVersion}
+    RETURNING "id"`;
+  return inserted.length === 1 ? { token, expiresAt } : null;
 }
 
 async function getSessionUser(token, prisma) {
@@ -78,4 +98,4 @@ async function revokeSession(token, prisma) {
   return result.count > 0;
 }
 
-module.exports = { createSession, getSessionUser, revokeSession, SESSION_TTL_MS, SESSION_IDLE_MS };
+module.exports = { createSession, createVerifiedSession, getSessionUser, revokeSession, SESSION_TTL_MS, SESSION_IDLE_MS };
