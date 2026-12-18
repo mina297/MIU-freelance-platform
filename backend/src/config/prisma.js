@@ -16,6 +16,13 @@ if (!connectionString) {
 const adapter = new PrismaPg({
   connectionString,
   connectionTimeoutMillis: 5000,
+  // pg closes idle connections after 10 s by default, so the first request after a
+  // short pause paid a full TLS + pooler reconnect (about 2.6 s to a remote pooler).
+  idleTimeoutMillis: 10 * 60 * 1000,
+  keepAlive: true,
+  // Idle sockets must not keep scripts and tests alive; the HTTP server does that.
+  allowExitOnIdle: true,
+  keepAliveInitialDelayMillis: 10000,
 });
 
 // CommonJS caches this module, so features share one client and connection pool.
