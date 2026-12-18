@@ -224,6 +224,27 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       return paged(items.map(serialize), total, query);
     },
 
+    // Candidates for the freelancer directory and skills matching (discovery module):
+    // published services only, newest first, at most `limit`.
+    async findPublishedCandidates({ categoryId, skillIds = [], minPricePiastres, maxPricePiastres, limit }) {
+      const price = {
+        ...(minPricePiastres !== undefined ? { gte: minPricePiastres } : {}),
+        ...(maxPricePiastres !== undefined ? { lte: maxPricePiastres } : {}),
+      };
+      const items = await prisma.service.findMany({
+        where: {
+          status: "PUBLISHED",
+          ...(categoryId ? { categoryId } : {}),
+          ...(skillIds.length ? { skills: { some: { id: { in: skillIds } } } } : {}),
+          ...(Object.keys(price).length ? { startingPricePiastres: price } : {}),
+        },
+        orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
+        include: INCLUDE,
+        take: limit,
+      });
+      return items.map(serialize);
+    },
+
     async listMine(user, rawQuery) {
       const query = parseListQuery(rawQuery);
       const where = { studentId: user.id, ...(query.status ? { status: query.status } : {}) };
