@@ -129,6 +129,9 @@ function createCasesService({ prisma, audit, related = {} }) {
       return prisma.$transaction(async (tx) => {
         const found = await tx.reviewCase.findUnique({ where: { id } });
         if (!found) throw notFound();
+        // Verification cases also update the applicant's status and attempt history, so they
+        // are decided only through the verification module (M1) to keep both in step.
+        if (found.subjectType === "VerificationCase") throw invalidState("Decide verification cases through the verification endpoint.");
         if (found.status === "RESOLVED" && found.decidedById === actor.id && found.outcome === outcome) return serialize(found);
         if (found.status !== "ESCALATED") throw invalidState("Only escalated cases need a Super Admin decision.");
         if (!(await move(tx, id, { from: ["ESCALATED"], data: { status: "RESOLVED", outcome, decisionReason: reason, decidedById: actor.id, resolvedAt: new Date() } }))) {
