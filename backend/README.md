@@ -700,3 +700,54 @@ selection is rejected there and the agreed terms are copied into the order then.
 **Verified:** 95 database-free unit tests (calculation, parsing, stale handling, HTTP
 access control). **Unverified until a real database is available:** the
 `getQuotableService` query against real data and live endpoints.
+
+## Orders API (shared lifecycle, core)
+
+Branch `feat/m2-orders-core-api` extends M3's placeholder `Order` model into the shared
+order for both hiring paths, with migration `20261218190000_extend_orders` (SRS FR-C05,
+FR-C08, FR-S08, FR-C11, FR-C04, FR-S07; NFR-13, NFR-14):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/proposals/:id/accept` | Owning client | Accept a proposal and create the order. 201 the first time, 200 on repeat. |
+| `POST /api/v1/services/:id/orders` | Client | Confirm a service selection (`packageId`, `extraIds`). Requires an `Idempotency-Key` header (8 to 100 letters, digits, `-` or `_`). 201, or 200 on a retry with the same key. |
+| `GET /api/v1/orders`, `GET /api/v1/orders/:id` | The order's client or student | List own orders (`status`, `source`, `page`, `pageSize`) and open one. Everyone else gets 404. |
+| `POST /api/v1/projects/:id/close`, `/cancel` | Owning client | Close an open project, or cancel an open or closed one. Refused for committed work. |
+| `DELETE /api/v1/services/:id` | Owning student | Remove a service no order references (204). |
+
+**Exactly once.** Accepting a proposal selects the project, marks the proposal accepted
+and inserts the order in one transaction; guarded writes and the unique `projectId` and
+`proposalId` columns make a replay or a competing acceptance return the existing order
+or a 409, never a second order or a half-accepted proposal. A service order is unique per
+(`clientId`, `requestKey`); the key is bound to a fingerprint of the selection, so
+reusing it for a different selection is a 409 `IDEMPOTENCY_CONFLICT`.
+
+**Frozen terms.** The agreed amount, delivery days and a copy of the project, proposal,
+package and extras are stored in `terms` at creation. Project orders use the
+proposal's price, not the project budget. Service totals come from the server-side
+quote, recalculated at confirmation, so a stale selection (409 `STALE_SELECTION`) creates
+no order. Later listing edits cannot change an order.
+
+**Payments.** M3's `payments/orders.adapter.js` keeps working unchanged: it uses only
+`agreedAmountPiastres`, `status`, `clientId` and `updatedAt`, which still exist with the
+same meaning. M3 may switch it to this module's service later.
+
+**Not included (deliberately):**
+- **Further status changes.** Only `AWAITING_PAYMENT` exists at creation; payment moves
+  it to `IN_PROGRESS` (M3). Delivery, revisions, acceptance and completion
+  (`DELIVERED`, `REVISION_REQUESTED`) come with `feat/m2-order-delivery-api`.
+- **Auto-rejecting the other proposals** when one is accepted (undecided; they keep
+  their status and the project is `SELECTED`).
+- **A verification gate.** One injected function allows any active client (BR-06 versus
+  the undecided gates).
+- **Cancelling or refunding an order** (cancellation rules and refund authority are
+  undecided).
+- **Super Admin oversight reads.** M3's admin APIs cover that.
+
+**Verified:** `prisma validate`, client generation and 287 database-free unit tests.
+The tests run the real projects, proposals, quotes and orders services over a shared
+in-memory database whose `$transaction` snapshots and restores its tables.
+**Unverified until a real database is available:** applying the migration (including
+the temporary column defaults for existing rows), PostgreSQL's unique constraints and
+row-level behavior under truly concurrent requests, foreign-key violations on removal,
+and live endpoints.

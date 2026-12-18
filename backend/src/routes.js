@@ -13,9 +13,10 @@ router.get("/health", (req, res) => {
 
 router.use(require("./modules/taxonomy"));
 router.use(require("./modules/projects").router);
-router.use(require("./modules/proposals"));
+router.use(require("./modules/proposals").router);
 router.use(require("./modules/services").router);
 router.use(require("./modules/quotes").router);
+router.use(require("./modules/orders").router);
 router.use(require("./modules/dashboard"));
 router.use(require("./modules/admin"));
 router.use(require("./modules/payments"));

@@ -18,6 +18,7 @@ function createServicesRouter(service) {
   router.patch("/services/:id", ...student, controller.update);
   router.post("/services/:id/publish", ...student, controller.publish);
   router.post("/services/:id/pause", ...student, controller.pause);
+  router.delete("/services/:id", ...student, controller.remove);
 
   return router;
 }

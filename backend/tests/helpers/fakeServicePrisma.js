@@ -28,6 +28,7 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
     findMany: async ({ where }) => [...store.values()].filter((r) => r.serviceId === where.serviceId && (where.archivedAt === undefined || (where.archivedAt === null ? !r.archivedAt : true))).map((r) => ({ ...r })),
     create: async ({ data }) => { const row = { id: randomUUID(), archivedAt: null, createdAt: new Date(), updatedAt: new Date(), ...data }; store.set(row.id, row); return { ...row }; },
     update: async ({ where, data }) => { apply(store.get(where.id), data); return { ...store.get(where.id) }; },
+    deleteMany: async ({ where }) => { const hits = [...store.values()].filter((r) => r.serviceId === where.serviceId); hits.forEach((r) => store.delete(r.id)); return { count: hits.length }; },
     updateMany: async ({ where, data }) => { const hits = [...store.values()].filter((r) => where.id.in.includes(r.id) && r.serviceId === where.serviceId); hits.forEach((r) => apply(r, data)); return { count: hits.length }; },
   });
   const statusOk = (s, status) => !status || (status.in ? status.in.includes(s.status) : s.status === status);
@@ -51,6 +52,13 @@ function createFakeServicePrisma({ categories = ["web_development"], skills = ["
       if (!s || (where.studentId && s.studentId !== where.studentId) || !statusOk(s, where.status)) throw Object.assign(new Error("not found"), { code: "P2025" });
       apply(s, data);
       return hydrate(s);
+    },
+    delete: async ({ where }) => {
+      const s = services.get(where.id);
+      if (!s || (where.studentId && s.studentId !== where.studentId)) throw Object.assign(new Error("not found"), { code: "P2025" });
+      if (fake.failNextDeleteWith) { const e = fake.failNextDeleteWith; fake.failNextDeleteWith = null; throw e; }
+      services.delete(where.id);
+      return { id: where.id };
     },
     updateMany: async ({ where, data }) => {
       const s = services.get(where.id);

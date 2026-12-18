@@ -163,6 +163,33 @@ describe("projects service", () => {
     assert.deepEqual(await service.findSummaries([]), []);
   });
 
+  test("close and cancel follow the allowed transitions and are safe to repeat", async () => {
+    const guarded = createProjectsService({ prisma, now: () => NOW, commitments: { hasCommitment: async () => false } });
+    const draft = await guarded.createDraft(owner, complete);
+    await rejects(guarded.closeProject(owner, draft.id), 409, "INVALID_STATE");
+    await guarded.publishProject(owner, draft.id);
+    assert.equal((await guarded.closeProject(owner, draft.id)).status, "CLOSED");
+    assert.equal((await guarded.closeProject(owner, draft.id)).status, "CLOSED");
+    assert.equal((await guarded.cancelProject(owner, draft.id)).status, "CANCELLED");
+    assert.equal((await guarded.cancelProject(owner, draft.id)).status, "CANCELLED");
+    await rejects(guarded.closeProject(owner, draft.id), 409, "INVALID_STATE");
+  });
+
+  test("a project with an order cannot be closed or cancelled, and other clients get 404", async () => {
+    const committed = createProjectsService({ prisma, now: () => NOW, commitments: { hasCommitment: async () => true } });
+    const draft = await committed.createDraft(owner, complete);
+    await committed.publishProject(owner, draft.id);
+    await rejects(committed.closeProject(owner, draft.id), 409, "PROJECT_COMMITTED");
+    await rejects(committed.cancelProject(owner, draft.id), 409, "PROJECT_COMMITTED");
+    await rejects(committed.closeProject(other, draft.id), 404, "NOT_FOUND");
+    assert.equal((await committed.getProject(draft.id, owner)).status, "OPEN");
+  });
+
+  test("closing needs the commitments dependency: it never guesses", async () => {
+    const draft = await service.createDraft(owner, complete);
+    await assert.rejects(service.closeProject(owner, draft.id), /commitments/);
+  });
+
   test("my projects shows only the caller's projects, including drafts", async () => {
     await service.createDraft(owner, { title: "mine" });
     await service.createDraft(other, { title: "theirs" });
