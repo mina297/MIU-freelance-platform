@@ -76,6 +76,7 @@ export function StudentProfileRoute({ own = false }) {
             : "visitor"
         }
         simulateDelay={false}
+        summarySource={own ? "local" : "api"}
         onBack={() => navigate("/freelancers")}
         onEditProfile={() => setSettingsSection("account")}
         settingsSection={
