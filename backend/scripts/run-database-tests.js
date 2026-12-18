@@ -6,7 +6,7 @@ try {
   const env = loadTestDatabaseEnv();
   const result = spawnSync(
     process.execPath,
-    ["--test", "--test-concurrency=1", "tests/integration/users.test.js", "tests/integration/recovery.test.js", "tests/integration/auth-policy.test.js", "tests/integration/profiles.test.js"],
+    ["--test", "--test-concurrency=1", "tests/integration/users.test.js", "tests/integration/recovery.test.js", "tests/integration/auth-policy.test.js", "tests/integration/profiles.test.js", "tests/integration/verification.test.js"],
     { cwd: path.resolve(__dirname, ".."), env, stdio: "inherit" },
   );
   if (result.error) throw result.error;

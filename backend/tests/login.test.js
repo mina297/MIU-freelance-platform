@@ -41,8 +41,10 @@ test("login normalizes email, preserves password spaces and returns only safe ac
   assert.equal(result.user.verificationStatus, "PENDING");
   assert.deepEqual(Object.keys(result.user).sort(), [
     "id", "firstName", "lastName", "displayName", "email", "role",
-    "accountStatus", "verificationStatus", "country", "emailSubscription",
+    "accountStatus", "verificationStatus", "country", "emailSubscription", "committee",
   ].sort());
+  assert.equal(result.user.committee, null);
+  assert.equal(result.user.committeeAccount, undefined);
   assert.ok(!JSON.stringify(result).includes(user.passwordHash));
   assert.ok(!JSON.stringify(result).includes(password));
   assert.equal(result.user.privateDocument, undefined);

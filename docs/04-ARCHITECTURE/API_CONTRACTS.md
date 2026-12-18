@@ -248,7 +248,23 @@ GET    /api/v1/verification/me
 GET    /api/v1/committee/verification/cases
 GET    /api/v1/committee/verification/cases/:id
 POST   /api/v1/committee/verification/cases/:id/decision
+GET    /api/v1/admin/verification/cases/:id
+POST   /api/v1/admin/verification/cases/:id/decision
 ```
+
+Implemented in the backend (simulated evidence only; see
+[Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md)). Responses use
+`{ data, simulated: true }`.
+
+- `POST /verification/cases` (Student, Client): `{documentType, consentAccepted: true, capture: {faceAndDocumentInFrame}}`. A student must send `MIU_STUDENT_ID`, a client `GOVERNMENT_ID`; unknown fields are rejected. `201` creates attempt N; `200` with `created: false` returns the case already active; `409 ALREADY_VERIFIED` or `RESUBMISSION_NOT_REQUESTED`; `422 DOCUMENT_TYPE_NOT_ALLOWED` or `CAPTURE_INCOMPLETE`.
+- `GET /verification/me`: `{status, accountVerificationStatus, requiredDocumentType, canSubmit, decisionReason, attempts[], affiliation}`. Status is `NOT_SUBMITTED` before the first attempt.
+- `GET /committee/verification/cases[?status&page&pageSize]`: the caller's assigned cases only. `GET …/:id`: applicant name and role, document type, attempt history, simulated evidence; each view is audited.
+- `POST …/:id/decision`: `{outcome: APPROVED | REJECTED | RESUBMISSION_REQUESTED | ESCALATED, reason}`. The reason of a rejection or resubmission request is shown to the applicant.
+- `POST /admin/verification/cases/:id/decision` (Super Admin, escalated cases only): the same outcomes except `ESCALATED`. `POST /admin/cases/:id/decision` refuses verification cases.
+- Other committees' reviewers, unassigned reviewers and applicants receive `403` or `404`; suspended accounts `403`.
+- `GET /verification/me` and the reviewer detail include `documentPath: {requiredDocumentType, provisional, note}`. For clients `provisional` is `true`: a temporary path until the MIU-connected/external method is approved (OD-18).
+- Where the migration is not applied every verification route answers `503 FEATURE_UNAVAILABLE`; a provider that is not configured answers `503 PROVIDER_UNAVAILABLE`.
+- Provider seam: [Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md#provider-interface-mock-now-external-later).
 
 Biometric uploads require a later provider-specific privacy and security design.
 
