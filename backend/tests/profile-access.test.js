@@ -16,6 +16,7 @@ function database() {
   const audits = [];
   const prisma = {
     session: {
+      aggregate: async () => ({ _max: { lastSeenAt: null } }),
       findUnique: async () => ({ id, user, credentialVersion: 0, revokedAt: null, lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 100000) }),
       updateMany: async () => ({ count: 1 }),
     },

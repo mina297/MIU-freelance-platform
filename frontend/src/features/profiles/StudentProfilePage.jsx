@@ -31,6 +31,7 @@ import { useStudentProfile } from "./hooks/useStudentProfile.js";
 import FreelancerSettings from "./FreelancerSettings.jsx";
 import { publicProfileVisibility } from "./freelancerSettingsModel.js";
 import { isServerProfileId } from "./utils/remoteStudentProfile.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /** Student profile overview, portfolio, qualifications and review tabs. */
 export default function StudentProfilePage({
@@ -75,6 +76,7 @@ export default function StudentProfilePage({
   });
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, studentId, "student");
+  useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
   const settingsOpen = isOwner && Boolean(settingsSection);
   useEffect(() => {
     if (settingsOpen)
@@ -128,7 +130,8 @@ export default function StudentProfilePage({
         showRate: true,
         showOnline: true,
         showContact: true,
-        clientMessages: false,
+        clientMessages:
+          originalProfile.allowClientMessages && Boolean(onContact),
       }
     : publicProfileVisibility(studentId);
   if (!isOwner && !visibility.publicProfile) {

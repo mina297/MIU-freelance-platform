@@ -143,10 +143,10 @@ export async function savePortfolioItem(item, { existingId } = {}) {
   if (!saved.ok) return saved;
   invalidatePortfolio();
   const id = existingId ?? saved.item.id;
-  if (!file) return { ok: true, id };
+  if (!file && !(existingId && item.imageCleared)) return { ok: true, id };
   const uploaded = await request(
     `/users/me/portfolio/${encodeURIComponent(id)}/image`,
-    { method: "PUT", raw: file, type: file.type },
+    file ? { method: "PUT", raw: file, type: file.type } : { method: "DELETE" },
   );
   invalidatePortfolio();
   return uploaded.ok
