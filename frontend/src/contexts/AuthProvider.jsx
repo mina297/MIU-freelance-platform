@@ -67,6 +67,8 @@ export default function AuthProvider({ children }) {
           return created;
         },
         login: server.login,
+        googleSignIn: server.googleSignIn,
+        googleRegister: server.googleRegister,
         forgotPassword: requestPasswordRecovery,
         resetPassword: async (values) => {
           const result = await resetSavedPassword(values);

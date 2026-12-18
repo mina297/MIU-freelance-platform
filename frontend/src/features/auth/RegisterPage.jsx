@@ -4,6 +4,7 @@ import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { PUBLIC_REGISTRATION_ROLES, ROLES } from "./session.js";
 import AuthForm from "./AuthForm.jsx";
+import GoogleAuthButton from "./GoogleAuthButton.jsx";
 import RoleSelectionPage from "./RoleSelectionPage.jsx";
 import RegistrationSuccess from "./RegistrationSuccess.jsx";
 import { getRegistrationDestination } from "./navigation.js";
@@ -22,7 +23,9 @@ const termsLinks = {
 };
 export default function RegisterPage() {
   const { t } = useLanguage();
-  const { register } = useAuth();
+  const { register, googleSignIn, googleRegister } = useAuth();
+  const [google, setGoogle] = useState(null);
+  const [googleMessage, setGoogleMessage] = useState("");
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [createdAccount, setCreatedAccount] = useState(null);
@@ -34,23 +37,7 @@ export default function RegisterPage() {
   const terms = t(
     "Yes, I understand and agree to the {terms}, including the {agreement} and {privacy}.",
   ).split(/(\{terms\}|\{agreement\}|\{privacy\})/);
-  return (
-    <AuthForm
-      key={role}
-      wide
-      pillSubmit
-      title={t("Join as a {value0}", {
-        value0: role === ROLES.STUDENT ? "student" : "client",
-      })}
-      submitLabel={t("Create account")}
-      pendingLabel="Creating account…"
-      notice={REGISTRATION_NOTICE}
-      initialValues={{
-        country: "Egypt",
-        emailSubscription: true,
-        acceptTerms: false,
-      }}
-      fields={[
+  const fields = [
         {
           name: "firstName",
           label: "First name",
@@ -125,7 +112,90 @@ export default function RegisterPage() {
           type: "checkbox",
           hint: "Required to create an account. Policy content is a preview.",
         },
-      ]}
+  ];
+  const googleButton = (
+    <GoogleAuthButton
+      label="Sign up with Google"
+      mode="signup"
+      message={googleMessage}
+      onCredential={async (credential) => {
+        setGoogleMessage("");
+        const result = await googleSignIn(credential);
+        if (result.ok && result.user)
+          navigate(getRegistrationDestination(result.user), { replace: true });
+        else if (result.needsRegistration)
+          setGoogle({ credential, profile: result.profile });
+        else if (!result.cancelled)
+          setGoogleMessage(
+            result.errors?.form ??
+              "Google sign-in is unavailable. Use the email form.",
+          );
+      }}
+    />
+  );
+  if (google)
+    return (
+      <AuthForm
+        key={`google-${role}`}
+        wide
+        pillSubmit
+        title={t("Join as a {value0}", {
+          value0: role === ROLES.STUDENT ? "student" : "client",
+        })}
+        submitLabel={t("Create account")}
+        pendingLabel="Creating account…"
+        notice="Your Google account verifies your email and name. No password is created."
+        intro={
+          <p role="status" className="auth-hint">
+            {t("Signing up with Google as {value0}", {
+              value0: google.profile.email,
+            })}
+          </p>
+        }
+        initialValues={{
+          country: "Egypt",
+          emailSubscription: true,
+          acceptTerms: false,
+        }}
+        fields={fields.filter((field) =>
+          ["country", "emailSubscription", "acceptTerms"].includes(field.name),
+        )}
+        onSubmit={async (values) => {
+          const result = await googleRegister({
+            credential: google.credential,
+            role,
+            country: values.country,
+            acceptTerms: values.acceptTerms,
+            emailSubscription: values.emailSubscription,
+          });
+          if (result.ok && result.user)
+            navigate(getRegistrationDestination(result.user), { replace: true });
+          return result;
+        }}
+      >
+        <button type="button" onClick={() => setGoogle(null)}>
+          {t("Use email instead")}
+        </button>
+      </AuthForm>
+    );
+  return (
+    <AuthForm
+      key={role}
+      afterSubmit={googleButton}
+      wide
+      pillSubmit
+      title={t("Join as a {value0}", {
+        value0: role === ROLES.STUDENT ? "student" : "client",
+      })}
+      submitLabel={t("Create account")}
+      pendingLabel="Creating account…"
+      notice={REGISTRATION_NOTICE}
+      initialValues={{
+        country: "Egypt",
+        emailSubscription: true,
+        acceptTerms: false,
+      }}
+      fields={fields}
       onSubmit={async (values) => {
         const result = await register({ ...values, role });
         if (result.ok && result.requiresSignIn)

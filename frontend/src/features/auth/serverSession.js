@@ -69,6 +69,7 @@ export function createServerSession({
     });
   }
 
+  const signIn = (call) => controller.signInFlow(call);
   const controller = {
     getSnapshot: () => state,
     subscribe(listener) {
@@ -137,11 +138,25 @@ export function createServerSession({
       return operation;
     },
     login(values) {
+      return signIn(() => api.login(values));
+    },
+    googleSignIn(credential) {
+      return signIn(() => api.googleSignIn(credential));
+    },
+    googleRegister(values) {
+      return signIn(() => api.googleRegister(values));
+    },
+    // Shared sign-in flow: the server cookie is confirmed before the UI trusts it.
+    signInFlow(call) {
       return mutate("authenticating", async (id) => {
         let result;
         try {
-          result = await api.login(values);
+          result = await call();
           if (id !== revision) return cancelled();
+          if (result.ok && result.needsRegistration) {
+            publish(empty(), id);
+            return result;
+          }
           if (result.ok) {
             const confirmed = await api.currentUser();
             if (id !== revision) return cancelled();
