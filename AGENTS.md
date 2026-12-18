@@ -94,6 +94,17 @@ Without explicit authorization, do not introduce:
 
 Simulated actions must be identifiable as simulated where users might otherwise misunderstand them.
 
+### Phase 2 (backend integration)
+
+Phase 2 is authorized by the project team (see `docs/05-DEVELOPMENT/PHASE2_WORK_DISTRIBUTION.md`). It adds:
+- A Node.js/Express backend under `backend/`, with feature modules in `backend/src/modules/`
+- PostgreSQL through Prisma, hosted on the shared Supabase project
+- Real email/password and Google sign-in with server sessions
+
+On the shared database, apply migrations only with `prisma migrate deploy`; never run `migrate reset`, `migrate dev` or `db push` against it. Tests and end-to-end checks use fictional data and remove what they create.
+
+Still not authorized without explicit approval: real financial transactions or live escrow (payments stay in sandbox mode), production payment credentials, actual biometric identity processing, production AI inference, and Android packaging.
+
 ## 5. Working Procedure
 
 For every development task:
