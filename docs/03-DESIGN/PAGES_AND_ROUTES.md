@@ -525,6 +525,16 @@ client-only `/client/payments` route implements shared transaction history in th
 existing application layout and navigation. Other dashboard placeholders remain
 unchanged. See [Checkout and Payment UI](../06-MODULES/CHECKOUT_PAYMENT_UI.md).
 
+Escrow page: `/escrow/:orderId` (`features/escrow/EscrowPage.jsx`) is registered for
+signed-in clients and students (app layout, not in navigation). It reads the live
+backend `GET /api/v1/orders/:id/escrow` (no in-memory data) and shows the agreed price,
+amount held or due, amount still to pay, the 10% platform fee, the freelancer payout and
+a four-stage timeline, with loading, not-found, signed-out and retryable error states.
+The backend returns 404 to anyone who is not that order's client, freelancer or an
+admin. The page does not yet link from other screens, and orders still created by the
+in-memory frontend flow have no backend id, so they show "Escrow unavailable" until
+checkout is moved to the backend.
+
 Authentication navigation (24 October 2026): successful registration starts the new account's session and opens `/`; successful login also opens `/` rather than a role dashboard or stored return URL. My workspace remains a separate role-aware navigation action. Public/application shells omit demo session controls and route inventories; protected route permissions are unchanged.
 
 Orders navigation integration: the student and client workspace sidebars (which
