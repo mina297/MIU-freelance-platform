@@ -1,7 +1,7 @@
 const { validationError } = require("../projects/projects.validation");
 
 const KEY = /^[A-Za-z0-9_-]{8,100}$/;
-const STATUSES = ["AWAITING_PAYMENT", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const STATUSES = ["AWAITING_PAYMENT", "IN_PROGRESS", "DELIVERED", "REVISION_REQUESTED", "COMPLETED", "CANCELLED"];
 const SOURCES = ["PROJECT", "SERVICE"];
 const MAX_PAGE_SIZE = 50;
 

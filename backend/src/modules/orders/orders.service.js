@@ -176,6 +176,25 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
       return { data: items.map(serialize), meta: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) } };
     },
 
+    // Raw order for the delivery module: same 404 for missing and foreign orders.
+    async getOrderForParticipant(user, id) {
+      if (!UUID.test(id)) throw notFound();
+      const order = await prisma.order.findUnique({ where: { id } });
+      if (!order || !isParticipant(user, order)) throw notFound();
+      return order;
+    },
+
+    serializeOrder: serialize,
+
+    // The only place order status is written after creation (M2 owns it). A guarded
+    // update: it changes the row only if it is still in one of the "from" statuses and
+    // belongs to the acting side, and returns how many rows changed (1 or 0). Pass the
+    // transaction client as db to make it atomic with the caller's other writes.
+    async transition(db, { orderId, from, to, clientId, studentId }) {
+      const where = { id: orderId, status: { in: from }, ...(clientId ? { clientId } : {}), ...(studentId ? { studentId } : {}) };
+      return (await db.order.updateMany({ where, data: { status: to } })).count;
+    },
+
     // Commitment checks used by the projects and services modules.
     async hasProjectCommitment(projectId) {
       return Boolean(await prisma.order.findUnique({ where: { projectId }, select: { id: true } }));
