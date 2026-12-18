@@ -53,6 +53,8 @@ model User {
   services           Service[]
   committeeAccount   CommitteeAccount?
   auditEvents        AuditEvent[]
+  ordersAsClient     Order[]            @relation("OrderClient")
+  ordersAsStudent    Order[]            @relation("OrderStudent")
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }
@@ -256,4 +258,129 @@ model AuditEvent {
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
   @@index([action, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Payments and escrow (Member 3). Every amount is integer piastres (EGP minor
+// units, a proposal pending approval); the API converts at the boundary. All of it
+// is a sandbox simulation: no real money, provider or card data is stored.
+// ---------------------------------------------------------------------------
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// TODO: sync with M2 - minimal placeholder holding only what payments need to validate
+// the payable amount and request the funded transition. M2 owns the real Order model
+// (terms, extras, requirements, delivery). Replace this model, keep agreedAmountPiastres.
+model Order {
+  id                   String        @id @default(uuid()) @db.Uuid
+  clientId             String        @db.Uuid
+  client               User          @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  studentId            String        @db.Uuid
+  student              User          @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  agreedAmountPiastres Int
+  status               OrderStatus   @default(AWAITING_PAYMENT)
+  payments             Payment[]
+  escrow               EscrowRecord?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([clientId, status])
+  @@index([studentId, status])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+// One attempt to pay an order. (clientId, idempotencyKey) makes a retried checkout
+// resolve to the same attempt. providerRef is the sandbox provider's reference.
+model Payment {
+  id             String              @id @default(uuid()) @db.Uuid
+  orderId        String              @db.Uuid
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId       String              @db.Uuid
+  amountPiastres Int
+  status         PaymentStatus       @default(PENDING)
+  idempotencyKey String
+  provider       String              @default("TEST_SANDBOX")
+  providerRef    String              @unique
+  failureCode    String?
+  transaction    PaymentTransaction?
+  events         ProviderEvent[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([clientId, idempotencyKey])
+  @@index([orderId, status])
+  @@index([clientId, createdAt])
+}
+
+enum TransactionStatus {
+  COMPLETED
+  FAILED
+}
+
+// Immutable ledger row, written once when an attempt reaches its final outcome. The
+// unique paymentId guarantees one financial result per attempt, however many times
+// the provider repeats an event.
+model PaymentTransaction {
+  id             String            @id @default(uuid()) @db.Uuid
+  paymentId      String            @unique @db.Uuid
+  payment        Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderId        String            @db.Uuid
+  clientId       String            @db.Uuid
+  studentId      String            @db.Uuid
+  amountPiastres Int
+  status         TransactionStatus
+  providerRef    String
+  createdAt      DateTime          @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([studentId, createdAt])
+  @@index([orderId])
+}
+
+// Illustrative statuses, not an approved state machine. Only HELD is written today;
+// release, refund and dispute handling need explicit decisions. "Awaiting funding" is
+// the absence of a record.
+enum EscrowStatus {
+  HELD
+  RELEASED
+  REFUNDED
+  DISPUTED
+}
+
+model EscrowRecord {
+  id             String       @id @default(uuid()) @db.Uuid
+  orderId        String       @unique @db.Uuid
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId       String       @db.Uuid
+  studentId      String       @db.Uuid
+  amountPiastres Int
+  status         EscrowStatus @default(HELD)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([clientId, status])
+  @@index([studentId, status])
+}
+
+// Deduplicates provider (webhook) events: providerEventId is unique, so a replayed
+// event is recognised and has no second effect.
+model ProviderEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  providerEventId String   @unique
+  paymentId       String   @db.Uuid
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  type            String
+  receivedAt      DateTime @default(now())
+
+  @@index([paymentId])
 }
