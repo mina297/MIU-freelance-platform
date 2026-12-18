@@ -75,21 +75,41 @@ These are illustrative statuses, not a finalized production state machine.
 
 ### Sandbox backend implementation
 
-Implemented in `backend/src/modules/payments/escrowPolicy.js` (sandbox only, no real money):
+Implemented in `backend/src/modules/payments/` (sandbox only, no real money). Team decisions
+for the demonstration, not an approved production policy: two equal instalments (an odd
+piastre goes to the first) and a 10% platform fee of the money released.
 
-- **Funding:** checkout charges the first instalment, half of the agreed price (an odd
-  piastre goes to the first). Escrow stores the agreed total, the amount held so far and
-  the platform fee. The second instalment is not implemented yet.
-- **Platform fee:** 10% of the agreed price, rounded half up to a piastre, fixed when
-  escrow is created and deducted from the student's payout at release. Nothing is
-  charged to the client on top. Team decision for the demo, not an approved policy.
-- **Allowed moves:** Held → Release Pending, Refunded or Disputed; Release Pending →
-  Released or Disputed; Disputed → Released or Refunded. Released and Refunded are final.
-  Only Held is written today; release, refund and dispute endpoints come in later steps.
-- **Escrow page:** `/escrow/:orderId` in the frontend renders that view for the order's
-  client and freelancer (see [Pages and Routes](../03-DESIGN/PAGES_AND_ROUTES.md)).
-- **Escrow view** (`GET /orders/:id/escrow`) returns total, held, remaining, fee and
-  payout, all in EGP and marked simulated.
+**Lifecycle of one order's money**
+
+1. **Fund:** `POST /payments/checkout` charges the first instalment (half the agreed price)
+   while the order is Awaiting Payment. Escrow is created Held; the order becomes In Progress.
+2. **Deliver and accept:** the student delivers; the client accepts
+   (`POST /orders/:id/complete`). Acceptance moves escrow to Release Pending.
+3. **Final instalment and release:** `POST /payments/checkout` now charges the other half.
+   Paying it releases escrow: the student's payout is the held total minus 10%.
+4. **Cancel:** `POST /orders/:id/escrow/cancel` (client). An unpaid order is cancelled; a
+   funded order with no delivery is cancelled and the held money refunded.
+5. **Dispute:** `POST /orders/:id/escrow/dispute` (client or student, reason 10–500
+   characters) freezes a Held or Release Pending escrow and opens one Finance case.
+6. **Decision:** `POST /admin/escrows/:orderId/resolve` (Super Admin; `RELEASE` or
+   `REFUND` with a reason). Release charges the 10% fee on the amount actually held.
+   Refund returns it and ends the order. The Finance case is closed in the same write.
+
+**Allowed moves** (`escrowPolicy.js`): Held → Release Pending, Refunded or Disputed; Release
+Pending → Released or Disputed; Disputed → Released or Refunded. Released and Refunded are final.
+Every move is one guarded write with its history row (`EscrowEvent`) and an audit event in the
+same transaction, so a repeat or a race cannot move money twice. If a delayed final payment
+settles while the escrow is frozen, the money stays held and a Finance case is opened.
+
+**Reads:** `GET /orders/:id/escrow` returns amounts (total, held, remaining, fee, payout,
+refunded), the next payable instalment, attempts, the event history, the dispute and the actions
+the caller may take (`canPay`, `canCancel`, `canDispute`). `GET /earnings` (student) returns
+held, pending, released, payout after fees, fees, disputed and refunded. `GET /admin/escrows`
+(Super Admin) lists escrows by status. The three dashboards (`/client/dashboard`,
+`/student/dashboard`, `/admin/dashboard`) report orders by status and all escrow stages.
+
+**Not implemented:** real payment providers, payouts to a bank, partial or milestone releases,
+and automatic timeouts. Freezing deliveries while a dispute is open is not enforced.
 
 The platform must not claim to act as a regulated custodian of funds without a valid legal and provider arrangement.
 

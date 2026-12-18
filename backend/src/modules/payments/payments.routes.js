@@ -1,11 +1,14 @@
 const express = require("express");
 const { requireAuth, requireRole } = require("../../middleware/authorize");
 
-function createPaymentsRouter(service) {
+function createPaymentsRouter(service, escrow) {
   const router = express.Router();
   const client = [requireAuth, requireRole("CLIENT")];
   const student = [requireAuth, requireRole("STUDENT")];
   const anyParty = [requireAuth, requireRole("CLIENT", "STUDENT", "ADMIN")];
+  const participant = [requireAuth, requireRole("CLIENT", "STUDENT")];
+  const admin = [requireAuth, requireRole("ADMIN")];
+  const send = (status, fn) => async (req, res) => res.status(status).json({ data: await fn(req) });
 
   router.post("/payments/checkout", ...client, async (req, res) => {
     const { payment, created } = await service.checkout(req.user, req.body, req.get("Idempotency-Key"));
@@ -17,10 +20,18 @@ function createPaymentsRouter(service) {
     res.status(200).json({ data: await service.handleProviderEvent(req.body, req.get("X-Provider-Signature")) });
   });
 
-  router.get("/payments/:id", requireAuth, requireRole("CLIENT", "ADMIN"), async (req, res) => res.status(200).json({ data: await service.getPayment(req.user, req.params.id) }));
-  router.get("/orders/:id/escrow", ...anyParty, async (req, res) => res.status(200).json({ data: await service.getEscrow(req.user, req.params.id) }));
+  router.get("/payments/:id", requireAuth, requireRole("CLIENT", "ADMIN"), send(200, (req) => service.getPayment(req.user, req.params.id)));
   router.get("/transactions", ...anyParty, async (req, res) => res.status(200).json(await service.listTransactions(req.user, req.query)));
-  router.get("/earnings", ...student, async (req, res) => res.status(200).json({ data: await service.earnings(req.user) }));
+
+  // Escrow of one order and what happens to its money after funding.
+  router.get("/orders/:id/escrow", ...anyParty, send(200, (req) => escrow.view(req.user, req.params.id)));
+  router.post("/orders/:id/escrow/cancel", ...client, send(200, (req) => escrow.cancel(req.user, req.params.id)));
+  router.post("/orders/:id/escrow/dispute", ...participant, send(200, (req) => escrow.dispute(req.user, req.params.id, req.body)));
+  router.get("/earnings", ...student, send(200, (req) => escrow.earnings(req.user)));
+
+  // Super Admin oversight and decision on disputed escrows.
+  router.get("/admin/escrows", ...admin, async (req, res) => res.status(200).json(await escrow.adminList(req.query)));
+  router.post("/admin/escrows/:orderId/resolve", ...admin, send(200, (req) => escrow.resolve(req.user, req.params.orderId, req.body)));
 
   return router;
 }
