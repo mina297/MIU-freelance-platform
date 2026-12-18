@@ -1,5 +1,10 @@
 // Draft interface feedback; stored model messages remain unchanged.
 export default {
+  "Sending…": "جارٍ الإرسال…",
+  "Resetting…": "جارٍ إعادة تعيين كلمة المرور…",
+  "Signing in…": "جارٍ تسجيل الدخول…",
+  "Creating account…": "جارٍ إنشاء الحساب…",
+  "Try again in {value0} seconds.": "حاول مرة أخرى بعد {value0} ثانية.",
   Retry: "إعادة المحاولة",
   "Request a secure password reset link by email.":
     "اطلب رابطًا آمنًا لاسترجاع كلمة المرور عبر البريد الإلكتروني.",

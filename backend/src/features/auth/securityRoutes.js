@@ -2,42 +2,44 @@ const express = require("express");
 const { authJsonRequest, authOriginCheck } = require("./authJsonRequest");
 const { enforceSessionTransport, sessionCookieName, sessionCookieOptions } = require("./sessionCookie");
 const { requireSession } = require("./requireSession");
-const { createLoginLimiter } = require("./loginLimiter");
 const { validateSecurity, objectFields } = require("./securityValidation");
 const { requestReset, resetPassword, changePassword } = require("./accountSecurity");
 const { createRecoveryMailer } = require("./recoveryMailer");
 const { writeAudit } = require("../../shared/audit");
 const { reportRecoveryEvent } = require("./recoveryEvents");
 
-function createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer = createRecoveryMailer(), recoveryEvent = reportRecoveryEvent }) {
+function createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer = createRecoveryMailer(), recoveryEvent = reportRecoveryEvent, authLimits }) {
   const router = express.Router();
   const transport = enforceSessionTransport(secureCookies);
   const authenticated = requireSession({ getPrisma, secureCookies });
   const guard = [...authJsonRequest(allowedOrigins), transport];
   const clear = res => res.clearCookie(sessionCookieName(secureCookies), sessionCookieOptions(secureCookies));
-  router.post("/auth/forgot-password", ...guard, createLoginLimiter({ maxAttempts: 5 }), async (req, res) => {
+  router.post("/auth/forgot-password", ...guard, authLimits.middleware("forgotIP"), async (req, res, next) => {
     const validation = validateSecurity(req.body, "forgot");
     if (!validation.ok) return res.status(400).json(validation);
     if (!mailer) return res.status(503).json({ ok: false, errors: { form: "Password recovery email is not configured yet. Please contact support." } });
+    return authLimits.middleware("forgotIdentifier")(req, res, next);
+  }, (req, res) => {
     // Both lookup and delivery happen after the generic response, so neither
     // database nor provider latency reveals which addresses exist. This initial
     // in-process dispatcher is not a durable mail queue; retries need a new request.
     res.once("finish", () => {
-      void Promise.resolve().then(() => requestReset(validation.data.email, getPrisma(), mailer, {
+      void Promise.resolve().then(() => requestReset(req.body.email.trim().toLowerCase(), getPrisma(), mailer, {
+        now: () => req.recoveryAdmittedAt,
         onDeliveryError: () => recoveryEvent("RECOVERY_DELIVERY_FAILED"),
       })).then(result => result.deliver?.()).catch(() => recoveryEvent("RECOVERY_DISPATCH_FAILED"));
     });
     return res.status(200).json({ ok: true,
       message: "If an active account matches this email, a reset link will be sent. Check your inbox and spam folder." });
   });
-  router.post("/auth/reset-password", ...guard, createLoginLimiter(), async (req, res) => {
+  router.post("/auth/reset-password", ...guard, authLimits.middleware("resetIP"), async (req, res) => {
     const validation = validateSecurity(req.body, "reset");
     if (!validation.ok) return res.status(400).json(validation);
     const result = await resetPassword(validation.data, getPrisma());
     if (result.ok) clear(res);
     return res.status(result.ok ? 200 : 400).json(result);
   });
-  router.post("/users/me/password", ...guard, createLoginLimiter({ maxAttempts: 5 }), authenticated, async (req, res) => {
+  router.post("/users/me/password", ...guard, authLimits.middleware("changeIP"), authenticated, async (req, res) => {
     const validation = validateSecurity(req.body, "change");
     if (!validation.ok) return res.status(400).json(validation);
     const result = await changePassword(req.auth.user.id, validation.data, getPrisma());

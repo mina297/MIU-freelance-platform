@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { createHash } = require("node:crypto");
 const { test, before } = require("node:test");
-const { createApp } = require("../src/app");
+const { createApp } = require("./helpers/testApp");
 const { hashPassword } = require("../src/features/auth/passwords");
 const { readSessionCookie } = require("../src/features/auth/sessionCookie");
 

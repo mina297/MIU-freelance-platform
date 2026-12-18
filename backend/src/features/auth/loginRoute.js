@@ -3,25 +3,31 @@ const { authJsonRequest } = require("./authJsonRequest");
 const { validateLogin } = require("./loginValidation");
 const { loginUser, VERIFIED_VERSION } = require("./loginUser");
 const { createSession, revokeSession } = require("./sessions");
-const { createLoginLimiter } = require("./loginLimiter");
+const { rateLimitResponse } = require("./authLimits");
 const { sessionCookieName, sessionCookieOptions, readSessionCookie, enforceSessionTransport } = require("./sessionCookie");
 
-function createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimit }) {
+function createLoginRouter({ getPrisma, secureCookies, allowedOrigins, authLimits }) {
   const router = express.Router();
   const name = sessionCookieName(secureCookies);
   const options = sessionCookieOptions(secureCookies);
 
-  router.post("/login", ...authJsonRequest(allowedOrigins), enforceSessionTransport(secureCookies), createLoginLimiter(loginLimit), async (req, res) => {
+  router.post("/login", ...authJsonRequest(allowedOrigins), enforceSessionTransport(secureCookies), authLimits.middleware("loginIP"), async (req, res) => {
     const clearCookie = () => res.clearCookie(name, options);
     const validation = validateLogin(req.body);
     if (!validation.ok) {
       clearCookie();
       return res.status(400).json(validation);
     }
+    const reservation = await authLimits.reserveLogin(validation.data.email, req.ip);
+    if (!reservation.allowed) return rateLimitResponse(res, reservation.retryAfterSeconds);
+    let settled = false;
     try {
       const prisma = getPrisma();
       const oldToken = readSessionCookie(req, name);
       const result = await loginUser(req.body, prisma);
+      const activeLease = await authLimits.settleLogin(reservation, result.ok ? "success" : "failure");
+      settled = true;
+      if (!activeLease) throw new Error("Login admission expired.");
       if (!result.ok) {
         if (oldToken) await revokeSession(oldToken, prisma);
         clearCookie();
@@ -43,6 +49,7 @@ function createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimi
       return res.status(200).json(result);
     } catch (error) {
       clearCookie();
+      if (!settled) await authLimits.settleLogin(reservation, "cancel");
       throw error;
     }
   });

@@ -11,6 +11,7 @@ export default function ForgotPasswordPage() {
     <AuthForm
       title={t("Forgot password")}
       submitLabel={t("Continue")}
+      pendingLabel="Sending…"
       notice="Request a secure password reset link by email."
       fields={[
         {
