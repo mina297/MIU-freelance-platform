@@ -128,9 +128,9 @@ test("both placements render the same permitted links with one account utility s
           const primary = html
             .split('class="application-navigation__links')[1]
             .split("application-navigation__sections")[0];
-          assert.match(primary, /href="\/client\/payments"/);
+          assert.match(primary, /href="\/payments"/);
           const accountMenu = html.split('class="application-account__content"')[1];
-          assert.doesNotMatch(accountMenu.split("</nav>")[0], /href="\/client\/payments"/);
+          assert.doesNotMatch(accountMenu.split("</nav>")[0], /href="\/payments"/);
         }
         assert.doesNotMatch(html, /application-profile-link/);
         if (["student", "client"].includes(role)) {

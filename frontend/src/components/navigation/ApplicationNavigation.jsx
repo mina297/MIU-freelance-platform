@@ -49,7 +49,7 @@ import AccountAvatar from "./AccountAvatar.jsx";
 import SettingsSectionLink from "./SettingsSectionLink.jsx";
 import { settingsSectionHeadings } from "../../features/profiles/freelancerSettingsModel.js";
 
-const PAYMENTS_PATH = "/client/payments";
+const PAYMENTS_PATH = "/payments";
 const DASHBOARD_THEME_ROLES = new Set(["student", "client", "super_admin"]);
 
 function iconFor(path) {
