@@ -25,6 +25,34 @@ function setup(status = "IN_PROGRESS") {
   return { prisma, deliveries, order };
 }
 
+describe("acceptance tells payments", () => {
+  test("accepting a delivery signals payments, and repeating it signals again so an interrupted accept can finish", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    const signals = [];
+    const deliveries = createDeliveriesService({ prisma, orders, onAccepted: async (orderId, actorId) => signals.push([orderId, actorId]) });
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "IN_PROGRESS" });
+    await deliveries.submitDelivery(student, order.id, { message: "Done." });
+    await rejects(deliveries.complete(student, order.id), 403, "FORBIDDEN");
+    assert.equal(signals.length, 0, "no signal for a refused accept");
+    assert.equal((await deliveries.complete(client, order.id)).changed, true);
+    assert.equal((await deliveries.complete(client, order.id)).changed, false);
+    assert.deepEqual(signals, [[order.id, client.id], [order.id, client.id]]);
+  });
+
+  test("a payments failure leaves the order accepted and a retry finishes the job", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    let down = true;
+    const deliveries = createDeliveriesService({ prisma, orders, onAccepted: async () => { if (down) throw new Error("payments down"); } });
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "IN_PROGRESS" });
+    await deliveries.submitDelivery(student, order.id, { message: "Done." });
+    await assert.rejects(deliveries.complete(client, order.id), /payments down/);
+    down = false;
+    assert.equal((await deliveries.complete(client, order.id)).order.status, "COMPLETED");
+  });
+});
+
 describe("requirement notes", () => {
   test("the client adds notes and both sides read them in order", async () => {
     const { deliveries, order } = setup();
