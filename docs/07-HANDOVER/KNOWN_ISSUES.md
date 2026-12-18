@@ -9,6 +9,40 @@ tags: [MIU, issues, decisions]
 
 ## Identity verification backend — 18 December 2026
 
+### Latest frontend and isolated-journey follow-up
+
+The three verification routes now render their actual feature screens, not
+placeholders. Local signed-in browser acceptance covered consent/framing
+validation, student/client submission, temporary client-path disclosure,
+unassigned-reviewer isolation, assigned review, mandatory decision/reason,
+resubmission and preserved attempts, rejection, escalation and final admin
+approval. The applicant's committee route is denied. At 390px the verification
+form/status/reviewer detail fit without horizontal overflow; Arabic status is
+RTL and translated. Loading-error, unavailable and retry states were exercised.
+No camera or real documents were used. No page layout or CSS was changed in
+this follow-up.
+
+The five verification lint findings were fixed by separating user-triggered
+loading changes from asynchronous response callbacks, removing redundant
+keyed-detail resets and moving date formatting to the model. Frontend focused
+tests pass 11/11; lint and build pass (existing chunk-size advisory remains).
+Backend focused verification/provider/case tests pass 29/29. The database
+integration run passes 34/34, including a new guard that proves unrelated
+rate-limit records survive fixture aging and cleanup.
+
+Older auth integration hooks used whole-table rate-limit deletion; those hooks
+now track and clean only their process's keys with a per-process secret shared
+by its app instances. Test aging/inspection is scoped to the same keys. No
+security policy or production rate-limit behavior changed. The browser journey
+creates its own unique fixtures and does not require clearing existing cases
+or resetting everyone's verification status.
+
+The existing Supabase environment still lacks the verification migration and
+will show “Verification is not available yet”; it was not migrated here.
+Real identity-provider processing, BR-06 marketplace wiring, notifications and
+the open policy decisions below remain pending. The older paragraph below
+describes the earlier backend-only milestone and is superseded by this update.
+
 Backend implemented with simulated evidence only (submission, attempt history, one active
 case per user enforced by the database, committee review through Member 3's case system,
 escalation, audited evidence access, BR-06 eligibility helper). Isolated PostgreSQL

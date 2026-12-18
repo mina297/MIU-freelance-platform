@@ -2,6 +2,17 @@
 
 export const REASON_MAX = 500;
 
+export function formatWhen(value, locale) {
+  if (typeof value !== "string") return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 // Applicant-facing statuses from GET /verification/me.
 const STATUS_VIEW = {
   NOT_SUBMITTED: { badge: "neutral", label: "Not submitted" },
