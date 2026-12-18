@@ -271,7 +271,7 @@ PATCH  /api/v1/services/:id                    DELETE /api/v1/services/:id
 GET    /api/v1/orders | /orders/:id
 POST   /api/v1/orders/:id/requirements | /deliveries | /revision-requests | /complete | /review
 GET    /api/v1/orders/:id/requirements | /deliveries | /review
-GET    /api/v1/students/:id/reviews
+GET    /api/v1/students/:id/reviews | /students/:id/summary   (summary: M5, see M5_PUBLIC_STUDENT_SUMMARY.md)
 GET    /api/v1/freelancers | /matching/projects | /matching/services | /matching/freelancers
 POST   /api/v1/reports
 POST   /api/v1/committee/marketplace/cases/:id/review-visibility
