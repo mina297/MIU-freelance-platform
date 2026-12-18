@@ -105,8 +105,14 @@ POST   /api/v1/payments/checkout
 GET    /api/v1/payments/:id
 GET    /api/v1/orders/:id/escrow
 GET    /api/v1/transactions
+GET    /api/v1/earnings
+POST   /api/v1/payments/provider-events
 POST   /api/v1/refunds/request
 ```
+
+`GET /earnings` (student) and `POST /payments/provider-events` (signed sandbox events) are
+implemented as sandbox endpoints. Checkout requires an `Idempotency-Key` header. Refunds
+remain unimplemented.
 
 These routes are proposals only. Actual payment endpoints, webhook handling, and escrow architecture depend on approved providers and legal arrangements.
 
