@@ -36,7 +36,7 @@ export default function AuthProvider({ children }) {
   }, [server]);
   const securityMutation = async (path, values) => {
     const result = await securityRequest(path, values);
-    if (result.ok) await server.restore();
+    if (result.ok) await server.revalidateAfterSecurityChange();
     return result;
   };
   return (
@@ -70,7 +70,7 @@ export default function AuthProvider({ children }) {
         forgotPassword: requestPasswordRecovery,
         resetPassword: async (values) => {
           const result = await resetSavedPassword(values);
-          if (result.ok) await server.restore();
+          if (result.ok) await server.revalidateAfterSecurityChange();
           return result;
         },
         changeOwnPassword: (values) =>

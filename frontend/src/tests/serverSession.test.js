@@ -102,6 +102,40 @@ test("stale hydration cannot overwrite a later login", async () => {
   assert.equal(session.getSnapshot().session.user.id, "server-user");
 });
 
+test("security changes discard pre-change session reads and make a fresh server check", async () => {
+  for (const fresh of [missing(), { ok: true, user: user({ id: "another-session" }) }]) {
+    const stale = deferred();
+    let reads = 0;
+    let signal;
+    const identities = [];
+    const session = createServerSession({
+      api: {
+        ...api(),
+        currentUser: async (options) => {
+          if (++reads === 1) {
+            signal = options.signal;
+            return stale.promise;
+          }
+          return fresh;
+        },
+      },
+      onAuthenticated: (identity) => identities.push(identity.id),
+    });
+    const oldRead = session.restore();
+    await Promise.resolve();
+    const refreshed = session.revalidateAfterSecurityChange();
+    assert.equal(signal.aborted, true);
+    assert.equal(session.getSnapshot().session.user, null);
+    // Even a transport ignoring abort must not publish its stale response.
+    stale.resolve({ ok: true, user: user() });
+    assert.equal((await oldRead).cancelled, true);
+    await refreshed;
+    assert.equal(reads, 2);
+    assert.equal(session.getSnapshot().session.user?.id, fresh.user?.id);
+    assert.deepEqual(identities, fresh.ok ? [fresh.user.id] : []);
+  }
+});
+
 test("Logout waits for an in-flight login and late results cannot resurrect its identity", async () => {
   const response = deferred();
   let loggedOut = false;

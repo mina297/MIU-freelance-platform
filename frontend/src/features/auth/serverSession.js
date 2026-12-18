@@ -75,6 +75,14 @@ export function createServerSession({
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    revalidateAfterSecurityChange() {
+      // A pre-change read must never restore an identity whose session was revoked.
+      const id = ++revision;
+      readController?.abort();
+      reading = null;
+      publish(empty("loading"), id);
+      return controller.restore();
+    },
     restore() {
       if (
         ["authenticating", "signingOut"].includes(state.phase) ||

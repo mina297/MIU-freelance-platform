@@ -1,16 +1,5 @@
 # Member 5 — Profiles, Reviews and Support integration
 
-## Remote route integration — 18 December 2026
-
-By explicit user request, active profile route wrappers now mount RemoteProfilePage
-and use Express/Supabase for own editing and published profiles. They do not load
-fixture identities, old profile overrides, local portfolios or browser settings.
-The previous standalone components/helpers below remain preview/test references;
-reviews/help/marketplace integration was outside this scope. Do not treat their
-demo records as server accounts. Avatar/portfolio uploads and the full legacy
-settings panels need later module APIs. See
-[Task 2 handover](../../../../docs/07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
-
 ## Integrated freelancer settings — 3 December 2026
 
 Student Profile settings now swaps the local profile tabs/content for eight
