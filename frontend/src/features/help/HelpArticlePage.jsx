@@ -1,27 +1,49 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import {
-  getHelpArticleBySlug,
-  helpCategories,
-} from "../../data/fixtures/help.js";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import { findHelpArticleBySlug, findHelpCategoryById } from "./filterHelpArticles.js";
+import { helpTagLabel } from "./helpCopy.js";
+import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
- * Help article detail.
- * Expected route: `/help/:articleSlug`
- *
- * @param {{
- *   articleSlug: string,
- *   onBack?: () => void,
- *   onContactSupport?: () => void,
- * }} props
+ * Help article (`/help/:articleSlug`), read from the same localized catalogue as
+ * the list. "Not found" is shown only once the catalogue is ready, so a language
+ * switch in flight is never reported as an unknown slug. No fixture fallback.
  */
 export default function HelpArticlePage({
   articleSlug,
   onBack,
   onContactSupport,
+  requestState = null,
 }) {
   const { t } = useLanguage();
+  const liveRequest = useHelpArticles();
+  const { status, catalogue, retry } = requestState ?? liveRequest;
 
-  const article = getHelpArticleBySlug(articleSlug);
+  const article = status === "ready" && catalogue ? findHelpArticleBySlug(catalogue.articles, articleSlug) : null;
+  const category = article ? findHelpCategoryById(catalogue.categories, article.categoryId) : null;
+
+  if (status === "loading") {
+    return (
+      <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
+        <LoadingState message={t("Loading help articles…")} />
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="w-full bg-surface-page px-5 py-8 md:px-[120px]">
+        <ErrorState
+          title={t("Help articles could not be loaded.")}
+          description=""
+          onRetry={retry}
+          retryLabel={t("Try again")}
+          announce
+        />
+      </div>
+    );
+  }
 
   if (!article) {
     return (
@@ -34,8 +56,7 @@ export default function HelpArticlePage({
             {t("Article not found")}
           </h1>
           <p className="mt-2 text-sm text-ink-secondary">
-            {t("No help article matches")}{" "}
-            <span className="font-medium">{articleSlug}</span>.
+            {t("No help article matches {slug}.", { slug: articleSlug })}
           </p>
           {onBack ? (
             <button
@@ -51,11 +72,12 @@ export default function HelpArticlePage({
     );
   }
 
-  const category = helpCategories.find((c) => c.id === article.categoryId);
-
   return (
     <div className="w-full bg-surface-page">
-      <article className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-5 py-8 sm:px-8 md:px-[120px] md:py-12">
+      <article
+        className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-5 py-8 sm:px-8 md:px-[120px] md:py-12"
+        dir={catalogue.direction}
+      >
         {onBack ? (
           <button
             type="button"
@@ -67,26 +89,31 @@ export default function HelpArticlePage({
         ) : null}
 
         <header className="space-y-2">
-          {category ? (
+          {category?.label ? (
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--theme-accent,var(--color-miu-red))]">
-              {t(category.label)}
+              {category.label}
             </p>
           ) : null}
           <h1 className="text-3xl font-bold text-miu-black">
-            {t(article.title)}
+            {article.title ?? article.slug}
           </h1>
-          <p className="text-[15px] text-ink-secondary">{t(article.summary)}</p>
+          {article.summary ? (
+            <p className="text-[15px] text-ink-secondary">{article.summary}</p>
+          ) : null}
         </header>
 
         <div className="space-y-4 rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-5 shadow-[var(--shadow-panel)] sm:p-6">
-          {article.body.map((paragraph) => (
-            <p
-              key={paragraph.slice(0, 32)}
-              className="text-[15px] leading-relaxed text-ink-secondary"
-            >
-              {t(paragraph)}
-            </p>
-          ))}
+          {/* Missing (null) paragraphs are skipped; keys keep the original index. */}
+          {article.body.map((paragraph, index) =>
+            paragraph ? (
+              <p
+                key={`${article.id}-${index}`}
+                className="text-[15px] leading-relaxed text-ink-secondary"
+              >
+                {paragraph}
+              </p>
+            ) : null,
+          )}
         </div>
 
         {article.tags?.length ? (
@@ -94,9 +121,10 @@ export default function HelpArticlePage({
             {article.tags.map((tag) => (
               <li
                 key={tag}
+                data-tag={tag}
                 className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-miu-black"
               >
-                {t(tag)}
+                {helpTagLabel(tag, t)}
               </li>
             ))}
           </ul>
