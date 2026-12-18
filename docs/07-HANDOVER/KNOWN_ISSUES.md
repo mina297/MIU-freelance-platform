@@ -7,6 +7,20 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Phase 2 Member 1 Task 6 — 18 December 2026
+
+Participant messages/private uploads and in-app notifications/unread/preferences
+are implemented; see [Task 6 handover](MEMBER1_BACKEND_TASK6.md). Older claims
+that no conversation endpoint exists are superseded for existing order
+participants only; unsolicited pre-order contact is not implemented.
+
+External AI/translation, email/reminder workers, other event producers,
+automatic upload expiry and malware scanning remain unavailable. Remote
+delivery history is displayed; delivery action forms/checkout remain M2/M3
+integrations. M3 dashboard wiring and M2 BR-06 gates are not certified complete
+by this work. Shared-module review is pending. Tests used fictional local
+accounts only; see DATABASE_ACCESS.md for shared migration state.
+
 ## Identity verification backend — 18 December 2026
 
 ### Latest frontend and isolated-journey follow-up
@@ -37,8 +51,16 @@ security policy or production rate-limit behavior changed. The browser journey
 creates its own unique fixtures and does not require clearing existing cases
 or resetting everyone's verification status.
 
-The existing Supabase environment still lacks the verification migration and
-will show “Verification is not available yet”; it was not migrated here.
+After the user authorized activation, the verification migration was applied
+successfully to Supabase on 18 December 2026. Verification was the only pending
+local migration; existing financial migrations were preserved. Post-deploy
+checks confirmed completed history, indexes, RLS and no direct browser-role
+SELECT grants. A read-only status-service call against Supabase succeeded with
+`simulated: true`; backend health was 200 and anonymous status access was 401.
+No account statuses, submissions or runtime `.env` were changed. Previous
+“Verification is not available yet” screens can retry/reload. An authenticated
+Supabase browser submission was not performed; browser acceptance above used
+the isolated local test DB.
 Real identity-provider processing, BR-06 marketplace wiring, notifications and
 the open policy decisions below remain pending. The older paragraph below
 describes the earlier backend-only milestone and is superseded by this update.
@@ -51,7 +73,8 @@ passed in one run (one slow hashing test hit the 30 s limit and passed alone, 15
 Not done: the three frontend screens (`/verify`, `/verify/pending`,
 `/committee/verification` still show placeholders; design needs approval), BR-06 is **not
 enforced** by any marketplace route until Member 2 wires `requireVerified`, applicant
-notifications, and applying the migration to Supabase. The integration database
+notifications. The Supabase migration and frontend placeholders mentioned in
+this historical milestone are resolved by the newer sections above. The integration database
 (`miu_freelance_test`, `127.0.0.1:55436`) had to be recreated because it was absent; three
 existing integration tests were corrected for the faster login's `$queryRaw`. Open
 decisions OD-18 to OD-20 below. See

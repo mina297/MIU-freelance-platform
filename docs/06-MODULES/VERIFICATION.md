@@ -29,8 +29,11 @@ test database, not a global verification reset. Preparation and cleanup are in
 `backend/scripts/verification-journey.js`; the cleanup checks fixture IDs/email/
 role and verifies that pre-existing account verification statuses are unchanged.
 See the handover for environment setup and verified scenarios. Environments
-without the migration still show unavailable feedback; this work does not apply
-the migration to Supabase or enable real identity processing.
+without the migration still show unavailable feedback. After local acceptance,
+the user authorized activation and the verification migration was applied to
+Supabase on 18 December 2026. Migration completion, indexes, RLS, browser-role
+access denial and a read-only status-service call were verified. Existing error
+screens should retry/reload. Real identity processing remains disabled.
 
 ## 1. Purpose
 

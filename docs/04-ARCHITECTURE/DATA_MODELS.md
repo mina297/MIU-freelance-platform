@@ -537,6 +537,22 @@ by this foundation.
 
 ## Related Documents
 
+### Phase 2 Task 6 communication persistence
+
+- OrderMessage: order/sender, per-order sequence, text, request key/fingerprint,
+  creation time; unique order/sequence and order/sender/key.
+- OrderAttachment: order/owner, unique PrivateFile, optional bound message,
+  upload key/fingerprint/time; private bytes use purpose ORDER_ATTACHMENT.
+- OrderMessageRead: order/user composite key, last displayed sequence/time;
+  monotonic cursor.
+- Notification: recipient, kind, unique recipient/event key, optional order,
+  creation/read time. No message body or evidence.
+- Profile.data.settings.notifications: private validated Boolean values,
+  omitted from public profile/summary serialization.
+
+The additive migration enables RLS/revokes direct browser grants on all four
+tables. See [Task 6](../07-HANDOVER/MEMBER1_BACKEND_TASK6.md#persistence-and-rollout).
+
 - [SRS](../01-PROJECT/SRS.md)
 - [Business Rules](../02-REQUIREMENTS/BUSINESS_RULES.md)
 - [API Contracts](API_CONTRACTS.md)

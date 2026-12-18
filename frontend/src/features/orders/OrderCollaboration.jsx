@@ -17,6 +17,7 @@ import OrderSampleAttachments, {
   OrderAttachmentNames,
 } from "./OrderSampleAttachments.jsx";
 import "./order-workspace.css";
+import RemoteOrderCollaboration from "../communication/RemoteOrderCollaboration.jsx";
 
 function RequirementsEditor({ order, session, requirements }) {
   const { t } = useLanguage();
@@ -351,6 +352,7 @@ function Collaboration({ order, session }) {
 export default function OrderCollaboration({ order }) {
   const { session } = useAuth();
   if (orderParticipantError(order, session)) return null;
+  if (order.remote) return <RemoteOrderCollaboration key={`${order.id}:${session.user.id}`} order={order} session={session} />;
   return (
     <Collaboration
       key={`${order.id}:${session.user.id}`}

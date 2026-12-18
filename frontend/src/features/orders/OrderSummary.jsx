@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useServiceData } from "../services/useServiceData.js";
 import { orderStore } from "./orderStore.js";
+import { orderStatusLabels } from "./orderListModel.js";
 import ProjectOrderSummary from "./ProjectOrderSummary.jsx";
 import OrderCollaboration from "./OrderCollaboration.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
@@ -11,7 +12,7 @@ import "../projects/project-create.css";
 import "../services/service-order.css";
 
 /** Preserve the project view; service summaries are also participant-only. */
-export default function OrderSummary() {
+export default function OrderSummary({ serverOrder = null }) {
   const { t, locale } = useLanguage();
 
   const { orderId } = useParams();
@@ -26,8 +27,8 @@ export default function OrderSummary() {
   useEffect(() => {
     heading.current?.focus();
   }, [orderId]);
-  const order = orders.find(({ id }) => id === orderId);
-  if (order?.sourceType !== "service") return <ProjectOrderSummary />;
+  const order = serverOrder ?? orders.find(({ id }) => id === orderId);
+  if (order?.sourceType !== "service") return <ProjectOrderSummary serverOrder={serverOrder} />;
   const authorized =
     (session.user.role === "client" && order.clientId === session.user.id) ||
     (session.user.role === "student" && order.studentId === session.user.id);
@@ -72,15 +73,15 @@ export default function OrderSummary() {
       <div className="project-create__container service-order__body">
         <section className="project-create__panel service-order__panel">
           <p className="project-create__eyebrow">
-            {t("SIMULATED SERVICE ORDER HANDOFF")}
+            {t(order.remote ? "Service order" : "SIMULATED SERVICE ORDER HANDOFF")}
           </p>
           <h2>
             {order.status === "awaiting_payment"
-              ? t("Awaiting payment — demo")
-              : order.status.replaceAll("_", " ")}
+              ? t(order.remote ? "Awaiting payment" : "Awaiting payment — demo")
+              : order.remote ? t(orderStatusLabels[order.status] ?? "Status unavailable") : order.status.replaceAll("_", " ")}
           </h2>
           <p>
-            {order.initialPayment
+            {order.remote ? t("This summary shows the saved order terms. Messages and attachments are private to the order participants. Checkout remains separate.") : <>{order.initialPayment
               ? t(
                   "Initial demo funding is recorded; the remaining balance stays unpaid and escrow is not released by delivery acceptance.",
                 )
@@ -89,7 +90,7 @@ export default function OrderSummary() {
                 )}{" "}
             {t(
               "No real payment is processed or delivery timer started. Use the workspace below for notes, messages and delivery review.",
-            )}
+            )}</>}
           </p>
           <dl className="project-create__facts">
             <div>
@@ -164,7 +165,7 @@ export default function OrderSummary() {
             {session.user.role === "client" &&
               (order.status === "awaiting_payment" || order.initialPayment) && (
                 <Link to={`/checkout/${order.id}`}>
-                  {order.initialPayment
+                  {order.remote ? t("Open checkout") : order.initialPayment
                     ? t("View payment confirmation")
                     : t("Review & fund initial 50%")}
                 </Link>
