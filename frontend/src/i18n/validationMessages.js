@@ -20,6 +20,8 @@ export default {
     "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
   "Current password is incorrect or the account is unavailable.":
     "كلمة المرور الحالية غير صحيحة أو الحساب غير متاح.",
+  "Choose a password you have not used among your last 5 passwords.":
+    "اختر كلمة مرور لم تستخدمها ضمن آخر 5 كلمات مرور.",
   "Account security changed. Sign in and try again.":
     "تغيّرت إعدادات أمان الحساب. سجّل الدخول وحاول مرة أخرى.",
   "Changing your password signs out all sessions.":

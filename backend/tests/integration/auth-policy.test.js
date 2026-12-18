@@ -45,6 +45,18 @@ async function until(predicate) {
   while (!predicate()) { if (Date.now() >= end) throw new Error("Test dispatch did not finish"); await new Promise(resolve => setTimeout(resolve, 10)); }
 }
 
+test("remote transaction budget tolerates more than five seconds and still rolls back failed writes", async () => {
+  const key = randomUUID().replaceAll("-", "").padEnd(64, "0");
+  await assert.rejects(prisma.$transaction(async tx => {
+    await tx.authRateLimit.create({ data: { key, events: [], expiresAt: new Date(Date.now() + 60000) } });
+    // Reproduce latency exceeding Prisma's previous five-second default.
+    await tx.$executeRaw`SELECT pg_sleep(5.1)`;
+    assert.equal(await tx.authRateLimit.count({ where: { key } }), 1);
+    throw new Error("EXPECTED_TEST_ROLLBACK");
+  }), /EXPECTED_TEST_ROLLBACK/);
+  assert.equal(await prisma.authRateLimit.count({ where: { key } }), 0);
+});
+
 test("PostgreSQL shares registration budgets across instances and parallel requests cannot exceed five admissions", async () => {
   await apps(async post => {
     const responses = await Promise.all(Array.from({ length: 10 }, (_, index) => post(index % 2, "/auth/register", {})));
