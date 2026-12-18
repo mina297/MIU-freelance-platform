@@ -67,6 +67,7 @@ import PrivacyPage from "../features/public/PrivacyPage.jsx";
 import LoadingDemoPage from "../features/public/LoadingDemoPage.jsx";
 import ErrorDemoPage from "../features/public/ErrorDemoPage.jsx";
 import CheckoutPage from "../features/checkout/CheckoutPage.jsx";
+import EscrowPage from "../features/escrow/EscrowPage.jsx";
 import ClientPaymentsDashboard from "../features/dashboards/ClientPaymentsDashboard.jsx";
 
 const layouts = {
@@ -116,6 +117,7 @@ const featurePages = {
   "/admin": <SuperAdminDashboard />,
   "/Checkout": <CheckoutPage />,
   "/checkout/:orderId": <CheckoutPage />,
+  "/escrow/:orderId": <EscrowPage />,
   "/client/payments/overview": <ClientPaymentsDashboard />,
   "/client/payments": <ClientPaymentsDashboard />,
   "/client/dashboard": <ClientDashboard />,
