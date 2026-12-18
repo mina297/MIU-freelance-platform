@@ -118,7 +118,7 @@ remain necessary for browser auth in production. Recovery still uses APP_ORIGIN,
 RESEND_API_KEY, MAIL_FROM and optional EMAIL_LOGO_PATH. No secrets belong in Vite,
 source control or this document. Restart the backend after code/env changes.
 
-Migration `20261218040000_auth_rate_limits` was successfully applied on Supabase;
+Migrations `20261218040000_auth_rate_limits` and `20261218050000_password_history` (last-5 password reuse prevention for reset and change) were successfully applied on Supabase;
 Prisma Client regenerated. It adds the protected rate-limit table and preserves
 accounts/passwords. Website data remains remote; test accounts used only a
 disposable, guarded local PostgreSQL database that was stopped afterward.
@@ -150,6 +150,11 @@ disposable, guarded local PostgreSQL database that was stopped afterward.
   to verify pending/disabled/loading/countdown states. They do not claim a live
   browser click-through or real inbox delivery. No full frontend suite rerun is
   claimed; the earlier unrelated footer test remains outside scope.
+- Final Task 2 follow-up: 17/17 frontend controller/provider/recovery/policy tests
+  passed, including discarding a pre-change session read after a successful
+  security mutation. Fresh server checks still preserve an unrelated valid session.
+  Lint/build passed. A real authorized reset email was accepted by Resend (HTTP
+  200); inbox arrival and live reset completion have not been confirmed.
 
 ## Final requirement matrix
 
@@ -176,12 +181,26 @@ disposable, guarded local PostgreSQL database that was stopped afterward.
 | Explicit trusted proxy support / spoof rejection | PASS | Config validator and forwarded-header tests. |
 | Actual production proxy topology acceptance | NOT IMPLEMENTED | No deployed proxy topology was supplied or exercised. |
 | Live browser/mobile/assistive-technology acceptance | NOT IMPLEMENTED | Automated controller/render checks only. |
-| Real recovery inbox delivery | NOT IMPLEMENTED verification | Resend transport retained; tests inject a mailer rather than send real mail. |
+| Real recovery provider acceptance | PASS | Authorized remote account reset issued; existing Resend transport returned HTTP 200. |
+| Real recovery inbox arrival and live link use | NOT IMPLEMENTED verification | Recipient confirmation still pending; provider acceptance alone is insufficient. |
 
 No remaining implementation FAIL is known in the tested scope. PASS is not a
 production security certification.
 
 ## Remaining limitations
+
+Remote recovery incident follow-up (18 December): reproduced `P2028` in a real
+Supabase rate-limit transaction. The shared Prisma client now sets bounded
+`maxWait: 5000` and `timeout: 15000`; previously it inherited the shorter defaults.
+See [Prisma 7 transaction options](https://www.prisma.io/docs/orm/v7/reference/prisma-client-reference#transactionoptions).
+The locked row and post-lock database clock are read in one materialized CTE,
+reducing a remote round trip. Limits, locking, rollback and token rules remain.
+All 88 backend tests and the existing 20 PostgreSQL integration tests passed after
+the fix. Four live Supabase store checks passed, and after backend restart the
+Vite proxy returned 200 then 429 with Retry-After for a fictional unknown address.
+An additional targeted regression holds a real transaction beyond five seconds
+and verifies a later failure still rolls back its writes. No real password was
+changed. New recovery requests invalidate earlier emails by design.
 
 Shared NATs still share IP budgets; particularly Register's five-request policy
 can constrain busy networks. Distributed attackers can vary IPs; upstream abuse

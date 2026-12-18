@@ -27,6 +27,27 @@ Task 2 now proceeds incrementally with Express by explicit user choice.
 
 ## Task 2 completion update — 18 December 2026
 
+Student profile presentation follow-up: `/profile` and published student pages
+reuse the original header, cards and seven tabs with remote account/profile fields.
+The temporary plain-text student presentation was a profile integration regression,
+not a password-reset redirect or account-role change. Legacy mock/browser records
+remain excluded. Unconnected work modules show explicit unavailable states rather
+than fictional history. Remote editing and session security keep their existing
+routes; login destination remains `/profile`.
+
+Remote recovery follow-up: an actual request reproduced Prisma `P2028` in the
+rate-limit transaction against Supabase. The shared Prisma client now bounds
+transaction acquisition at 5 seconds and execution at 15 seconds; the rate-limit
+row lock and database-clock read use one materialized CTE to reduce a round trip
+while reading the clock after acquiring the lock. Atomicity and fail-closed
+behavior are preserved. No rate-limit windows or token validity rules changed.
+After restarting the backend, real requests through Vite returned 200 followed by
+429/Retry-After rather than 500. Four separate remote store operations also passed.
+The 88 backend and 20 database integration checks passed after the change.
+An additional targeted slow-transaction/rollback regression is recorded in the
+security policy. A newer reset request invalidates older email links; always open
+the most recent email. No real account password was changed during diagnosis.
+
 Email presentation follow-up: Forgot Password now uses a separate HTML/text renderer
 with MIU Freelance branding, the existing embedded logo, escaped first-name greeting,
 real reset URL/button, 15-minute expiry and ignore-request security notice. Shared

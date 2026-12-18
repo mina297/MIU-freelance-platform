@@ -12,9 +12,12 @@ function createPostgresRateLimitStore(getPrisma) {
       return prisma.$transaction(async tx => {
         await tx.$executeRaw`INSERT INTO "AuthRateLimit" ("key", "events", "expiresAt")
           VALUES (${key}, '[]'::jsonb, (clock_timestamp() AT TIME ZONE 'UTC')) ON CONFLICT ("key") DO NOTHING`;
-        const [row] = await tx.$queryRaw`SELECT "events" FROM "AuthRateLimit" WHERE "key" = ${key} FOR UPDATE`;
-        const [clock] = await tx.$queryRaw`SELECT clock_timestamp() AS "now"`;
-        const changed = operation(row.events, clock.now.getTime());
+        // Read the database clock after the lock is acquired, without another
+        // network round trip to the remote pooler.
+        const [row] = await tx.$queryRaw`WITH locked AS MATERIALIZED (
+          SELECT "events" FROM "AuthRateLimit" WHERE "key" = ${key} FOR UPDATE
+        ) SELECT "events", clock_timestamp() AS "now" FROM locked`;
+        const changed = operation(row.events, row.now.getTime());
         await tx.authRateLimit.update({ where: { key }, data: { events: changed.events, expiresAt: new Date(changed.expiresAt) } });
         return changed.result;
       });

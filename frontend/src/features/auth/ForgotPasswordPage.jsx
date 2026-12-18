@@ -12,6 +12,8 @@ export default function ForgotPasswordPage() {
       title={t("Forgot password")}
       submitLabel={t("Continue")}
       pendingLabel="Sending…"
+      disableWhileSubmitting
+      successCooldownSeconds={60}
       notice="Request a secure password reset link by email."
       fields={[
         {
