@@ -44,7 +44,9 @@ This documentation is intended for:
 | [System Architecture](04-ARCHITECTURE/SYSTEM_ARCHITECTURE.md)     | Overall planned technical structure   |
 | [Frontend Architecture](04-ARCHITECTURE/FRONTEND_ARCHITECTURE.md) | React architecture and state          |
 | [Data Models](04-ARCHITECTURE/DATA_MODELS.md)                     | Conceptual entities and relationships |
-| [API Contracts](04-ARCHITECTURE/API_CONTRACTS.md)                 | Proposed future API conventions       |
+| [API Contracts](04-ARCHITECTURE/API_CONTRACTS.md)                 | API conventions; implemented and proposed endpoints |
+| [Member 2 — Marketplace API](04-ARCHITECTURE/M2_MARKETPLACE_API.md) | Implemented projects, proposals, services, orders, reviews, discovery and moderation endpoints |
+| [Member 4 — Public Help Center API](04-ARCHITECTURE/M4_PUBLIC_HELP.md) | Implemented public Help Center articles endpoint |
 
 ### 05 — Development
 
@@ -128,11 +130,11 @@ Start with the SRS, scope, prototype inventory, and development roadmap.
 
 ## Current Baseline
 
-Member 2's Phase 1 [Freelancer Discovery](06-MODULES/FREELANCER_DISCOVERY.md) documents the published-service provider directory and its profile integration dependency.
+Member 2's [Freelancer Discovery](06-MODULES/FREELANCER_DISCOVERY.md) documents the provider directory and its profile integration dependency; the marketplace backend is described in [Member 2 — Marketplace API](04-ARCHITECTURE/M2_MARKETPLACE_API.md).
 
 - **Project:** MIU Freelance Platform
 - **Requirements:** SRS v1.1, October 2026
-- **Current focus:** Phase 1
+- **Current focus:** Phase 2 — backend integration (Express, Prisma, Supabase PostgreSQL); Phase 1 screens are being connected to the API
 - **Currency:** EGP only
 - **Marketplace types:** Projects/proposals and services/orders
 - **Administrative structure:** Super Admin and five committees
