@@ -16,7 +16,7 @@ const notFound = () => new AppError(404, "NOT_FOUND", "Project not found.");
 
 // Business rules for client projects. The data layer and clock are injected so
 // every rule can be tested without PostgreSQL.
-function createProjectsService({ prisma, now = () => new Date() }) {
+function createProjectsService({ prisma, now = () => new Date(), commitments }) {
   function serialize(project, { includeOwner = false } = {}) {
     return {
       id: project.id,
@@ -74,6 +74,22 @@ function createProjectsService({ prisma, now = () => new Date() }) {
     meta: { page: number, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   });
 
+  async function changeStatus(user, id, { to, from }) {
+    if (!commitments) throw new Error("projects service needs a commitments dependency to close or cancel");
+    const project = await loadOwned(user, id);
+    if (project.status === to) return serialize(project, { includeOwner: true });
+    if (!from.includes(project.status)) {
+      throw new AppError(409, "INVALID_STATE", `A ${project.status.toLowerCase()} project cannot be changed this way.`);
+    }
+    if (await commitments.hasCommitment(id)) {
+      throw new AppError(409, "PROJECT_COMMITTED", "This project has an order and cannot be closed or cancelled here.");
+    }
+    const { count } = await prisma.project.updateMany({ where: { id, clientId: user.id, status: { in: from } }, data: { status: to } });
+    const current = await prisma.project.findUnique({ where: { id }, include: INCLUDE });
+    if (count === 0 && current.status !== to) throw new AppError(409, "CONFLICT", "The project changed. Reload and try again.");
+    return serialize(current, { includeOwner: true });
+  }
+
   return {
     // Narrow read API for other modules (e.g. proposals): they never query the
     // Project table themselves. Drafts are reported as missing.
@@ -93,6 +109,30 @@ function createProjectsService({ prisma, now = () => new Date() }) {
         select: { id: true, title: true, status: true },
       });
     },
+
+    // Full stored brief for the orders module (agreed-terms snapshot). Drafts are missing.
+    async getProjectForOrder(id) {
+      if (!UUID.test(id)) return null;
+      const project = await prisma.project.findUnique({ where: { id }, include: INCLUDE });
+      return project && project.status !== "DRAFT" ? project : null;
+    },
+
+    // Called by the orders module inside its own transaction (db is the transaction
+    // client) so project selection and order creation commit or fail together.
+    // Returns the number of rows changed: 0 means the project was no longer OPEN.
+    async selectForOrder(db, { projectId, clientId }) {
+      const { count } = await db.project.updateMany({
+        where: { id: projectId, clientId, status: "OPEN" },
+        data: { status: "SELECTED" },
+      });
+      return count;
+    },
+
+    // Close and cancel are refused for committed work (FR-C04): a project with an order
+    // is never silently closed or cancelled. Status-guarded writes make a concurrent
+    // acceptance and a close race resolve to exactly one winner.
+    closeProject: (user, id) => changeStatus(user, id, { to: "CLOSED", from: ["OPEN"] }),
+    cancelProject: (user, id) => changeStatus(user, id, { to: "CANCELLED", from: ["OPEN", "CLOSED"] }),
 
     async createDraft(user, body) {
       const input = parseProjectInput(body, { partial: true });
