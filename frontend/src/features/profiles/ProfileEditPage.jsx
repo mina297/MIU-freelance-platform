@@ -27,6 +27,7 @@ import {
 import { getProfileSetupDraft } from "./profileSetupDraft.js";
 import { getProfileWorkCategory } from "./profileWorkCategories.js";
 import { saveProfilePhoto } from "./utils/remotePortfolio.js";
+import { saveNotices } from "./utils/saveNotices.js";
 import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 export default function ProfileEditPage(props) {
@@ -351,9 +352,9 @@ function ProfileEditor({
     onCancel?.();
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!editing || status === "saving") return;
+  async function handleSubmit(event, { background = false } = {}) {
+    event?.preventDefault?.();
+    if (!background && (!editing || status === "saving")) return;
     const nextErrors = {
       ...validateEditForm(form, role, section),
       ...validateAdditionalFields?.(),
@@ -368,6 +369,9 @@ function ProfileEditor({
     setStatus("saving");
     setMessage(serverProfile ? "Saving…" : "");
     if (serverProfile && embedded) setEditing(false);
+    // The standalone editor leaves right away; a failure is reported by a toast.
+    const detached = Boolean(serverProfile && !embedded);
+    if (detached && !background) onSaved?.(resolvedId);
     try {
       async function persist(patch, identity) {
         const result = await saveServerProfile({
@@ -532,9 +536,17 @@ function ProfileEditor({
           ? "Profile saved to your account."
           : "Profile saved locally in this browser until site data is cleared.",
       );
-      onSaved?.(resolvedId);
+      if (!detached) onSaved?.(resolvedId);
+      else saveNotices.clear();
     } catch (error) {
       setStatus("error");
+      if (detached) {
+        saveNotices.fail(
+          error.message || "Could not save profile changes. Try again later.",
+          () => void handleSubmit(null, { background: true }),
+        );
+        return;
+      }
       if (serverProfile) {
         if (embedded) setEditing(true);
         setMessage(
@@ -899,9 +911,21 @@ function ProfileEditor({
           {message ? (
             <p
               className={`text-sm ${status === "error" ? "text-[var(--theme-danger-text,var(--color-danger))]" : "text-[var(--theme-success-text,var(--color-success))]"}`}
-              role="status"
+              role={status === "error" ? "alert" : "status"}
             >
               {t(message)}
+              {status === "error" && serverProfile && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="profile-text-action font-semibold underline"
+                    onClick={handleSubmit}
+                  >
+                    {t("Retry")}
+                  </button>
+                </>
+              )}
             </p>
           ) : null}
 
