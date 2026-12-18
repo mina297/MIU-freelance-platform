@@ -8,6 +8,65 @@ tags: [MIU, React, frontend]
 
 # MIU Freelance Platform — Frontend Architecture
 
+### Remote account/profile sources — Task 2 completion, 18 December 2026
+
+AuthProvider no longer imports localAuthStore, mock users, preview registration or
+local profile/preference reconstruction. It uses one serverSession source; shared
+pure validators live in auth/validation.js. Explicit demo sessions/Google creation
+are unavailable. A removal-only helper deletes legacy account/profile browser keys
+on mount without reading or migrating identities/credentials.
+
+Member5's active route wrappers now mount RemoteProfilePage and load real owner or
+published profiles through the backend. The text editor uses allowlisted fields,
+server ownership and optimistic versions; empty/error/loading states have no local
+fallback. Old standalone preview components and consuming modules are not silently
+rewired to fake production records. Non-integrated settings report unavailable.
+Recovery/security use securityApi with cookies, timeouts and safe errors; reset
+secrets exist only in component memory after removing the email URL fragment.
+See [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md) for remaining boundaries.
+
+### Server Login and session integration — 18 December 2026
+
+Part 11 update: AuthProvider.register now composes the unchanged registration API
+with server.login. Confirmed creation is followed by cookie-confirmed Login, then
+RegisterPage opens `/profile`. If Login fails after creation, confirmation data
+with `requiresSignIn` preserves the manual sign-in fallback without retrying account
+creation. Passwords are used only during submission and never persisted.
+
+Task 2 part 10 supersedes earlier local Login/session notes. `authApi.js` owns the
+same-origin JSON Login/current-user/Logout transport and projects safe account
+fields. `serverSession.js` owns the single session snapshot consumed by AuthProvider
+through `useSyncExternalStore`. It serializes cookie-changing requests, invalidates
+stale reads, confirms Login through current-user, and clears frontend access on
+unconfirmed checks or Logout. Retry after failed Logout revokes the cookie before
+restoration is allowed. No session token or password enters browser storage.
+
+Mount, route changes and tab focus/visibility recheck the server session. Protected
+routes show checking/error states; public routes stay accessible. Local account
+management is available only to explicitly selected previews, which revoke any
+server cookie before starting. Saved accounts cannot use demo recovery/password
+changes. Their minimal identity may create an empty frontend profile shell; profile
+edits and marketplace stores remain prototypes, not remote implementations.
+
+### Email registration API — 18 December 2026
+
+AuthProvider.register now delegates to feature-owned registrationApi.js, which
+reuses frontend input validation, adds server-compatible bounds and sends only the
+email registration allowlist to `/api/v1/auth/register`. It normalizes names/email,
+preserves passwords, handles typed errors and never falls back to browser accounts.
+Only server confirmation ID/email enter the returned success object. No new session
+or profile is created and an existing demo session is not overwritten.
+
+RegisterPage shows an accessible, focused confirmation on the existing route rather
+than navigating to an authenticated profile. Local demo storage/account directories,
+Google completion and profile stores retain their separate preview data.
+API registration uses the backend's current Egypt list, so local demo country edits
+do not alter it. Vite proxies same-origin `/api` calls to the development backend;
+production requires an equivalent deployment proxy. No secrets enter the frontend.
+Shared AuthForm accepts optional notice/maxLength props while preserving other flows.
+Login/session/Logout are integrated by part 10 above; recovery is unavailable for
+saved accounts until secure backend recovery exists.
+
 ### Student settings integration — 3 December 2026
 
 Student owner settings live within the existing profile route and shell, selected

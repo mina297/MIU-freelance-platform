@@ -7,6 +7,44 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+### Remote account/profile integration — 18 December 2026
+
+Active `/profile`, `/profile/edit`, `/students/:studentId` and `/clients/:clientId`
+now load backend profiles, without fixture/local-storage fallback. Own editing uses
+server ownership/version checks. Profiles start private and empty; publication is
+an explicit owner choice. Unknown/unpublished profile IDs are unavailable instead
+of showing sample identities. `/profile?settings=security` exposes current-password
+change and all-session sign-out. Account/professional/privacy settings open the
+remote editor; other former demo settings report unavailable until integrated.
+
+Forgot password stays on its route and displays generic acceptance. Reset password
+requires the email URL-fragment token, removes it from the URL, and asks only for
+new password/confirmation. Without a valid token it links to a new request. Success
+requires signing in with the new password; there is no email-only reset bypass.
+Google preview signup is disabled; legacy `method=google` opens the real email form.
+This supersedes earlier routed profile fixture/settings and mock-recovery notes.
+
+### Email registration confirmation — 18 December 2026
+
+Part 11 update, requested by the user: confirmed email sign-up now automatically
+signs in, confirms the cookie session and opens `/profile` for Student and Client.
+The confirmation and manual Sign in link below are now only the fallback when the
+account was saved but automatic sign-in could not finish. No new route is added.
+
+`/register?role=student` and `/register?role=client` now save through the Express
+Register API and show a confirmation on the same route. Email registration does
+not open `/profile` or start a session. The confirmation offers Sign in and Home.
+Login now authenticates through Express and confirms the cookie with `/users/me`.
+Student/client accounts open `/profile`; staff use an authorized return destination
+or role workspace. Refresh restores the server session. Protected pages wait for
+checks and fail closed with Retry on errors; public pages remain available.
+Logout revokes the backend session before reporting confirmed completion.
+Forgot/reset-password do not change saved accounts and report unavailable.
+No new route is introduced;
+existing public/protected route restrictions remain unchanged. Google preview
+completion retains its explicitly local session/profile behavior. This supersedes
+earlier notes that every registration automatically opens the participant profile.
+
 ### Integrated freelancer settings — 3 December 2026
 
 The student owner's Profile settings button now opens `?settings=account` inside

@@ -1,12 +1,78 @@
 const express = require("express");
+const { createRegistrationRouter } = require("./features/auth/registerRoute");
+const { createLoginRouter } = require("./features/auth/loginRoute");
+const { createSessionRouter } = require("./features/auth/sessionRoutes");
+const { createSecurityRouter } = require("./features/auth/securityRoutes");
+const { createProfileRouter } = require("./features/profiles/profileRoutes");
+const { createFileRouter } = require("./features/files/fileRoutes");
+const { createAuthLimits } = require("./features/auth/authLimits");
+const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
+const { trustedProxySetting } = require("./features/auth/trustedProxy");
 const routes = require("./routes");
-const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
+const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
-const app = express();
+function createApp({
+  getPrisma = () => require("./config/prisma"),
+  secureCookies = process.env.NODE_ENV === "production",
+  allowedOrigins = process.env.AUTH_ALLOWED_ORIGINS
+    ? process.env.AUTH_ALLOWED_ORIGINS.split(",").map(origin => origin.trim()).filter(Boolean)
+    : process.env.NODE_ENV === "production" ? [] : [
+      "http://localhost:5173", "http://127.0.0.1:5173",
+      "http://localhost:3099", "http://127.0.0.1:3099",
+    ],
+  loginLimit,
+  rateLimitStore,
+  rateLimitSecret = process.env.AUTH_RATE_LIMIT_SECRET,
+  trustedProxies = process.env.AUTH_TRUSTED_PROXIES,
+  mailer,
+  recoveryEvent,
+  readObject,
+} = {}) {
+  const app = express();
+  app.set("trust proxy", trustedProxySetting(trustedProxies));
+  const authLimits = createAuthLimits({ store: rateLimitStore ?? createPostgresRateLimitStore(getPrisma), secret: rateLimitSecret, loginLimit });
 
-app.use(express.json());
-app.use("/api/v1", routes);
-app.use(notFoundHandler);
-app.use(errorHandler);
+  app.get("/api/v1/health", (req, res) => {
+    res.status(200).json({
+      status: "ok",
+      message: "MIU backend is running",
+    });
+  });
 
-module.exports = app;
+  app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins, authLimits }));
+  app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, authLimits }));
+  app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
+  app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent, authLimits }));
+  app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
+  app.use("/api/v1", createFileRouter({ getPrisma, secureCookies, allowedOrigins, readObject }));
+
+  // Marketplace, finance and committee modules keep their own JSON parsing,
+  // 404 and error format; account routes above keep the stricter auth parsing.
+  const moduleApi = express.Router();
+  moduleApi.use(express.json());
+  moduleApi.use(routes);
+  moduleApi.use(notFoundHandler);
+  moduleApi.use(moduleErrorHandler);
+  app.use("/api/v1", moduleApi);
+
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    const knownErrors = {
+      "entity.parse.failed": [400, "Send a valid JSON object."],
+      "entity.too.large": [413, "The request body is too large."],
+      "encoding.unsupported": [415, "Use an uncompressed JSON request."],
+      "charset.unsupported": [415, "Use UTF-8 JSON."],
+    };
+    const known = Object.hasOwn(knownErrors, error.type) ? knownErrors[error.type] : undefined;
+    const [status, message] = known ||
+      [500, "Unable to complete the request. Try again later."];
+    // Never echo the parser body, database error, credentials or stack trace.
+    res.set("Cache-Control", "no-store");
+    res.status(status).json({ ok: false, errors: { form: message } });
+  });
+
+  return app;
+}
+
+module.exports = createApp();
+module.exports.createApp = createApp;

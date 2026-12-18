@@ -7,6 +7,71 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Authentication policy implementation — 18 December 2026
+
+Shared PostgreSQL rate-limit buckets now replace the earlier process-local IP
+limiter. Forgot's normalized-identifier cooldown returns generic 429 with Retry-After
+for known and unknown addresses. Login failures use a rolling email/IP budget plus
+an IP request budget; Register has its requested five/IP limit. Counter state is
+HMAC-pseudonymized and protected from browser database roles. The required shared
+secret is configured privately; restart the backend after updating.
+Remaining boundaries: shared NATs share IP quotas; actual production proxy topology,
+live browser/mobile acceptance and real inbox delivery are unverified. Durable mail
+dispatch remains separate. Frontend cooldowns reset on remount but server limits
+remain effective. See [the policy](../../AUTHENTICATION_SECURITY_POLICY.md).
+
+## Password reset audit follow-up — 18 December 2026
+
+The earlier multi-link and per-account throttling gaps are fixed: issuance consumes
+prior links atomically, enforces a persistent 60-second account cooldown, and has
+a database partial unique index. Fixed operational events now capture dispatch or
+provider failure without secrets; a synchronous database-initialization error is
+also caught. Frontend validation precedes fetch. Real PostgreSQL concurrency and
+full HTTP reset/Login acceptance now pass in an isolated disposable database.
+The runtime site remains on Supabase. See
+[the audit report](../../PASSWORD_RESET_SECURITY_AUDIT.md) for 74 backend, 17 database
+and 14 focused frontend test results. Live inbox/browser acceptance, durable mail
+dispatch, retention cleanup and distributed IP quotas remain explicit limitations.
+
+## Task 2 completion boundaries — 18 December 2026
+
+The [Task 2 handover](MEMBER1_BACKEND_TASK2.md) supersedes the previous recovery and
+local-profile limitations below. Account/profile routes now use Supabase-backed
+APIs without mock/browser fallback. Old account/profile browser keys are removed,
+not migrated. Recovery, current-password change and all-session sign-out are
+implemented. Resend configuration is present privately, but no real delivery test
+has been performed by the agent. The old running backend needed restart because
+its recovery route returned 404; new code and environment require a fresh process.
+
+Mail dispatch is initially in-process, not a durable outbox; distributed/account
+abuse controls and delivery operations are still production rollout work. Private
+file access is an owner-default interface, not a complete upload pipeline. Avatar,
+portfolio, notification/preference settings and shared profile history remain
+future integrations; former demo panels do not pretend to save remote data.
+Marketplace/help/finance demos and language/theme persistence were outside scope.
+See [Testing Strategy](../05-DEVELOPMENT/TESTING_STRATEGY.md) for actual checks.
+
+## Incremental server authentication — 18 December 2026
+
+Email Register, Login, session restoration and Logout now use Express with the
+configured Supabase database. Registration now automatically signs in and opens
+`/profile` after confirming the cookie session. If only creation succeeds, it shows
+a saved-account confirmation and manual Sign in link instead of retrying creation.
+Ordinary Login no longer accepts browser fixture accounts. Google completion stays
+an explicit preview and revokes the server cookie first. Secure recovery/password
+changes and administration of saved accounts remain unavailable. Profiles,
+portfolios and marketplace data still use prototype stores; server accounts are
+not automatically synchronized to local admin directories.
+
+The known footer-copy test below still fails in the full frontend suite; no footer
+source or assertion was changed by this authentication task. Focused authentication
+checks (38 tests), lint and build pass. The read-only Supabase connection passed
+with 0 users. A new HTTP/database integration check is unrun because the optional
+isolated `.env.test` is absent; running the website does not require that file or
+local PostgreSQL. No remote test records were created. Manual browser/mobile/
+keyboard acceptance is pending because both Computer Use runtimes failed to start
+with a missing kernel-assets path. No backend credentials are needed in the frontend.
+
 ## Public footer test mismatch — 26 November 2026
 
 The full automated run during the profile workspace update flags
