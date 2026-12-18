@@ -2,6 +2,7 @@ const express = require("express");
 const { createCasesService } = require("./cases.service");
 const { createAdminCasesRouter, createCommitteeCasesRouter } = require("./cases.routes");
 const { createFinanceRelated } = require("./finance.related");
+const { createMarketplaceRelated } = require("../moderation/marketplace.related");
 const { createRequireCommittee } = require("../../middleware/committee");
 const { createAuditWriter } = require("../audit/audit.service");
 
@@ -17,13 +18,14 @@ const lazyPrisma = new Proxy({}, {
 const service = createCasesService({
   prisma: lazyPrisma,
   audit: createAuditWriter(),
-  related: { FINANCE: createFinanceRelated(lazyPrisma) },
+  related: { FINANCE: createFinanceRelated(lazyPrisma), MARKETPLACE_OPERATIONS: createMarketplaceRelated(lazyPrisma) },
 });
 const requireCommittee = createRequireCommittee((userId) => lazyPrisma.committeeAccount.findUnique({ where: { userId } }));
 
 const router = express.Router();
 router.use(createAdminCasesRouter(service));
-// Finance only for now. Support and AI/Quality reuse createCommitteeCasesRouter with their own base.
+// Finance (M3) and Marketplace Operations (M2). Support and AI/Quality reuse createCommitteeCasesRouter with their own base.
 router.use(createCommitteeCasesRouter({ service, committee: "FINANCE", base: "/committee/finance/cases", requireCommittee }));
+router.use(createCommitteeCasesRouter({ service, committee: "MARKETPLACE_OPERATIONS", base: "/committee/marketplace/cases", requireCommittee }));
 
-module.exports = { router, service };
+module.exports = { router, service, requireCommittee };
