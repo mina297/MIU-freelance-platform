@@ -6,43 +6,13 @@ import LoadingState from "../../components/feedback/LoadingState.jsx";
 import { searchHelpContent } from "../../data/fixtures/help.js";
 import FaqAccordion from "./components/FaqAccordion.jsx";
 import { filterHelpArticles } from "./filterHelpArticles.js";
-import {
-  helpArticleEmptyKind,
-  helpCountedLabel,
-  helpTagLabel,
-} from "./helpCopy.js";
+import { helpArticleEmptyKind, helpCountedLabel, helpTagLabel } from "./helpCopy.js";
 import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
- * Help Center with search, FAQ accordion, and article links.
- * Expected route: `/help`
- *
- * Articles and categories come from GET /api/v1/help/articles for the
- * language selected in the language provider. That text is already
- * localized, so titles, summaries, and category labels are not passed
- * through t(). FAQ entries remain the Phase 1 fixtures and still use t().
- *
- * Loading, empty, error, and retry sentences come from the Help Center
- * dictionary. An empty API list, a search with no hits, and a category
- * with no hits use different sentences. The result count is a pluralized
- * dictionary sentence. Tag search includes the display label and leaves
- * the API token unchanged. The screen does not substitute fixture articles.
- *
- * @param {{
- *   onOpenArticle?: (slug: string) => void,
- *   onContactSupport?: () => void,
- *   requestState?: {
- *     status: "loading" | "ready" | "error",
- *     catalogue: import("./api/getHelpArticles.js").PublicHelpCatalogue | null,
- *     error: Error | null,
- *     retry: () => void,
- *   } | null,
- *   initialQuery?: string,
- *   initialCategory?: string,
- * }} props
- *   `requestState` replaces the live request. Tests use it to render a
- *   settled catalogue without a network call. The public page leaves it unset.
- *   `initialQuery` and `initialCategory` are the starting filters.
+ * Help Center (`/help`). Articles and categories come localized from
+ * GET /api/v1/help/articles, so they skip t(); FAQs are still Phase 1 fixtures.
+ * `requestState` replaces the live request (tests render a settled catalogue with it).
  */
 export default function HelpCenterPage({
   onOpenArticle,
@@ -53,63 +23,35 @@ export default function HelpCenterPage({
 }) {
   const { language, t } = useLanguage();
   const liveRequest = useHelpArticles();
-  // `error` stays on the request. Its message is English client text, so the
-  // dictionary sentence below is what the visitor reads.
   const { status, catalogue, retry } = requestState ?? liveRequest;
-
   const [query, setQuery] = useState(initialQuery);
-
-  // Category IDs are the same in both languages, so the selection survives a language change.
+  // Category ids are shared by both languages, so the selection survives a language switch.
   const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const ready = status === "ready" && Boolean(catalogue);
 
-  // Search the loaded catalogue only. searchHelpContent is for FAQs, not articles.
-  const articles = useMemo(() => {
-    if (status !== "ready" || !catalogue) {
-      return [];
-    }
+  const articles = useMemo(
+    () => (ready ? filterHelpArticles(catalogue.articles, query, activeCategory, (tag) => helpTagLabel(tag, t)) : []),
+    [ready, catalogue, query, activeCategory, t],
+  );
+  const faqs = useMemo(
+    () => searchHelpContent(query, t).faqs.filter((faq) => activeCategory === "all" || faq.categoryId === activeCategory),
+    [query, t, activeCategory],
+  );
 
-    // The label is searched beside the token. helpTagLabel does not rewrite tags.
-    return filterHelpArticles(
-      catalogue.articles,
-      query,
-      activeCategory,
-      (tag) => helpTagLabel(tag, t),
-    );
-  }, [catalogue, status, query, activeCategory, t]);
-
-  // FAQ search still translates fixture questions. Article text is not included.
-  const faqs = useMemo(() => {
-    const matches = searchHelpContent(query, t).faqs;
-
-    if (activeCategory === "all") {
-      return matches;
-    }
-
-    return matches.filter((faq) => faq.categoryId === activeCategory);
-  }, [query, t, activeCategory]);
-
-  const catalogueArticles = catalogue?.articles ?? [];
   const emptyKind =
     status === "ready" && articles.length === 0
-      ? helpArticleEmptyKind({
-          catalogueCount: catalogueArticles.length,
-          query,
-          categoryId: activeCategory,
-        })
+      ? helpArticleEmptyKind({ catalogueCount: catalogue?.articles?.length ?? 0, query, categoryId: activeCategory })
       : null;
+  const summaryQuery = query.trim();
+  const counts = {
+    articles: helpCountedLabel(language, "article", articles.length),
+    faqs: helpCountedLabel(language, "faq", faqs.length),
+  };
 
-  // A search miss can also have a category selected. Clearing both
-  // returns the visitor to the full loaded catalogue.
   function clearArticleFilters() {
     setQuery("");
     setActiveCategory("all");
   }
-
-  // A blank query is not a search. The phrases are pluralized, then placed
-  // in one dictionary sentence. Arabic phrases are a draft.
-  const summaryQuery = query.trim();
-  const articleLabel = helpCountedLabel(language, "article", articles.length);
-  const faqLabel = helpCountedLabel(language, "faq", faqs.length);
 
   return (
     <div className="w-full bg-surface-page">
@@ -141,8 +83,7 @@ export default function HelpCenterPage({
             onClick={() => setActiveCategory("all")}
             label={t("All")}
           />
-          {/* Chips follow the loaded catalogue, so the previous language's labels are not kept while a request is in flight. */}
-          {status === "ready" && catalogue
+          {ready
             ? catalogue.categories.map((category) => (
                 <CategoryChip
                   key={category.id}
@@ -174,7 +115,6 @@ export default function HelpCenterPage({
             </button>
           </div>
 
-          {/* Dictionary chrome. The client error text stays English, so it is not shown in place of this sentence. */}
           {status === "loading" ? (
             <LoadingState message={t("Loading help articles…")} />
           ) : null}
@@ -199,7 +139,7 @@ export default function HelpCenterPage({
                   ? t("No help articles are available.")
                   : emptyKind === "search"
                     ? t("No articles match “{query}”.", {
-                        query: query.trim(),
+                        query: summaryQuery,
                       })
                     : t("No articles in this category.")
               }
@@ -210,7 +150,7 @@ export default function HelpCenterPage({
             />
           ) : null}
 
-          {status === "ready" && catalogue && articles.length > 0 ? (
+          {ready && articles.length > 0 ? (
             <ul
               className="grid gap-4 sm:grid-cols-2"
               dir={catalogue.direction}
@@ -223,7 +163,6 @@ export default function HelpCenterPage({
                     className="flex h-full w-full flex-col rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-5 text-start shadow-[var(--shadow-panel)] hover:border-miu-red/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red"
                   >
                     <h3 className="text-base font-semibold text-miu-black">
-                      {/* A missing translation is null. Show the slug, not an English fixture title. */}
                       {article.title ?? article.slug}
                     </h3>
                     {article.summary ? (
@@ -252,15 +191,8 @@ export default function HelpCenterPage({
             dir={catalogue?.direction}
           >
             {summaryQuery
-              ? t("Showing {articles} and {faqs} for “{query}”.", {
-                  articles: articleLabel,
-                  faqs: faqLabel,
-                  query: summaryQuery,
-                })
-              : t("Showing {articles} and {faqs}.", {
-                  articles: articleLabel,
-                  faqs: faqLabel,
-                })}
+              ? t("Showing {articles} and {faqs} for “{query}”.", { ...counts, query: summaryQuery })
+              : t("Showing {articles} and {faqs}.", counts)}
           </p>
         ) : null}
       </div>
@@ -268,16 +200,6 @@ export default function HelpCenterPage({
   );
 }
 
-/**
- * Category filter chip.
- * `label` is the final visible text. API labels are already localized.
- *
- * @param {{
- *   label: string,
- *   active: boolean,
- *   onClick: () => void,
- * }} props
- */
 function CategoryChip({ label, active, onClick }) {
   return (
     <button

@@ -6,7 +6,8 @@ const test = require("node:test");
 const express = require("express");
 
 const app = require("../src/app");
-const { HELP_ARTICLE_IDS, HELP_ARTICLES, HELP_CATEGORIES } = require("../src/modules/help");
+const { HELP_ARTICLES, HELP_CATEGORIES } = require("../src/modules/help");
+const HELP_ARTICLE_IDS = HELP_ARTICLES.map((a) => a.id);
 const { createHelpService } = require("../src/modules/help/help.service");
 const { createHelpRouter } = require("../src/modules/help/help.routes");
 const { errorHandler, notFoundHandler } = require("../src/middleware/errorHandler");
