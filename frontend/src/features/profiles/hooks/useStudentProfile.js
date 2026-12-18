@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, useRef } from "react";
 import { PROFILE_LOAD_DELAY_MS } from "../constants.js";
 import { getStudentProfileById } from "../utils/getStudentProfile.js";
 import {
-  fetchStudentProfile,
+  fetchProfileResult,
+  getCachedProfile,
   isServerProfileId,
   serverProfileRevision,
   toStudentProfileData,
@@ -10,7 +11,8 @@ import {
 
 /** Loads a student profile from mock data, or from the backend for server accounts. */
 export function useStudentProfile(studentId, options = {}) {
-  const { simulateDelay = true, refreshKey = 0 } = options;
+  const { simulateDelay = true, refreshKey = 0, own = false } = options;
+  const lastRefresh = useRef(refreshKey);
   const [loadedId, setLoadedId] = useState(() =>
     simulateDelay ? null : studentId,
   );
@@ -19,10 +21,21 @@ export function useStudentProfile(studentId, options = {}) {
     serverProfileRevision.getSnapshot,
     serverProfileRevision.getSnapshot,
   );
-  const [remote, setRemote] = useState({ id: null, data: null });
+  const cachedResult = getCachedProfile(studentId, own);
+  const cached =
+    cachedResult?.profile?.role === "STUDENT" ? cachedResult : null;
+  const [remote, setRemote] = useState(() =>
+    cached
+      ? {
+          id: `${studentId}:${own}`,
+          status: "ready",
+          data: toStudentProfileData(cached.profile),
+        }
+      : { id: null, data: null },
+  );
 
-  const mock = getStudentProfileById(studentId);
-  const useServer = !mock && isServerProfileId(studentId);
+  const useServer = isServerProfileId(studentId);
+  const mock = useServer ? null : getStudentProfileById(studentId);
 
   useEffect(() => {
     if (!simulateDelay || useServer) {
@@ -45,27 +58,49 @@ export function useStudentProfile(studentId, options = {}) {
   useEffect(() => {
     if (!useServer) return undefined;
     let cancelled = false;
-    fetchStudentProfile(studentId)
-      .catch(() => null)
-      .then((profile) => {
-        if (cancelled) return;
-        setRemote({
-          id: studentId,
-          data:
-            profile && profile.role === "STUDENT"
-              ? toStudentProfileData(profile)
-              : null,
-        });
-      });
+    const force = lastRefresh.current !== refreshKey;
+    lastRefresh.current = refreshKey;
+    fetchProfileResult(studentId, own, { force }).then((result) => {
+      if (cancelled || result.cancelled) return;
+      const profile = result.profile;
+      setRemote((previous) =>
+        !result.ok &&
+        ![401, 403, 404].includes(result.status) &&
+        previous.id === `${studentId}:${own}` &&
+        previous.data
+          ? { ...previous, error: true }
+          : {
+              id: `${studentId}:${own}`,
+              status: result.ok
+                ? "ready"
+                : result.status === 404
+                  ? "not_found"
+                  : "error",
+              data:
+                profile && profile.role === "STUDENT"
+                  ? toStudentProfileData(profile)
+                  : null,
+            },
+      );
+    });
     return () => {
       cancelled = true;
     };
-  }, [studentId, useServer, refreshKey, savedRevision]);
+  }, [studentId, useServer, refreshKey, savedRevision, own]);
 
   if (useServer) {
-    if (remote.id !== studentId) return { status: "loading", data: null };
-    return remote.data
-      ? { status: "ready", data: remote.data }
+    if (remote.id !== `${studentId}:${own}`)
+      return cached
+        ? { status: "ready", data: toStudentProfileData(cached.profile) }
+        : { status: "loading", data: null };
+    if (remote.status === "error" && !cached)
+      return { status: "error", data: null };
+    return remote.data || cached
+      ? {
+          status: "ready",
+          data: cached ? toStudentProfileData(cached.profile) : remote.data,
+          error: remote.error,
+        }
       : { status: "not_found", data: null };
   }
 

@@ -14,6 +14,7 @@ import SafeImage from "./components/SafeImage.jsx";
 import { DEFAULT_CLIENT_PROFILE_ID } from "./constants.js";
 import { useClientProfile } from "./hooks/useClientProfile.js";
 import { formatEGP } from "./utils/formatCurrency.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /**
  * Client public profile with organization info and project history.
@@ -39,11 +40,21 @@ export default function ClientProfilePage({
 }) {
   const { t, locale } = useLanguage();
 
-  const { status, data } = useClientProfile(clientId, { simulateDelay });
   const auth = useContext(AuthContext);
+  const {
+    status,
+    data,
+    refresh,
+    error: refreshError,
+  } = useClientProfile(clientId, {
+    simulateDelay,
+    own:
+      viewerMode === "owner" && ownsProfile(auth?.session, clientId, "client"),
+  });
   const Content = useContext(ApplicationShellContext) ? "main" : "div";
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, clientId, "client");
+  useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
 
   if (status === "loading") {
     return (
@@ -53,6 +64,15 @@ export default function ClientProfilePage({
     );
   }
 
+  if (status === "error")
+    return (
+      <Content className="p-6">
+        <p role="alert">{t("Could not load your profile. Try again later.")}</p>
+        <button type="button" onClick={refresh}>
+          {t("Retry")}
+        </button>
+      </Content>
+    );
   if (status === "not_found" || !data) {
     return (
       <Content className="w-full bg-surface-page px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
@@ -72,6 +92,20 @@ export default function ClientProfilePage({
   return (
     <Content className="w-full bg-surface-page">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
+        {refreshError && (
+          <p role="alert" className="settings-error">
+            {t(
+              "Could not refresh your profile. Showing previously loaded data.",
+            )}{" "}
+            <button
+              type="button"
+              className="profile-text-action"
+              onClick={refresh}
+            >
+              {t("Retry")}
+            </button>
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ProfileBreadcrumb onBack={onBack} />
           {isOwner && onEditProfile ? (

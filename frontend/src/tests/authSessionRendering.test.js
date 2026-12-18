@@ -60,9 +60,19 @@ test("server sign-in UI, protected-route loading and provider actions use cookie
     assert.match(loading, /role="status"/);
     assert.match(loading, /Checking your session/);
     assert.doesNotMatch(loading, /Private contents/);
-    const publicElement = React.createElement(ProtectedRoute, { route: { access: "public" } }, "Public contents");
-    assert.match(render(publicElement, { session, sessionPhase: "loading" }), /Public contents/);
-    assert.match(render(publicElement, { session, sessionPhase: "error" }), /Public contents/);
+    const publicElement = React.createElement(
+      ProtectedRoute,
+      { route: { access: "public" } },
+      "Public contents",
+    );
+    assert.match(
+      render(publicElement, { session, sessionPhase: "loading" }),
+      /Public contents/,
+    );
+    assert.match(
+      render(publicElement, { session, sessionPhase: "error" }),
+      /Public contents/,
+    );
     assert.doesNotMatch(
       render(protectedElement, { session, sessionPhase: "error" }),
       /Private contents/,
@@ -118,11 +128,29 @@ test("server sign-in UI, protected-route loading and provider actions use cookie
       country: "Egypt",
     };
     try {
-      globalThis.fetch = async (path) => {
+      globalThis.fetch = async (path, options) => {
         calls.push(path);
+        if (path.endsWith("/profile")) {
+          assert.equal(options.method, "GET");
+          assert.equal(options.credentials, "same-origin");
+        }
         return new Response(
           JSON.stringify(
-            path.endsWith("/logout") ? { ok: true } : { ok: true, user: raw },
+            path.endsWith("/logout")
+              ? { ok: true }
+              : path.endsWith("/profile")
+                ? {
+                    ok: true,
+                    profile: {
+                      id: raw.id,
+                      role: raw.role,
+                      displayName: raw.displayName,
+                      version: 0,
+                      isPublic: false,
+                      data: {},
+                    },
+                  }
+                : { ok: true, user: raw },
           ),
           { status: 200 },
         );
@@ -132,7 +160,11 @@ test("server sign-in UI, protected-route loading and provider actions use cookie
           .user.role,
         "client",
       );
-      assert.deepEqual(calls, ["/api/v1/auth/login", "/api/v1/users/me"]);
+      assert.deepEqual(calls, [
+        "/api/v1/auth/login",
+        "/api/v1/users/me",
+        "/api/v1/users/me/profile",
+      ]);
       assert.equal((await captured.logout()).ok, true);
       assert.equal(calls.at(-1), "/api/v1/auth/logout");
     } finally {
