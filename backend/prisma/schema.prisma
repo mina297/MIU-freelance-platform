@@ -354,6 +354,8 @@ model AuditEvent {
 enum OrderStatus {
   AWAITING_PAYMENT
   IN_PROGRESS
+  DELIVERED
+  REVISION_REQUESTED
   COMPLETED
   CANCELLED
 }
@@ -369,35 +371,78 @@ enum OrderSource {
 }
 
 model Order {
-  id                   String          @id @default(uuid()) @db.Uuid
+  id                   String             @id @default(uuid()) @db.Uuid
   source               OrderSource
-  clientId             String          @db.Uuid
-  client               User            @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
-  studentId            String          @db.Uuid
-  student              User            @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
-  projectId            String?         @unique @db.Uuid
-  project              Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  proposalId           String?         @unique @db.Uuid
-  proposal             Proposal?       @relation(fields: [proposalId], references: [id], onDelete: Restrict)
-  serviceId            String?         @db.Uuid
-  service              Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  servicePackageId     String?         @db.Uuid
-  servicePackage       ServicePackage? @relation(fields: [servicePackageId], references: [id], onDelete: Restrict)
+  clientId             String             @db.Uuid
+  client               User               @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  studentId            String             @db.Uuid
+  student              User               @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  projectId            String?            @unique @db.Uuid
+  project              Project?           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  proposalId           String?            @unique @db.Uuid
+  proposal             Proposal?          @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  serviceId            String?            @db.Uuid
+  service              Service?           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  servicePackageId     String?            @db.Uuid
+  servicePackage       ServicePackage?    @relation(fields: [servicePackageId], references: [id], onDelete: Restrict)
   agreedAmountPiastres Int
   deliveryDays         Int
   terms                Json
   requestKey           String?
   requestFingerprint   String?
-  status               OrderStatus     @default(AWAITING_PAYMENT)
+  status               OrderStatus        @default(AWAITING_PAYMENT)
   payments             Payment[]
   escrow               EscrowRecord?
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
+  requirements         OrderRequirement[]
+  deliveries           Delivery[]
+  revisionRequests     RevisionRequest[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
   @@unique([clientId, requestKey])
   @@index([clientId, status])
   @@index([studentId, status])
   @@index([serviceId])
+}
+
+// Coordination notes added by the order's client. They never change the frozen terms.
+model OrderRequirement {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// One submission of work by the student. "number" counts deliveries per order (1, 2, ...)
+// and is unique, so two racing submissions can never share a number.
+model Delivery {
+  id              String           @id @default(uuid()) @db.Uuid
+  orderId         String           @db.Uuid
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  number          Int
+  message         String
+  createdAt       DateTime         @default(now())
+  revisionRequest RevisionRequest?
+
+  @@unique([orderId, number])
+}
+
+// The client's change request for one delivery. deliveryId is unique: a delivery can be
+// answered with at most one revision request.
+model RevisionRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  deliveryId String   @unique @db.Uuid
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  reason     String
+  createdAt  DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 enum PaymentStatus {
