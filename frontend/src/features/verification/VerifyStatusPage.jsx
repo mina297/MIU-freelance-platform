@@ -7,8 +7,8 @@ import Card from "../../components/ui/Card.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
 import LoadingState from "../../components/feedback/LoadingState.jsx";
 import { verificationApi } from "./verificationApi.js";
-import { DOCUMENT_LABEL, SHARED_WITH_APPLICANT, statusView } from "./verificationModel.js";
-import { PageHeading, SimulationNotice, StatusBadge, formatWhen } from "./VerificationParts.jsx";
+import { DOCUMENT_LABEL, SHARED_WITH_APPLICANT, statusView, formatWhen } from "./verificationModel.js";
+import { PageHeading, SimulationNotice, StatusBadge } from "./VerificationParts.jsx";
 import "./verification.css";
 
 const DASHBOARD = { student: "/student/dashboard", client: "/client/dashboard" };
@@ -39,15 +39,12 @@ export default function VerifyStatusPage({ api = verificationApi }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchStatus = useCallback(
-    async (signal, { quiet = false } = {}) => {
-      if (quiet) setRefreshing(true);
-      else setLoad({ phase: "loading" });
-      const result = await api.me({ signal });
+    (signal) => api.me({ signal }).then((result) => {
       if (signal?.aborted) return;
       setRefreshing(false);
       if (!result.ok) return setLoad({ phase: "error", failure: result });
       setLoad({ phase: "ready", me: result.data.data });
-    },
+    }),
     [api],
   );
 
@@ -85,7 +82,7 @@ export default function VerifyStatusPage({ api = verificationApi }) {
                 : "Check your connection and try again.",
             )}
             retryLabel={t("Try again")}
-            onRetry={() => void fetchStatus()}
+            onRetry={() => { setLoad({ phase: "loading" }); void fetchStatus(); }}
           />
         )}
 
@@ -117,7 +114,7 @@ export default function VerifyStatusPage({ api = verificationApi }) {
                     {t("Go to your dashboard")}
                   </Link>
                 )}
-                <Button variant="ghost" loading={refreshing} onClick={() => void fetchStatus(undefined, { quiet: true })}>
+                <Button variant="ghost" loading={refreshing} onClick={() => { setRefreshing(true); void fetchStatus(); }}>
                   {t("Refresh status")}
                 </Button>
               </div>

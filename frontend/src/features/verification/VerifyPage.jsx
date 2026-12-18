@@ -27,9 +27,7 @@ export default function VerifyPage({ api = verificationApi }) {
   const [failure, setFailure] = useState(null);
 
   const fetchStatus = useCallback(
-    async (signal) => {
-      setLoad({ phase: "loading" });
-      const result = await api.me({ signal });
+    (signal) => api.me({ signal }).then((result) => {
       if (signal?.aborted) return;
       if (!result.ok) return setLoad({ phase: "error", failure: result });
       const me = result.data.data;
@@ -39,7 +37,7 @@ export default function VerifyPage({ api = verificationApi }) {
         return;
       }
       setLoad({ phase: entry, me });
-    },
+    }),
     [api, navigate],
   );
 
@@ -48,6 +46,11 @@ export default function VerifyPage({ api = verificationApi }) {
     void fetchStatus(controller.signal);
     return () => controller.abort();
   }, [fetchStatus]);
+
+  function reloadStatus() {
+    setLoad({ phase: "loading" });
+    void fetchStatus();
+  }
 
   useEffect(() => {
     if (load.phase !== "loading") heading.current?.focus();
@@ -70,7 +73,7 @@ export default function VerifyPage({ api = verificationApi }) {
       return;
     }
     if (result.code === "ALREADY_VERIFIED" || result.code === "RESUBMISSION_NOT_REQUESTED") {
-      void fetchStatus();
+      reloadStatus();
       return;
     }
     setFailure(result);
@@ -105,7 +108,7 @@ export default function VerifyPage({ api = verificationApi }) {
                 : "Check your connection and try again.",
             )}
             retryLabel={t("Try again")}
-            onRetry={() => void fetchStatus()}
+            onRetry={reloadStatus}
           />
         )}
 
