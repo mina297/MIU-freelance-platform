@@ -17,6 +17,8 @@ function createProjectsRouter(service) {
   router.post("/projects", ...client, controller.create);
   router.patch("/projects/:id", ...client, controller.update);
   router.post("/projects/:id/publish", ...client, controller.publish);
+  router.post("/projects/:id/close", ...client, controller.close);
+  router.post("/projects/:id/cancel", ...client, controller.cancel);
 
   return router;
 }
