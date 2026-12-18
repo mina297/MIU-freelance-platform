@@ -5,6 +5,7 @@ const { ACCOUNT_FIELDS, toAccountSummary } = require("./accountSummary");
 // A valid-format, non-account hash keeps missing-user requests doing scrypt work.
 // It is not a credential and cannot grant access without an actual active user.
 const DUMMY_HASH = `scrypt$131072$8$1$${"00".repeat(16)}$${"00".repeat(64)}`;
+const VERIFIED_VERSION = Symbol("verifiedCredentialVersion");
 
 function invalidCredentials() {
   return {
@@ -21,14 +22,16 @@ async function loginUser(values, prisma) {
   const { email, password } = validation.data;
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { ...ACCOUNT_FIELDS, passwordHash: true },
+    select: { ...ACCOUNT_FIELDS, passwordHash: true, credentialVersion: true },
   });
   const correctPassword = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !correctPassword || user.accountStatus !== "ACTIVE") {
     return invalidCredentials();
   }
   // Verification state is preserved; login does not grant marketplace eligibility.
-  return { ok: true, user: toAccountSummary(user) };
+  const result = { ok: true, user: toAccountSummary(user) };
+  Object.defineProperty(result, VERIFIED_VERSION, { value: user.credentialVersion ?? 0 });
+  return result;
 }
 
-module.exports = { loginUser };
+module.exports = { loginUser, VERIFIED_VERSION };

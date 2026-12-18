@@ -48,11 +48,17 @@ model User {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   sessions           Session[]
+  credentialVersion  Int                @default(0)
+  lastResetRequestedAt DateTime?
+  passwordResets     PasswordReset[]
+  profile            Profile?
+  files              PrivateFile[]
 }
 
 model Session {
   id         String    @id @default(uuid()) @db.Uuid
   userId     String    @db.Uuid
+  credentialVersion Int @default(0)
   tokenHash  String    @unique
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
@@ -62,4 +68,51 @@ model Session {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model PasswordReset {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique
+  credentialVersion Int
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  reason    String   @default("ACCOUNT_OWNER_REQUEST")
+  outcome   String   @default("SUCCESS")
+  targetId  String   @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([targetId, createdAt])
+}
+
+model Profile {
+  userId    String   @id @db.Uuid
+  data      Json     @default("{}")
+  version   Int      @default(0)
+  isPublic  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PrivateFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  objectKey String   @unique
+  purpose   String
+  filename  String
+  mediaType String
+  size      Int
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([ownerId])
 }

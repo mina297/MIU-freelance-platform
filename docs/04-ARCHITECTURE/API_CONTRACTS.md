@@ -16,10 +16,53 @@ tags: [MIU, API, backend]
 
 ### Implemented email registration
 
+Task 2 completion update (18 December): email registration is connected to React.
+The frontend composes Register and Login, confirms the cookie and opens `/profile`.
+Register HTTP itself remains creation-only. Recovery, security, profile and file
+endpoints below supersede the earlier proposed/absent integration notes.
+
+### Implemented recovery, account security, profiles and private-file interface
+
+All paths below start with `/api/v1`. Authenticated routes derive identity only
+from the HttpOnly session cookie; caller IDs/roles are not accepted in mutation
+bodies. Mutations use the existing JSON/origin/transport guards. Errors are safe
+`{ok:false,errors:{...}}`, no-store. Passwords follow the existing 8–128 character
+letter-and-number policy with matching confirmation.
+
+| Method/path | Input | Result/access |
+| --- | --- | --- |
+| `POST /auth/forgot-password` | `{email}` | Generic 200 regardless of account existence. 503 if mail config is absent; 400 invalid input; 429 limited. No token/account returned. |
+| `POST /auth/reset-password` | `{token,password,confirmPassword}` | 200 after single-use, unexpired token consumption; invalid/used/expired tokens return 400. Revokes all sessions/reset links; clears cookie. |
+| `POST /users/me/password` | `{currentPassword,password,confirmPassword}` | Active authenticated owner only; verifies current password, invalidates all sessions/reset links and clears cookie. |
+| `GET /users/me/sessions` | None | Own unrevoked/unexpired/non-idle sessions, dates/IDs only, max 100; no token/hash/IP. |
+| `POST /users/me/sessions/revoke` | `{}` | Signs out all own sessions, invalidates reset links and increments credential version. |
+| `GET /users/me/profile` | None | Own Student/Client profile: `{id,displayName,role,verified,data,version,isPublic}`. Default empty data/private/version 0. |
+| `POST /users/me/profile` | `{version,isPublic,data}` | Replaces editable data only for own Student/Client account; stale version 409; publication requires explicit boolean. Successful writes audit atomically. |
+| `GET /profiles/:id` | UUID path | Published active Student/Client only, otherwise 404. Excludes email, contact/security settings and private version/publication metadata. |
+| `GET /files/:id/download` | UUID path | Active owner by default; missing/foreign/deleted 404. Proxies audited attachment bytes with no-store, nosniff and sandbox; no bucket/key/provider URL returned. |
+
+Editable profile data: headline ≤120, shortBio ≤500, about ≤5000, location ≤120,
+organizationName/fieldOfStudy ≤150, yearLabel ≤80, availability ≤100; skills and
+languages up to 30 non-empty strings ≤80; links up to five credential-free HTTPS
+URLs ≤500; rateEGP null or 0–1,000,000 with at most two decimals. IDs, names, emails,
+account/verification states and credentials cannot be changed through this API.
+No anonymous browser grants on the database tables are introduced.
+
+Recovery email tokens use a URL fragment on the trusted configured APP_ORIGIN;
+issuance has a persistent 60-second cooldown per account, shared across processes
+and IPs, in addition to 5 Forgot requests/IP/15 minutes. Cooldown responses remain
+generic 200 and issue no new link. Every newly issued link invalidates older ones.
+The frontend removes the token fragment on load and never puts it into browser storage. Mail dispatch
+is in-process after the generic response; production durability/monitoring remain
+pending. See [email setup](../05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md) and
+[Task 2 boundaries](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+
+### Email registration request and response
+
 `POST /api/v1/auth/register` is implemented for Task 2 part 4. Public health
 `GET /api/v1/health`, Login, current-user and Logout below also exist.
-Other endpoints remain proposed.
-Registration is not yet connected to React and does not authenticate the user.
+Endpoints not explicitly implemented remain proposed.
+Registration is connected to React; creation alone does not authenticate the user.
 
 Content-Type: `application/json`; uncompressed UTF-8 body, maximum 16 KiB.
 Example fictional client input:

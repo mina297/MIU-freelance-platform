@@ -2,6 +2,9 @@ const express = require("express");
 const { createRegistrationRouter } = require("./features/auth/registerRoute");
 const { createLoginRouter } = require("./features/auth/loginRoute");
 const { createSessionRouter } = require("./features/auth/sessionRoutes");
+const { createSecurityRouter } = require("./features/auth/securityRoutes");
+const { createProfileRouter } = require("./features/profiles/profileRoutes");
+const { createFileRouter } = require("./features/files/fileRoutes");
 
 function createApp({
   getPrisma = () => require("./config/prisma"),
@@ -13,6 +16,9 @@ function createApp({
       "http://localhost:3099", "http://127.0.0.1:3099",
     ],
   loginLimit,
+  mailer,
+  recoveryEvent,
+  readObject,
 } = {}) {
   const app = express();
 
@@ -26,6 +32,9 @@ function createApp({
   app.use("/api/v1/auth", createRegistrationRouter({ getPrisma, allowedOrigins }));
   app.use("/api/v1/auth", createLoginRouter({ getPrisma, secureCookies, allowedOrigins, loginLimit }));
   app.use("/api/v1", createSessionRouter({ getPrisma, secureCookies, allowedOrigins }));
+  app.use("/api/v1", createSecurityRouter({ getPrisma, secureCookies, allowedOrigins, mailer, recoveryEvent }));
+  app.use("/api/v1", createProfileRouter({ getPrisma, secureCookies, allowedOrigins }));
+  app.use("/api/v1", createFileRouter({ getPrisma, secureCookies, allowedOrigins, readObject }));
 
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
