@@ -199,6 +199,20 @@ listing moderation, settings validation/audit updates and viewport overflow.
 
 ## 1. Purpose
 
+18 December immediate-feedback follow-up: `profileResponsiveness.test.js` covers
+deferred responses, shared read deduplication, freshness and stale refresh,
+authorization invalidation, bounded/session-scoped cache state, committed-write
+versus stale-read races, immediate action/rollback/retry, latest intent,
+unmount cleanup, preloading, serialized independent switches and owner-only
+profile previews separated from confirmed writes. SSR checks verify prepared
+student/client pages and editors render original content without a loading
+replacement and retain original settings cards. The focused 55-test run passed;
+the final editor refresh change passed 12 relevant checks. Auth/registration
+fixtures now explicitly expect the protected post-confirmation prefetch GET.
+Lint/build passed. Browser clicks under throttling, offline transitions, mobile
+and assistive-technology checks remain separate and unverified. The full-suite
+footer/Google-copy failures are documented in the Task 5 handover.
+
 Ensure that frontend workflows are usable, consistent, responsive, and aligned with SRS v1.1.
 
 Production backend and integration testing will be expanded during later development.

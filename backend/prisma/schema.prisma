@@ -66,6 +66,7 @@ model User {
   passwordHistory      PasswordHistory[]
   profile              Profile?
   files                PrivateFile[]
+  portfolioItems       PortfolioItem[]
 }
 
 model Session {
@@ -127,8 +128,29 @@ model PrivateFile {
   deletedAt DateTime?
   createdAt DateTime  @default(now())
   owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  portfolioItem PortfolioItem?
 
   @@index([ownerId])
+}
+
+// Student portfolio entries. The image lives in the private bucket through PrivateFile;
+// visitors only reach it while the owner's profile is published (see features/profiles).
+model PortfolioItem {
+  id          String       @id @default(uuid()) @db.Uuid
+  ownerId     String       @db.Uuid
+  fileId      String?      @unique @db.Uuid
+  title       String
+  category    String       @default("Other")
+  summary     String       @default("")
+  monthLabel  String?
+  tools       String[]
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  file        PrivateFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
 }
 
 model AuthRateLimit {
