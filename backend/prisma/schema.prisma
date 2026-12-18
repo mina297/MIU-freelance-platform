@@ -67,6 +67,7 @@ model User {
   profile              Profile?
   files                PrivateFile[]
   portfolioItems       PortfolioItem[]
+  verificationCases    VerificationCase[]
 }
 
 model Session {
@@ -638,4 +639,37 @@ model ReviewCaseEvent {
   createdAt  DateTime    @default(now())
 
   @@index([caseId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Identity verification (Member 1). One row per submission attempt, so the history of
+// attempts is kept. Evidence is a simulated descriptor only (no image bytes, no real
+// biometric data) until privacy and provider decisions are approved. The migration adds
+// a partial unique index so a user can never hold two active (PENDING/ESCALATED) cases.
+// Review, assignment and escalation reuse ReviewCase (subjectType "VerificationCase").
+// ---------------------------------------------------------------------------
+
+enum VerificationDocumentType {
+  MIU_STUDENT_ID
+  GOVERNMENT_ID
+}
+
+model VerificationCase {
+  id                String                   @id @default(uuid()) @db.Uuid
+  userId            String                   @db.Uuid
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  attempt           Int
+  documentType      VerificationDocumentType
+  status            VerificationStatus       @default(PENDING)
+  consentVersion    String
+  consentAcceptedAt DateTime
+  evidence          Json
+  reviewerId        String?                  @db.Uuid
+  decisionReason    String?
+  reviewedAt        DateTime?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([userId, attempt])
+  @@index([userId, createdAt])
 }

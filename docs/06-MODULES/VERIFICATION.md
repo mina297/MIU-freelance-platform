@@ -2,11 +2,18 @@
 ---
 title: Identity Verification Module
 type: module
-status: planned
+status: backend partially implemented (simulated)
 tags: [MIU, verification, identity]
 ---
 
 # Identity Verification Module
+
+> **Phase 2 status.** The backend for submission, attempt history, committee review,
+> escalation and the BR-06 eligibility helper is implemented with **simulated evidence
+> only**; the frontend screens `/verify`, `/verify/pending` and `/committee/verification`
+> are still placeholders. See
+> [Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md). Real capture,
+> recognition, liveness and provider integration remain planned.
 
 ## 1. Purpose
 

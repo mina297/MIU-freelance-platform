@@ -67,6 +67,9 @@ import PrivacyPage from "../features/public/PrivacyPage.jsx";
 import LoadingDemoPage from "../features/public/LoadingDemoPage.jsx";
 import ErrorDemoPage from "../features/public/ErrorDemoPage.jsx";
 import CheckoutPage from "../features/checkout/CheckoutPage.jsx";
+import VerifyPage from "../features/verification/VerifyPage.jsx";
+import VerifyStatusPage from "../features/verification/VerifyStatusPage.jsx";
+import CommitteeVerificationPage from "../features/verification/CommitteeVerificationPage.jsx";
 import ClientPaymentsDashboard from "../features/dashboards/ClientPaymentsDashboard.jsx";
 
 const layouts = {
@@ -114,6 +117,9 @@ const featurePages = {
   "/profile/setup": <ProfileSetupPage />,
   "/SuperAdmin": <SuperAdminDashboard />,
   "/admin": <SuperAdminDashboard />,
+  "/verify/pending": <VerifyStatusPage />,
+  "/verify": <VerifyPage />,
+  "/committee/verification": <CommitteeVerificationPage />,
   "/Checkout": <CheckoutPage />,
   "/checkout/:orderId": <CheckoutPage />,
   "/client/payments/overview": <ClientPaymentsDashboard />,
