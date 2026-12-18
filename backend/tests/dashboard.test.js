@@ -32,6 +32,7 @@ function fakePrisma() {
       { clientId: client.id, studentId: student.id, status: "HELD", amountPiastres: 220000 },
       { clientId: otherClient.id, studentId: uuid(9), status: "HELD", amountPiastres: 1000 },
     ],
+    reviewCase: [{ status: "OPEN" }, { status: "ESCALATED" }, { status: "ESCALATED" }],
     committeeAccount: [{ committee: "FINANCE" }, { committee: "FINANCE" }, { committee: "VERIFICATION" }],
     auditEvent: [
       { id: uuid(7), actorId: admin.id, action: "committee_account.created", targetType: "CommitteeAccount", targetId: uuid(6), outcome: "SUCCESS", updatedAt: new Date(2026, 1, 1), createdAt: new Date(2026, 1, 1) },
@@ -81,6 +82,7 @@ function fakePrisma() {
     proposal: api("proposal"),
     service: api("service"),
     committeeAccount: api("committeeAccount"),
+    reviewCase: api("reviewCase"),
     paymentTransaction: api("paymentTransaction"),
     escrowRecord: api("escrowRecord"),
     auditEvent: { ...auditApi, count: async () => data.auditEvent.length, findMany: async ({ take }) => [...data.auditEvent].sort((a, b) => b.createdAt - a.createdAt).slice(0, take) },
@@ -136,6 +138,9 @@ describe("dashboard summaries", () => {
     assert.equal(result.committeeAccounts.byCommittee.FINANCE, 2);
     assert.equal(result.committeeAccounts.byCommittee.AI_QUALITY, 0);
     assert.equal(result.audit.total, 1);
+    assert.equal(result.cases.total, 3);
+    assert.equal(result.cases.byStatus.ESCALATED, 2);
+    assert.equal(result.cases.byStatus.RESOLVED, 0);
     assert.equal(result.audit.recent[0].action, "committee_account.created");
     assert.deepEqual(result.pending, ["orders"]);
     assert.equal(result.finance.completedTransactions, 2);
