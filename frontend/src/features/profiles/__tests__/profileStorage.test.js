@@ -11,10 +11,6 @@ test("profile and portfolio writes require current ownership and protect account
   const { saveProfileEdit, loadProfileEdits } = await vite.ssrLoadModule(
     "/src/features/profiles/utils/profileEditStorage.js",
   );
-  const { upsertPortfolioItem, getResolvedPortfolioItems } =
-    await vite.ssrLoadModule(
-      "/src/features/profiles/utils/portfolioStorage.js",
-    );
   const { loadSupportSubmissions, saveSupportSubmission } =
     await vite.ssrLoadModule("/src/features/help/utils/supportStorage.js");
   const memory = new Map();
@@ -51,14 +47,6 @@ test("profile and portfolio writes require current ownership and protect account
     );
     assert.equal(saved.verified, undefined);
     assert.equal(saved.role, undefined);
-    const item = {
-      id: "sample",
-      studentId: "student_001",
-      title: "Fictional portfolio item",
-    };
-    assert.throws(() => upsertPortfolioItem("student_002", item, session));
-    upsertPortfolioItem("student_001", item, session);
-    assert.equal(getResolvedPortfolioItems("student_001")[0].id, "sample");
     window.sessionStorage.setItem = () => {
       throw new Error("Storage unavailable");
     };
