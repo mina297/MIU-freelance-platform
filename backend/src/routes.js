@@ -20,8 +20,6 @@ router.use(require("./modules/admin"));
 router.use(require("./modules/payments"));
 router.use(require("./modules/cases").router);
 
-// Public static Help Center list. The catalogue barrel stays free of Express.
-// GET /articles on this router is GET /api/v1/help/articles.
-router.use("/help", require("./modules/help/help.routes").createHelpRouter());
+router.use(require("./modules/help").router);
 
 module.exports = router;
