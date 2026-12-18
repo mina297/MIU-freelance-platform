@@ -432,6 +432,15 @@ Do not generate backend services from this document unless explicitly assigned a
 
 ## Related Documents
 
+### Phase 2 Task 6 implemented communication APIs
+
+Participant messages/private attachments/read cursors and owner-only
+notifications/unread/preferences are implemented under `/api/v1`. See the
+[Task 6 contract](../07-HANDOVER/MEMBER1_BACKEND_TASK6.md#api-contract)
+for methods, raw-upload headers, idempotency, pagination and errors. These do
+not grant committee/admin conversation access or amend frozen order terms.
+Email/reminders and external AI/translation remain unavailable.
+
 ### Phase 2 Task 5 profile additions — 18 December 2026
 
 `DELETE /api/v1/users/me/portfolio/:id/image` is student-owner-only and

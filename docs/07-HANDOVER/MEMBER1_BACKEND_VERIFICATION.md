@@ -41,7 +41,7 @@ router.post("/...", requireAuth, requireVerified, handler);   // as route middle
 
 ## Environments without the migration
 
-If the `VerificationCase` table does not exist (the migration has not been applied, as on Supabase today), every `/verification/*`, `/committee/verification/*` and `/admin/verification/*` route answers **503** `FEATURE_UNAVAILABLE`, "Identity verification is not available in this environment yet.", with no table or SQL details. Authorization still runs first. All other routes are unaffected. Verified against the real application and sessions on a database with every migration except this one: `/health`, `/projects` and `/users/me` returned 200.
+If the `VerificationCase` table does not exist, every `/verification/*`, `/committee/verification/*` and `/admin/verification/*` route answers **503** `FEATURE_UNAVAILABLE`, "Identity verification is not available in this environment yet.", with no table or SQL details. Authorization still runs first. All other routes are unaffected. This fallback was tested on a database with every migration except verification. Supabase now has this migration, as recorded below.
 
 ## Provider interface (mock now, external later)
 
@@ -64,7 +64,30 @@ When the team approves a method, add it as an explicit field set by that method,
 
 ## Data and migration
 
-`backend/prisma/migrations/20261218220000_add_verification_cases/migration.sql` adds `VerificationCase`, the `VerificationDocumentType` enum, the partial unique index `VerificationCase_one_active_per_user`, an `attempt >= 1` check and the same row-level-security lockdown as every other table. `schema.prisma` cannot express the partial index, so a future `prisma migrate dev` must keep it. **The migration was applied only to the isolated local test database. It has not been applied to Supabase.** Applying it there needs an explicit decision from the team.
+`backend/prisma/migrations/20261218220000_add_verification_cases/migration.sql` adds `VerificationCase`, the `VerificationDocumentType` enum, the partial unique index `VerificationCase_one_active_per_user`, an `attempt >= 1` check and the same row-level-security lockdown as every other table. `schema.prisma` cannot express the partial index, so a future `prisma migrate dev` must keep it. **Applied to the isolated local test database and, after the user's authorization, to the shared Supabase database on 18 December 2026.**
+
+### Shared Supabase activation — 18 December 2026
+
+The user authorized the next activation step after local browser acceptance.
+Read-only preflight confirmed verification was the only local pending migration,
+all matching applied checksums were unchanged, no migration was failed, the
+verification table/type were absent and the required review/account schema was
+present. Two finance migrations already applied on Supabase but absent from this
+checkout were preserved. A second guarded preflight checked the same conditions
+immediately before `prisma migrate deploy --config prisma7.config.ts` on the
+configured session connection. Only `20261218220000_add_verification_cases` was
+applied successfully; no reset, seed, user-status change or `.env` edit occurred.
+
+Post-deploy read-only checks confirmed the completed migration record, all four
+indexes, RLS enabled and no SELECT access for `anon`/`authenticated`. The actual
+verification service successfully read an active applicant's status from
+Supabase and returned `simulated: true`; no applicant identifiers were logged.
+The running backend health returned 200 and anonymous `/verification/me` returned
+401. No verification submissions, decisions or test accounts were created on
+Supabase. The previous signed-in browser journey remains the local-test result;
+an authenticated hosted-database browser submission was not performed here.
+Existing error screens can retry or reload to request the now-available status.
+This activates the simulated workflow, not a biometric provider or BR-06 wiring.
 
 ## Screens — implemented simulated workflow
 
@@ -163,5 +186,5 @@ change, page/CSS redesign, commit or push was performed.
 - BR-06 enforcement — Member 2's routes.
 - Applicant notification of an outcome — Member 1's later notifications task; the applicant sees the result on `/verification/me`.
 - Retry limits, evidence retention and provider choice — team decisions (OD-19, OD-20).
-- Applying the migration to Supabase. Signed-in local browser checks are separate
-  from deployment verification on that environment.
+- An authenticated browser submission against Supabase was not exercised; the
+  deployed schema and service read were verified without mutating account data.

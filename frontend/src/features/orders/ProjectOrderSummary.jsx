@@ -4,12 +4,13 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { getOrderById, getProjectById } from "../marketplace/selectors.js";
 import { orderStore } from "./orderStore.js";
+import { orderStatusLabels } from "./orderListModel.js";
 import OrderCollaboration from "./OrderCollaboration.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { studentName } from "../proposals/clientProposalModel.js";
 import "../projects/project-create.css";
 
-export default function ProjectOrderSummary() {
+export default function ProjectOrderSummary({ serverOrder = null }) {
   const { t, locale } = useLanguage();
 
   const { orderId } = useParams();
@@ -23,7 +24,7 @@ export default function ProjectOrderSummary() {
   useEffect(() => {
     heading.current?.focus();
   }, [orderId]);
-  const order = getOrderById(orderId);
+  const order = serverOrder ?? getOrderById(orderId);
   const authorized =
     order?.sourceType === "project" &&
     ((session.user.role === "client" && order.clientId === session.user.id) ||
@@ -49,7 +50,7 @@ export default function ProjectOrderSummary() {
         </div>
       </main>
     );
-  const project = getProjectById(order.sourceId);
+  const project = order.projectTerms ?? getProjectById(order.sourceId);
   return (
     <main className="project-create">
       <section className="project-create__hero">
@@ -71,16 +72,16 @@ export default function ProjectOrderSummary() {
       <div className="project-create__container project-create__project-list">
         <section className="project-create__panel project-create__brief">
           <p className="project-create__eyebrow">
-            {t("SIMULATED ORDER HANDOFF")}
+            {t(order.remote ? "Project order" : "SIMULATED ORDER HANDOFF")}
           </p>
           <h2>
             {order.status === "awaiting_payment"
-              ? t("Awaiting payment — demo")
-              : order.status.replaceAll("_", " ")}
+              ? t(order.remote ? "Awaiting payment" : "Awaiting payment — demo")
+              : order.remote ? t(orderStatusLabels[order.status] ?? "Status unavailable") : order.status.replaceAll("_", " ")}
           </h2>
           <p className="project-create__prose">
             {t(
-              "This is a fictional order summary. It does not process payments, fund escrow, or start delivery work. Use the workspace below for notes, messages and delivery review. Checkout remains separate.",
+              order.remote ? "This summary shows the saved order terms. Messages and attachments are private to the order participants. Checkout remains separate." : "This is a fictional order summary. It does not process payments, fund escrow, or start delivery work. Use the workspace below for notes, messages and delivery review. Checkout remains separate.",
             )}
           </p>
           <dl className="project-create__facts">

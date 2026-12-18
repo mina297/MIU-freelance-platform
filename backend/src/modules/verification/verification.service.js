@@ -16,7 +16,7 @@ const conflict = () => new AppError(409, "CONFLICT", "The case changed. Reload a
 // change, its ReviewCase history row, the user's status and the audit event commit in one
 // transaction. Evidence is a simulated descriptor only: no image or biometric data is
 // accepted, stored or returned, and every response says it is simulated.
-function createVerificationService({ prisma, audit, cases, provider = createMockProvider() }) {
+function createVerificationService({ prisma, audit, cases, provider = createMockProvider(), notifications = null }) {
   const present = (c) => ({
     attempt: c.attempt,
     status: c.status,
@@ -79,7 +79,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
   }
 
   // Shared by reviewer and Super Admin decisions. Runs inside the caller's transaction.
-  async function applyDecision(tx, { actor, reviewCase, vc, outcome, reason, final }) {
+  async function applyDecision(tx, { actor, reviewCase, vc, outcome, reason, final, notify }) {
     const escalating = outcome === "ESCALATED";
     const fromReview = final ? "ESCALATED" : "ASSIGNED";
     const guard = final ? { id: reviewCase.id, status: "ESCALATED" } : { id: reviewCase.id, status: "ASSIGNED", assigneeId: actor.id };
@@ -97,6 +97,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
     const action = escalating ? "escalated" : final ? "final_decision" : "resolved";
     await tx.reviewCaseEvent.create({ data: { caseId: reviewCase.id, actorId: actor.id, action, fromStatus: fromReview, toStatus: escalating ? "ESCALATED" : "RESOLVED", reason: `${outcome}: ${reason}` } });
     await audit.record(tx, { actorId: actor.id, action: `verification.${escalating ? "escalated" : "decided"}`, targetType: SUBJECT, targetId: vc.id, reason: `${outcome}: ${reason}` });
+    if (notify) await notify(tx, { userId: vc.userId, kind: "VERIFICATION_UPDATED", eventKey: `verification:${vc.id}:${outcome}` });
   }
 
   async function loadVerificationCase(db, reviewCase) {
@@ -209,13 +210,14 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
     // Assigned reviewer: approve, reject, request resubmission, or escalate.
     async decide(user, id, body) {
       const { outcome, reason } = parseDecision(body, { allowed: REVIEWER_OUTCOMES });
+      const notify = notifications ? await notifications.prepare(prisma) : null;
       return prisma.$transaction(async (tx) => {
         const reviewCase = await cases.loadAssigned(tx, user, COMMITTEE, id);
         const vc = await loadVerificationCase(tx, reviewCase);
         const done = outcome === "ESCALATED" ? reviewCase.status === "ESCALATED" : reviewCase.status === "RESOLVED" && reviewCase.outcome === outcome;
         if (done && vc.status === outcome) return { data: { id: reviewCase.id, status: vc.status, attempt: vc.attempt } };
         if (reviewCase.status !== "ASSIGNED" || vc.status !== "PENDING") throw new AppError(409, "INVALID_STATE", "Only an assigned, pending case can be decided.");
-        await applyDecision(tx, { actor: user, reviewCase, vc, outcome, reason, final: false });
+        await applyDecision(tx, { actor: user, reviewCase, vc, outcome, reason, final: false, notify });
         return { data: { id: reviewCase.id, status: outcome, attempt: vc.attempt } };
       });
     },
@@ -224,13 +226,14 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
     async adminDecide(actor, id, body) {
       const { outcome, reason } = parseDecision(body, { allowed: DECISION_OUTCOMES });
       if (!UUID.test(id)) throw notFound();
+      const notify = notifications ? await notifications.prepare(prisma) : null;
       return prisma.$transaction(async (tx) => {
         const reviewCase = await tx.reviewCase.findUnique({ where: { id } });
         if (!reviewCase || reviewCase.committee !== COMMITTEE) throw notFound();
         const vc = await loadVerificationCase(tx, reviewCase);
         if (reviewCase.status === "RESOLVED" && reviewCase.decidedById === actor.id && vc.status === outcome) return { data: { id: reviewCase.id, status: vc.status, attempt: vc.attempt } };
         if (reviewCase.status !== "ESCALATED" || vc.status !== "ESCALATED") throw new AppError(409, "INVALID_STATE", "Only escalated cases need a Super Admin decision.");
-        await applyDecision(tx, { actor, reviewCase, vc, outcome, reason, final: true });
+        await applyDecision(tx, { actor, reviewCase, vc, outcome, reason, final: true, notify });
         return { data: { id: reviewCase.id, status: outcome, attempt: vc.attempt } };
       });
     },

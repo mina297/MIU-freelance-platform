@@ -6,6 +6,7 @@ import chatbot from "./chatbotMessages.js";
 import profileSetup from "./profileSetupMessages.js";
 import freelancerSettings from "./freelancerSettingsMessages.js";
 import verification from "./verificationMessages.js";
+import communication from "./communicationMessages.js";
 // Draft Modern Standard Arabic interface wording; team approval pending.
 export const ar = {
   "Demo session controls": "أدوات الجلسة التجريبية",
@@ -66,6 +67,7 @@ export const ar = {
   ...profileSetup,
   ...freelancerSettings,
   ...verification,
+  ...communication,
   Language: "اللغة",
   "Select language": "اختر اللغة",
   Appearance: "المظهر",
