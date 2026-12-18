@@ -1,5 +1,112 @@
 // Draft interface feedback; stored model messages remain unchanged.
 export default {
+  "Sending…": "جارٍ الإرسال…",
+  "Resetting…": "جارٍ إعادة تعيين كلمة المرور…",
+  "Signing in…": "جارٍ تسجيل الدخول…",
+  "Creating account…": "جارٍ إنشاء الحساب…",
+  "Try again in {value0} seconds.": "حاول مرة أخرى بعد {value0} ثانية.",
+  Retry: "إعادة المحاولة",
+  "Request a secure password reset link by email.":
+    "اطلب رابطًا آمنًا لاسترجاع كلمة المرور عبر البريد الإلكتروني.",
+  "Use your email reset link within 15 minutes. Each link works once.":
+    "استخدم رابط البريد خلال ١٥ دقيقة. يعمل الرابط مرة واحدة فقط.",
+  "Password recovery email is not configured yet. Please contact support.":
+    "خدمة بريد استرجاع كلمة المرور غير مفعّلة بعد. تواصل مع الدعم.",
+  "If an active account matches this email, a reset link will be sent. Check your inbox and spam folder.":
+    "إذا كان هناك حساب نشط بهذا البريد، فسيُرسل رابط الاسترجاع. راجع الوارد والبريد غير المرغوب فيه.",
+  "This reset link is invalid or expired. Request a new one.":
+    "رابط الاسترجاع غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.",
+  "Password updated. Sign in with your new password.":
+    "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
+  "Current password is incorrect or the account is unavailable.":
+    "كلمة المرور الحالية غير صحيحة أو الحساب غير متاح.",
+  "Choose a password you have not used among your last 5 passwords.":
+    "اختر كلمة مرور لم تستخدمها ضمن آخر 5 كلمات مرور.",
+  "Profile saved to your account.": "تم حفظ الملف الشخصي في حسابك.",
+  "Publish my profile so visitors can see it":
+    "انشر ملفي الشخصي ليراه الزوار",
+  "Could not load your profile. Try again later.":
+    "تعذّر تحميل ملفك الشخصي. حاول لاحقًا.",
+  "Could not save profile changes. Try again later.":
+    "تعذّر حفظ تغييرات الملف الشخصي. حاول لاحقًا.",
+  "Links must start with https://.": "يجب أن تبدأ الروابط بـ https://.",
+  "Account security changed. Sign in and try again.":
+    "تغيّرت إعدادات أمان الحساب. سجّل الدخول وحاول مرة أخرى.",
+  "Changing your password signs out all sessions.":
+    "تغيير كلمة المرور يسجّل الخروج من جميع الجلسات.",
+  "Active sessions": "الجلسات النشطة",
+  "Check active sessions": "عرض الجلسات النشطة",
+  "Sign out all sessions": "تسجيل الخروج من جميع الجلسات",
+  "All sessions signed out. Sign in again.":
+    "تم تسجيل الخروج من جميع الجلسات. سجّل الدخول مجددًا.",
+  "Account security": "أمان الحساب",
+  "This account operation is not available yet.":
+    "هذه العملية على الحساب غير متاحة بعد.",
+  "Loading profile…": "جارٍ تحميل الملف الشخصي…",
+  "Profile unavailable": "الملف الشخصي غير متاح",
+  "This profile is private or unavailable.":
+    "هذا الملف الشخصي خاص أو غير متاح.",
+  "Your profile is saved on the server. Only published profiles are visible to visitors.":
+    "يُحفظ ملفك الشخصي على الخادم. تظهر الملفات المنشورة فقط للزوار.",
+  "Profile changed elsewhere. Reload before saving.":
+    "تغيّر الملف الشخصي في مكان آخر. أعد تحميله قبل الحفظ.",
+  "Publish my profile": "نشر ملفي الشخصي",
+  "Your profile is published.": "ملفك الشخصي منشور.",
+  "Your profile is private.": "ملفك الشخصي خاص.",
+  "No profile details yet.": "لم تُضف تفاصيل للملف الشخصي بعد.",
+  "These profile settings are not available yet.":
+    "إعدادات الملف الشخصي هذه غير متاحة بعد.",
+  "HTTPS links, one per line": "روابط HTTPS، كل رابط في سطر",
+  "Skills, separated by commas": "المهارات، مفصولة بفواصل",
+  "Languages, separated by commas": "اللغات، مفصولة بفواصل",
+  "Hourly rate (EGP)": "سعر الساعة بالجنيه المصري",
+  "Too many attempts. Try again later.": "محاولات كثيرة. حاول مرة أخرى لاحقًا.",
+  "We could not confirm the change. Check your connection before trying again.":
+    "تعذّر تأكيد التغيير. تحقق من الاتصال قبل المحاولة مجددًا.",
+  "Unable to complete the request. Try again later.":
+    "تعذّر إكمال الطلب. حاول مرة أخرى لاحقًا.",
+  "Sign in with your saved account. Your session uses a protected cookie.":
+    "سجّل الدخول بحسابك المحفوظ. تستخدم جلستك ملف ارتباط محميًا.",
+  "Enter your password (up to 128 characters).":
+    "أدخل كلمة المرور (حتى ١٢٨ حرفًا).",
+  "Email or password is incorrect, or the account is unavailable.":
+    "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو الحساب غير متاح.",
+  "Too many sign-in attempts. Please try again later.":
+    "محاولات تسجيل الدخول كثيرة. حاول مرة أخرى لاحقًا.",
+  "Sign-in is unavailable. Please try again.":
+    "تسجيل الدخول غير متاح حاليًا. حاول مرة أخرى.",
+  "We could not check your session. Try again.":
+    "تعذّر التحقق من جلستك. حاول مرة أخرى.",
+  "We could not confirm sign-out. Please try again.":
+    "تعذّر تأكيد تسجيل الخروج. حاول مرة أخرى.",
+  "Your sign-in could not be confirmed. Please try again.":
+    "تعذّر تأكيد تسجيل دخولك. حاول مرة أخرى.",
+  "Account security changes for saved accounts are not available yet.":
+    "تغييرات أمان الحسابات المحفوظة غير متاحة بعد.",
+  "Checking your session…": "جارٍ التحقق من جلستك…",
+  "Sign in to continue.": "سجّل الدخول للمتابعة.",
+  "Automatic sign-in could not be completed. Your account is already saved.":
+    "تعذّر تسجيل الدخول تلقائيًا. حسابك محفوظ بالفعل.",
+  "Email registration saves your account on the server. Use test details only.":
+    "يحفظ التسجيل بالبريد الإلكتروني حسابك على الخادم. استخدم بيانات اختبار فقط.",
+  "Account created": "تم إنشاء الحساب",
+  "Back to home": "العودة للرئيسية",
+  "Your account has been saved.": "تم حفظ حسابك.",
+  "Sign-in for saved accounts is not available yet.":
+    "تسجيل الدخول للحسابات المحفوظة غير متاح بعد.",
+  "We could not confirm registration. Check your connection before trying again.":
+    "تعذّر تأكيد التسجيل. تحقق من اتصالك قبل المحاولة مرة أخرى.",
+  "Registration is unavailable. Please try again later.":
+    "التسجيل غير متاح حاليًا. حاول مرة أخرى لاحقًا.",
+  "Enter a name of up to 100 characters.": "أدخل اسمًا لا يزيد عن ١٠٠ حرف.",
+  "Use 8–128 characters, including a letter and a number.":
+    "استخدم من ٨ إلى ١٢٨ حرفًا، تشمل حرفًا ورقمًا.",
+  "8–128 characters, including a letter and a number.":
+    "من ٨ إلى ١٢٨ حرفًا، تشمل حرفًا ورقمًا.",
+  "Choose whether to subscribe to emails.":
+    "حدد ما إذا كنت ترغب في الاشتراك في رسائل البريد الإلكتروني.",
+  "Required to create an account. Policy content is a preview.":
+    "مطلوب لإنشاء الحساب. محتوى السياسات معروض للمعاينة.",
   "A fictional external client requested another identity review. Government ID evidence is represented by a placeholder; no identity documents are stored.":
     "طلب عميل خارجي افتراضي مراجعة هوية أخرى. تُعرض أدلة الهوية الحكومية كعنصر مؤقت؛ لا تُحفظ مستندات هوية.",
   "Add at least one complete package.": "أضف باقة كاملة واحدة على الأقل.",

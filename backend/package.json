@@ -8,7 +8,7 @@
     "db:check": "node scripts/check-database.js",
     "db:seed": "prisma db seed",
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
+    "dev": "node --watch src/server.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "test:db:setup": "node scripts/setup-test-database.js",
     "test:db": "node scripts/run-database-tests.js"

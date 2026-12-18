@@ -1,5 +1,13 @@
 # Freelancer settings — Phase 1 frontend
 
+18 December 2026 update: the user explicitly requested remote-only accounts and
+related profiles. Active profile routes now use the remote editor and backend
+password/session security panel; the older browser-backed implementation below
+remains an isolated preview/reference. Its account/profile keys are removed on
+AuthProvider mount and are not migrated. Notifications, payments, preferences and
+management panels are unavailable in the remote profile until their APIs exist.
+See [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+
 ## Scope and integration
 
 The student owner's existing Profile settings action replaces the profile's tabs
