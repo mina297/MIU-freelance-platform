@@ -16,7 +16,9 @@ const paged = (data, total, { page, pageSize }) => ({
 // Sandbox checkout, transaction history, earnings and escrow status. Data access, the
 // provider and the orders contract (M2) are injected, so every rule is testable
 // without PostgreSQL. Nothing here moves real money.
-function createPaymentsService({ prisma, provider, orders }) {
+// `cases` is optional: when given, an event that conflicts with a finished payment opens a
+// Finance case for human review instead of vanishing silently.
+function createPaymentsService({ prisma, provider, orders, cases }) {
   const serializePayment = (p) => ({
     id: p.id,
     orderId: p.orderId,
@@ -40,7 +42,20 @@ function createPaymentsService({ prisma, provider, orders }) {
       if (recorded.count === 0) return "duplicate";
 
       const { count } = await tx.payment.updateMany({ where: { id: paymentId, status: "PENDING" }, data: { status: outcome, failureCode } });
-      if (count === 0) return "ignored"; // already final: a late or conflicting event changes nothing
+      if (count === 0) {
+        // Already final: a late or conflicting event changes nothing, but a person should look at it.
+        if (cases) {
+          const current = await tx.payment.findUnique({ where: { id: paymentId } });
+          await cases.open(tx, {
+            committee: "FINANCE",
+            subjectType: "Payment",
+            subjectId: paymentId,
+            summary: `Provider event ${eventType} arrived after the payment was already ${current.status}.`,
+            dedupeKey: `provider-event:${eventId}`,
+          });
+        }
+        return "ignored";
+      }
 
       const payment = await tx.payment.findUnique({ where: { id: paymentId } });
       const order = await orders.getForPayment(tx, payment.orderId);
