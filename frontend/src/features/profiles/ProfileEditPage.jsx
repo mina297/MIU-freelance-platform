@@ -1,5 +1,5 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { ownsProfile } from "./utils/profileOwnership.js";
 import {
@@ -15,10 +15,23 @@ import SettingsEditButton from "./components/SettingsEditButton.jsx";
 import { getProfileEdit, saveProfileEdit } from "./utils/profileEditStorage.js";
 import { resolveExternalLink } from "./utils/safeExternalUrl.js";
 import { getRegistrationProfile } from "./registrationProfiles.js";
+import {
+  fetchProfileResult,
+  getCachedProfile,
+  isServerProfileId,
+  saveServerProfile,
+  toServerData,
+  toViewProfile,
+  serverProfileRevision,
+} from "./utils/remoteStudentProfile.js";
 import { getProfileSetupDraft } from "./profileSetupDraft.js";
 import { getProfileWorkCategory } from "./profileWorkCategories.js";
+import { saveProfilePhoto } from "./utils/remotePortfolio.js";
+import { saveNotices } from "./utils/saveNotices.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 export default function ProfileEditPage(props) {
+  useProfileRobots(false, !props.embedded);
   const { t } = useLanguage();
 
   const { session } = useAuth();
@@ -30,6 +43,15 @@ export default function ProfileEditPage(props) {
         {t("Only the active profile owner can edit this profile.")}
       </p>
     );
+  if (isServerProfileId(profileId))
+    return (
+      <ServerProfileEditor
+        {...props}
+        profileId={profileId}
+        role={role}
+        session={session}
+      />
+    );
   return (
     <ProfileEditor
       {...props}
@@ -38,6 +60,79 @@ export default function ProfileEditPage(props) {
       role={role}
       session={session}
     />
+  );
+}
+
+/** Loads the signed-in account's profile from the backend before editing. */
+function ServerProfileEditor(props) {
+  const { t } = useLanguage();
+  const [state, setState] = useState(() => {
+    const cached = getCachedProfile(props.profileId, true);
+    return cached
+      ? { status: "ready", profile: cached.profile }
+      : { status: "loading", profile: null };
+  });
+  const [attempt, setAttempt] = useState(0);
+  const revision = useSyncExternalStore(
+    serverProfileRevision.subscribe,
+    serverProfileRevision.getSnapshot,
+    serverProfileRevision.getSnapshot,
+  );
+  useEffect(() => {
+    let cancelled = false;
+    fetchProfileResult(props.profileId, true, { force: attempt > 0 }).then(
+      (result) => {
+        if (!cancelled && !result.cancelled)
+          setState((previous) =>
+            result.ok
+              ? { status: "ready", profile: result.profile }
+              : previous.profile && ![401, 403, 404].includes(result.status)
+                ? { ...previous, refreshError: true }
+                : { status: "error", profile: null },
+          );
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [props.profileId, attempt, revision]);
+  if (state.status === "loading")
+    return <p role="status">{t("Loading profile…")}</p>;
+  if (state.status === "error")
+    return (
+      <section>
+        <p role="alert">{t("Could not load your profile. Try again later.")}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setState({ status: "loading", profile: null });
+            setAttempt((n) => n + 1);
+          }}
+        >
+          {t("Retry")}
+        </button>
+      </section>
+    );
+  return (
+    <>
+      {state.refreshError && (
+        <p role="alert" className="settings-error">
+          {t("Could not refresh your profile. Showing previously loaded data.")}{" "}
+          <button
+            type="button"
+            className="profile-text-action"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            {t("Retry")}
+          </button>
+        </p>
+      )}
+      <ProfileEditor
+        {...props}
+        key={`${props.profileId}:${props.role}`}
+        serverProfile={state.profile}
+      />
+    </>
   );
 }
 
@@ -159,8 +254,11 @@ function ProfileEditor({
   validateAdditionalFields,
   saveOverride,
   accountEmail,
+  serverProfile,
+  serverDataPatch,
 }) {
   const { t } = useLanguage();
+  const { refreshSession } = useAuth();
 
   const resolvedId =
     profileId ||
@@ -169,16 +267,17 @@ function ProfileEditor({
       : DEFAULT_STUDENT_PROFILE_ID);
 
   const baseProfile = useMemo(() => {
+    if (serverProfile) return toViewProfile(serverProfile);
     const list = role === "client" ? clientProfiles : studentProfiles;
     return (
       list.find((p) => p.id === resolvedId) ??
       getRegistrationProfile(resolvedId, role)
     );
-  }, [role, resolvedId]);
+  }, [role, resolvedId, serverProfile]);
 
   const initial = useMemo(() => {
     if (!baseProfile) return null;
-    const overrides = getProfileEdit(resolvedId);
+    const overrides = serverProfile ? null : getProfileEdit(resolvedId);
     const profile = { ...baseProfile, ...(overrides ?? {}) };
     const workCategory =
       role === "student"
@@ -190,15 +289,34 @@ function ProfileEditor({
         overrides?.headline ??
         (baseProfile.headline || workCategory?.label || ""),
     });
-  }, [baseProfile, resolvedId, role, session]);
+  }, [baseProfile, resolvedId, role, session, serverProfile]);
 
   const [form, setForm] = useState(initial);
   const [savedForm, setSavedForm] = useState(initial);
   const [photoPreview, setPhotoPreview] = useState(initial?.profileImage || "");
+  const [photoChange, setPhotoChange] = useState(null);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
   const [editing, setEditing] = useState(!embedded);
   const [message, setMessage] = useState("");
+  const [savedServerMeta, setServerMeta] = useState(
+    serverProfile
+      ? {
+          version: serverProfile.version,
+          isPublic: serverProfile.isPublic,
+          data: serverProfile.data ?? {},
+        }
+      : null,
+  );
+  const serverMeta =
+    serverProfile &&
+    (!savedServerMeta || serverProfile.version > savedServerMeta.version)
+      ? {
+          version: serverProfile.version,
+          isPublic: serverProfile.isPublic,
+          data: serverProfile.data ?? {},
+        }
+      : savedServerMeta;
 
   if (!baseProfile || !form) {
     return (
@@ -227,15 +345,16 @@ function ProfileEditor({
     if (embedded) setEditing(false);
     setForm(savedForm);
     setPhotoPreview(savedForm.profileImage || "");
+    setPhotoChange(null);
     setErrors({});
     setStatus("idle");
     setMessage("");
     onCancel?.();
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    if (!editing) return;
+  async function handleSubmit(event, { background = false } = {}) {
+    event?.preventDefault?.();
+    if (!background && (!editing || status === "saving")) return;
     const nextErrors = {
       ...validateEditForm(form, role, section),
       ...validateAdditionalFields?.(),
@@ -248,7 +367,47 @@ function ProfileEditor({
     }
 
     setStatus("saving");
+    setMessage(serverProfile ? "Saving…" : "");
+    if (serverProfile && embedded) setEditing(false);
+    // The standalone editor leaves right away; a failure is reported by a toast.
+    const detached = Boolean(serverProfile && !embedded);
+    if (detached && !background) onSaved?.(resolvedId);
     try {
+      async function persist(patch, identity) {
+        const result = await saveServerProfile({
+          version: serverMeta.version,
+          isPublic: serverMeta.isPublic,
+          data: toServerData(
+            serverDataPatch
+              ? serverDataPatch(serverMeta.data)
+              : serverMeta.data,
+            patch,
+          ),
+          identity,
+          optimistic: true,
+        });
+        if (!result.ok)
+          throw new Error(
+            Object.values(result.errors ?? {}).join(" ") ||
+              "Could not save profile changes. Try again later.",
+          );
+        const fresh = result.profile;
+        setServerMeta({
+          version: fresh.version,
+          isPublic: fresh.isPublic,
+          data: fresh.data,
+        });
+        if (identity) void refreshSession?.();
+        if (photoChange) {
+          const uploaded = await saveProfilePhoto(photoChange.file);
+          if (!uploaded.ok)
+            throw new Error(
+              "Could not save profile photo. Your other changes were saved. Retry the photo.",
+            );
+          setPhotoChange(null);
+          serverProfileRevision.bump();
+        }
+      }
       const skills = form.skillsText
         .split(",")
         .map((s) => s.trim())
@@ -327,8 +486,15 @@ function ProfileEditor({
           profileImage: photoPreview,
           profileImageAlt: `Profile photo of ${displayName}`,
         };
-        if (saveOverride) saveOverride(accountPatch);
-        else saveProfileEdit(resolvedId, accountPatch, session);
+        if (serverProfile) {
+          await persist(accountPatch, {
+            firstName: form.firstName.trim(),
+            lastName: form.lastName.trim(),
+          });
+          saveOverride?.(accountPatch);
+        } else if (saveOverride) saveOverride(accountPatch);
+        else if (!serverProfile)
+          saveProfileEdit(resolvedId, accountPatch, session);
       } else {
         if (role === "student") {
           patch.experience = form.experience.trim();
@@ -346,17 +512,48 @@ function ProfileEditor({
           ])
             delete patch[key];
         }
-        saveProfileEdit(resolvedId, patch, session);
+        if (serverProfile) {
+          await persist(
+            patch,
+            section === "professional"
+              ? undefined
+              : {
+                  firstName: form.displayName.trim().split(/\s+/)[0],
+                  lastName: form.displayName
+                    .trim()
+                    .split(/\s+/)
+                    .slice(1)
+                    .join(" "),
+                },
+          );
+        } else saveProfileEdit(resolvedId, patch, session);
       }
       setSavedForm({ ...form, profileImage: photoPreview });
       setStatus("success");
       if (embedded) setEditing(false);
       setMessage(
-        "Profile saved locally in this browser until site data is cleared.",
+        serverProfile
+          ? "Profile saved to your account."
+          : "Profile saved locally in this browser until site data is cleared.",
       );
-      onSaved?.(resolvedId);
-    } catch {
+      if (!detached) onSaved?.(resolvedId);
+      else saveNotices.clear();
+    } catch (error) {
       setStatus("error");
+      if (detached) {
+        saveNotices.fail(
+          error.message || "Could not save profile changes. Try again later.",
+          () => void handleSubmit(null, { background: true }),
+        );
+        return;
+      }
+      if (serverProfile) {
+        if (embedded) setEditing(true);
+        setMessage(
+          error.message || "Could not save profile changes. Try again later.",
+        );
+        return;
+      }
       setMessage(
         "Could not save profile changes. Browser storage may be full or unavailable. Your changes are still here; try a smaller image or retry.",
       );
@@ -405,7 +602,11 @@ function ProfileEditor({
         {!embedded && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--theme-accent,var(--color-miu-red))]">
-              {t("Simulated Phase 1 workflow")}
+              {t(
+                serverProfile
+                  ? "Your profile is saved on the server."
+                  : "Simulated Phase 1 workflow",
+              )}
             </p>
             <h1 className="mt-1 text-2xl font-bold text-miu-black">
               {t("Edit profile")}
@@ -424,7 +625,9 @@ function ProfileEditor({
           {embedded && section !== "account" && !editing && (
             <SettingsEditButton
               label="Professional Profile"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                if (status !== "saving") setEditing(true);
+              }}
             />
           )}
           {section !== "professional" && (
@@ -442,7 +645,7 @@ function ProfileEditor({
                     <div className="account-photo-picker__details">
                       <span>{accountEmail}</span>
                       <span className="settings-account-demo">
-                        {t("Demo Mode")}
+                        {t(serverProfile ? "Saved account" : "Demo Mode")}
                       </span>
                     </div>
                   </>
@@ -454,7 +657,9 @@ function ProfileEditor({
                 ) : (
                   <SettingsEditButton
                     label="Account Information"
-                    onClick={() => setEditing(true)}
+                    onClick={() => {
+                      if (status !== "saving") setEditing(true);
+                    }}
                   />
                 )
               }
@@ -465,11 +670,15 @@ function ProfileEditor({
                 `${form.firstName?.[0] ?? ""}${form.lastName?.[0] ?? ""}`.toUpperCase() ||
                 "?"
               }
-              hint="PNG or JPG · max 2 MB · preview only"
+              hint={
+                serverProfile
+                  ? "PNG, JPG or WebP · max 2 MB"
+                  : "PNG or JPG · max 2 MB · preview only"
+              }
               accept={
                 embedded && section === "account"
                   ? "image/png,image/jpeg"
-                  : "image/*"
+                  : "image/png,image/jpeg,image/webp"
               }
               maxFiles={1}
               maxBytes={2_000_000}
@@ -489,6 +698,7 @@ function ProfileEditor({
               onChange={(files) => {
                 const next = files[0]?.previewUrl || "";
                 setPhotoPreview(next);
+                setPhotoChange({ file: files[0]?.file ?? null });
                 updateField("profileImage", next);
                 setErrors((prev) => {
                   const copy = { ...prev };
@@ -501,7 +711,7 @@ function ProfileEditor({
 
           <fieldset
             className={embedded ? "settings-edit-fields" : "contents"}
-            disabled={!editing}
+            disabled={!editing || status === "saving"}
           >
             {section === "account" ? (
               <div className="settings-grid settings-account-fields">
@@ -701,12 +911,40 @@ function ProfileEditor({
           {message ? (
             <p
               className={`text-sm ${status === "error" ? "text-[var(--theme-danger-text,var(--color-danger))]" : "text-[var(--theme-success-text,var(--color-success))]"}`}
-              role="status"
+              role={status === "error" ? "alert" : "status"}
             >
               {t(message)}
+              {status === "error" && serverProfile && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="profile-text-action font-semibold underline"
+                    onClick={handleSubmit}
+                  >
+                    {t("Retry")}
+                  </button>
+                </>
+              )}
             </p>
           ) : null}
 
+          {serverProfile && section !== "account" && (
+            <label className="flex items-center gap-2 text-sm text-miu-black">
+              <input
+                type="checkbox"
+                checked={serverMeta.isPublic}
+                disabled={!editing || status === "saving"}
+                onChange={(event) =>
+                  setServerMeta((current) => ({
+                    ...current,
+                    isPublic: event.target.checked,
+                  }))
+                }
+              />
+              {t("Publish my profile so visitors can see it")}
+            </label>
+          )}
           {editing && !(embedded && section === "account") && formActions}
         </form>
       </div>

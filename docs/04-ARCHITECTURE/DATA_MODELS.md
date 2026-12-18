@@ -8,6 +8,62 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+Settings restoration follow-up: `Profile.data.settings` privately stores the
+original account fields (`username`, `phone`, `country`, `city`, optional
+`dateOfBirth`), original workspace preferences and boolean visibility choices.
+Each section/key/type is validated; account email/role/status cannot be written
+through these fields. Public serializers omit `settings`, and apply public
+rate/availability/contact-link visibility. This uses the existing JSON column;
+no migration is required. Original frontend cards and fields are retained.
+
+Phase 2 Task 5 addition (18 December): `Profile.data.preferences` stores validated
+`language` (`en`, `ar`) and `appearance` (`light`, `dark`, `system`) for the owner;
+public profile serializers omit it. `PrivateFile.purpose = PROFILE_PHOTO` identifies
+account images stored in the private bucket. Replacement/removal marks prior
+photo records deleted under the owner row lock. No schema migration is needed.
+See [Task 5](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md).
+
+Authentication policy addition (18 December): AuthRateLimit stores `key` (HMAC
+digest primary key), bounded JSON `events` (request/failure/pending timestamps and
+random non-credential IDs), and indexed `expiresAt`. No user FK is intentional:
+unknown addresses must have indistinguishable cooldowns. No raw email, IP,
+password, session or reset token is stored in the bucket. PostgreSQL transactions
+and row locks serialize updates; expiry uses the database clock and opportunistic
+cleanup. RLS/browser grants are restricted by migration
+`20261218040000_auth_rate_limits`. See
+[the policy](../../AUTHENTICATION_SECURITY_POLICY.md).
+
+### Remote account security and profile records — 18 December 2026
+
+Recovery-audit addition: User.lastResetRequestedAt is a nullable private timestamp
+used for an atomic 60-second issuance cooldown. The SQL partial unique index
+`PasswordReset_one_unused_per_user` enforces one record with usedAt null per user;
+issuance consumes prior unused records in the same transaction. The partial index
+is maintained explicitly by migration `20261218030000_reset_request_protection`.
+It is not an ordinary Prisma @@unique across all historical reset records.
+
+This supersedes active account/profile browser persistence below. User and Session
+add integer credentialVersion (default 0). Password changes, resets and all-session
+sign-out increment the user version; session resolution compares both versions.
+Private versions are never returned as account summary fields.
+
+- PasswordReset: UUID, userId, unique SHA-256 tokenHash, credentialVersion, expiresAt,
+  usedAt, createdAt. Raw 32-byte random secrets are email-only; reset lifetime 15 min.
+- AuditEvent: UUID, nullable actorId, controlled action/reason/outcome, targetId and
+  createdAt. The internal writer appends server-derived metadata only, with no
+  arbitrary request payload, passwords, reset links or document contents.
+- Profile: userId primary key, allowlisted data JSON, optimistic version, isPublic
+  default false, updatedAt. Public lookups require active Student/Client and explicit
+  publication. Account names/role/verified badge derive from User, never editable JSON.
+- PrivateFile: UUID, ownerId, unique backend-only objectKey, purpose, filename,
+  mediaType, size, deletedAt and createdAt. No public bucket URLs in responses.
+  Metadata creation/upload and module-specific sharing belong to consuming modules.
+
+New tables enable RLS and revoke PUBLIC/anon/authenticated grants. Applied Supabase
+migrations are recorded in the [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+Legacy browser account/profile keys are removed on frontend mount; old local
+accounts and fictional credentials are not migrated into Supabase.
+
 ### Freelancer settings records — 3 December 2026
 
 `miu.freelancer-settings.v1` contains student-ID-keyed records with `version: 1`
@@ -153,6 +209,34 @@ a production persistence schema.
 | AIFeedback | Feedback about an AI-assisted output |
 
 ## 3. User
+
+### Session persistence — Task 2 part 6
+
+User.sessions now relates one user to many Session records in the backend schema.
+
+| Session field | Meaning |
+| --- | --- |
+| id | Server-generated UUID primary key |
+| userId | Required UUID foreign key to User; user deletion cascades to sessions |
+| tokenHash | Unique SHA-256 hash of a random 32-byte token; no raw token stored |
+| createdAt | Database creation timestamp |
+| lastSeenAt | Last successful server activity timestamp |
+| expiresAt | Server-assigned absolute expiry, initially 8 hours after creation |
+| revokedAt | Nullable server-side revocation timestamp |
+
+Indexes cover userId and expiresAt as well as unique tokenHash. Initial idle expiry
+is 30 minutes; refreshing lastSeenAt never extends expiresAt. Resolution reads current
+account fields instead of storing a second role/status snapshot. No device/IP or
+user-agent data is collected. This entity is never part of public profile data.
+Migration `20261217190000_add_sessions` was first applied to the local test database;
+remote deployment was completed in Task 2 part 7; local development remains pending.
+Part 7 also adds cookie issuance; protected-request HTTP middleware remains pending.
+Additional migrations `20261217200000_protect_auth_tables` and
+`20261217201000_restrict_auth_table_grants` enable RLS on User/Session and revoke
+PUBLIC/anon/authenticated table privileges. They add no browser access policies.
+The trusted backend role owns/bypasses RLS; all application authorization remains
+the responsibility of Express. Remote checks confirmed both flags and denied
+browser privileges without exposing records. No fields were added by these guards.
 
 ### Initial Phase 2 schema — 17 December 2026
 
@@ -448,5 +532,20 @@ by this foundation.
 - [API Contracts](API_CONTRACTS.md)
 
 ## Freelancer discovery read model — Phase 1
+
+### Phase 2 Task 5 private settings and derived visibility
+
+`Profile.data.settings.account|privacy|preferences` stores validated private
+workspace values. `data.preferences` mirrors language/appearance for the
+existing account adapter; preference saves update both representations.
+Public profile serialization excludes both containers. Derived public
+`searchIndexable`/`allowClientMessages` combine publication, active status and
+privacy settings. `presence.online` uses valid sessions seen within five
+minutes; opt-in `lastActiveAt` uses the latest session timestamp. These are
+read models, not new persisted columns. M5 summary fields are unchanged.
+
+Removing a portfolio image nulls `PortfolioItem.fileId` and sets
+`PrivateFile.deletedAt`; the portfolio record survives. Replace/remove/delete
+serialize per owner and audit committed changes. No migration is required.
 
 The directory derives `{ id, displayName, services, skills, startingPriceEGP }` from published services and the marketplace public participant adapter. `services` contains matching `{ service, package }` pairs; `skills` contains their declared tags; `startingPriceEGP` is the minimum valid matching package price or `null`. It stores no profile edits, hourly rates, ratings, availability, identity evidence or authentication fields. Filters apply to the same service before grouping by provider. See [Freelancer Discovery](../06-MODULES/FREELANCER_DISCOVERY.md) for the pending Member 5 identity dependency.

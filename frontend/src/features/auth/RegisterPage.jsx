@@ -1,14 +1,18 @@
-import { useLanguage } from "../../i18n/LanguageContext.js";
+import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { PUBLIC_REGISTRATION_ROLES, ROLES } from "./session.js";
 import AuthForm from "./AuthForm.jsx";
-import RoleSelectionPage from "./RoleSelectionPage.jsx";
 import GoogleAuthButton from "./GoogleAuthButton.jsx";
-import { publicDestinations } from "../../app/publicDestinations.js";
-import { GOOGLE_PREVIEW_PROFILES } from "./mockAuth.js";
+import RoleSelectionPage from "./RoleSelectionPage.jsx";
+import RegistrationSuccess from "./RegistrationSuccess.jsx";
 import { getRegistrationDestination } from "./navigation.js";
-
+import {
+  API_REGISTRATION_COUNTRIES,
+  REGISTRATION_NOTICE,
+} from "./registrationApi.js";
+import { publicDestinations } from "../../app/publicDestinations.js";
 const termsLinks = {
   "{terms}": ["Terms of Service", publicDestinations.terms],
   "{agreement}": [
@@ -17,78 +21,40 @@ const termsLinks = {
   ],
   "{privacy}": ["Privacy Policy", publicDestinations.privacy],
 };
-
 export default function RegisterPage() {
   const { t } = useLanguage();
-
-  const { register, registerGoogle, registrationSettings } = useAuth();
+  const { register, googleSignIn, googleRegister } = useAuth();
+  const [google, setGoogle] = useState(null);
+  const [googleMessage, setGoogleMessage] = useState("");
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [createdAccount, setCreatedAccount] = useState(null);
   const role = params.get("role");
   if (!PUBLIC_REGISTRATION_ROLES.includes(role)) return <RoleSelectionPage />;
-  const googleSignup = params.get("method") === "google";
-  const profile = GOOGLE_PREVIEW_PROFILES[role];
+  if (createdAccount?.role === role)
+    return <RegistrationSuccess email={createdAccount.email} role={role} />;
+  const countries = API_REGISTRATION_COUNTRIES;
   const terms = t(
     "Yes, I understand and agree to the {terms}, including the {agreement} and {privacy}.",
   ).split(/(\{terms\}|\{agreement\}|\{privacy\})/);
-  return (
-    <AuthForm
-      key={`${role}-${googleSignup ? "google" : "email"}`}
-      wide
-      pillSubmit
-      title={
-        googleSignup
-          ? t(
-              role === ROLES.STUDENT
-                ? "Sign up to find work you love"
-                : "Sign up to find the talent you need",
-            )
-          : t("Join as a {value0}", {
-              value0: role === ROLES.STUDENT ? "student" : "client",
-            })
-      }
-      submitLabel={t(googleSignup ? "Create my account" : "Create account")}
-      focusTitle={googleSignup}
-      intro={
-        googleSignup && (
-          <div className="auth-google-completion">
-            <div className="auth-google-identity">
-              <span className="auth-google-avatar" aria-hidden="true">
-                {profile.firstName[0]}
-              </span>
-              <div>
-                <strong>{t(`${profile.firstName} ${profile.lastName}`)}</strong>
-                <bdi>{profile.email}</bdi>
-              </div>
-            </div>
-            <p className="auth-hint">
-              {t(
-                "Google sign-up preview: fictional account. No Google connection is made.",
-              )}
-            </p>
-          </div>
-        )
-      }
-      initialValues={{
-        country: "Egypt",
-        emailSubscription: true,
-        acceptTerms: false,
-      }}
-      afterSubmit={
-        !googleSignup && (
-          <GoogleAuthButton
-            label="Sign up with Google"
-            onClick={() => setParams({ role, method: "google" })}
-          />
-        )
-      }
-      fields={[
-        { name: "firstName", label: "First name", autoComplete: "given-name" },
-        { name: "lastName", label: "Last name", autoComplete: "family-name" },
+  const fields = [
+        {
+          name: "firstName",
+          label: "First name",
+          autoComplete: "given-name",
+          maxLength: 100,
+        },
+        {
+          name: "lastName",
+          label: "Last name",
+          autoComplete: "family-name",
+          maxLength: 100,
+        },
         {
           name: "email",
           label: role === ROLES.STUDENT ? "University Email" : "Email",
           type: "email",
+          maxLength: 254,
           autoComplete: "email",
           hint:
             role === ROLES.STUDENT
@@ -100,12 +66,14 @@ export default function RegisterPage() {
           label: "Password",
           type: "password",
           autoComplete: "new-password",
+          maxLength: 128,
           revealPassword: true,
-          hint: "8+ characters, with a letter and a number.",
+          hint: "8–128 characters, including a letter and a number.",
         },
         {
           name: "confirmPassword",
           label: "Confirm password",
+          maxLength: 128,
           type: "password",
           autoComplete: "new-password",
           revealPassword: true,
@@ -113,7 +81,7 @@ export default function RegisterPage() {
         {
           name: "country",
           label: "Country",
-          options: registrationSettings.countries.map((country) => ({
+          options: countries.map((country) => ({
             value: country,
             label: country,
           })),
@@ -142,26 +110,101 @@ export default function RegisterPage() {
             );
           }),
           type: "checkbox",
-          hint: "Required for this prototype. Policy links open in a new tab.",
+          hint: "Required to create an account. Policy content is a preview.",
         },
-      ].filter(
-        (field) =>
-          !googleSignup ||
+  ];
+  const googleButton = (
+    <GoogleAuthButton
+      label="Sign up with Google"
+      mode="signup"
+      message={googleMessage}
+      onCredential={async (credential) => {
+        setGoogleMessage("");
+        const result = await googleSignIn(credential);
+        if (result.ok && result.user)
+          navigate(getRegistrationDestination(result.user), { replace: true });
+        else if (result.needsRegistration)
+          setGoogle({ credential, profile: result.profile });
+        else if (!result.cancelled)
+          setGoogleMessage(
+            result.errors?.form ??
+              "Google sign-in is unavailable. Use the email form.",
+          );
+      }}
+    />
+  );
+  if (google)
+    return (
+      <AuthForm
+        key={`google-${role}`}
+        wide
+        pillSubmit
+        title={t("Join as a {value0}", {
+          value0: role === ROLES.STUDENT ? "student" : "client",
+        })}
+        submitLabel={t("Create account")}
+        pendingLabel="Creating account…"
+        notice="Your Google account verifies your email and name. No password is created."
+        intro={
+          <p role="status" className="auth-hint">
+            {t("Signing up with Google as {value0}", {
+              value0: google.profile.email,
+            })}
+          </p>
+        }
+        initialValues={{
+          country: "Egypt",
+          emailSubscription: true,
+          acceptTerms: false,
+        }}
+        fields={fields.filter((field) =>
           ["country", "emailSubscription", "acceptTerms"].includes(field.name),
-      )}
+        )}
+        onSubmit={async (values) => {
+          const result = await googleRegister({
+            credential: google.credential,
+            role,
+            country: values.country,
+            acceptTerms: values.acceptTerms,
+            emailSubscription: values.emailSubscription,
+          });
+          if (result.ok && result.user)
+            navigate(getRegistrationDestination(result.user), { replace: true });
+          return result;
+        }}
+      >
+        <button type="button" onClick={() => setGoogle(null)}>
+          {t("Use email instead")}
+        </button>
+      </AuthForm>
+    );
+  return (
+    <AuthForm
+      key={role}
+      afterSubmit={googleButton}
+      wide
+      pillSubmit
+      title={t("Join as a {value0}", {
+        value0: role === ROLES.STUDENT ? "student" : "client",
+      })}
+      submitLabel={t("Create account")}
+      pendingLabel="Creating account…"
+      notice={REGISTRATION_NOTICE}
+      initialValues={{
+        country: "Egypt",
+        emailSubscription: true,
+        acceptTerms: false,
+      }}
+      fields={fields}
       onSubmit={async (values) => {
-        const result = await (googleSignup ? registerGoogle : register)({
-          ...values,
-          role,
-        });
-        if (result.ok)
+        const result = await register({ ...values, role });
+        if (result.ok && result.requiresSignIn)
+          setCreatedAccount({ ...result.user, role });
+        else if (result.ok)
           navigate(getRegistrationDestination(result.user), { replace: true });
         return result;
       }}
     >
-      {googleSignup && (
-        <Link to={`/register?role=${role}`}>{t("Use email instead")}</Link>
-      )}
       <p>
         {t("Already a member?")}{" "}
         <Link to={`/login?role=${role}`}>{t("Sign in")}</Link>

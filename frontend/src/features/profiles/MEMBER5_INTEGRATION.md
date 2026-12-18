@@ -1,17 +1,14 @@
 # Member 5 — Profiles, Reviews and Support integration
 
-## Public student summary API — 17 December 2026
+## Public student summary API — 18 December 2026
 
-Visitors on `/students/:studentId` now load the name, headline, skills and rating
-from `GET /api/v1/students/:id/summary` (Phase 2). The page shows loading,
-unavailable (missing or unpublished, deliberately indistinguishable) and request
-failed (with Try again) states, in English and Arabic including RTL. Owner views
-(`/profile`) and all other tabs still use Phase 1 local data. Run the backend
-(`cd backend && npm start`) and the frontend dev server, which proxies `/api` to
-port 3099 (override with `VITE_API_BASE_URL`). Backend data is still
-fixture-backed until Member 1's lookup lands. Reproduce states: published
-`/students/m5_sample_student_nour`; unavailable `/students/m5_sample_student_unpublished`
-or any unknown ID; failed: stop the backend; loading: throttle the network.
+`GET /api/v1/students/:id/summary` returns Member 1's approved public fields
+(`getPublicStudentSummary`) plus Member 2's rating summary from published reviews
+(hidden reviews never count). Missing, unpublished, suspended and non-student
+accounts are one 404. On `/students/:id` for a server (UUID) profile, the page
+keeps Member 1's profile loading and states, and replaces the stored zero rating
+with this summary's rating once it loads. Demo profiles (`student_001`, …) keep
+their local data. See [Member 5 — Public student summary](../../../../docs/04-ARCHITECTURE/M5_PUBLIC_STUDENT_SUMMARY.md).
 
 ## Integrated freelancer settings — 3 December 2026
 

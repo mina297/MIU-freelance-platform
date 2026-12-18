@@ -1,4 +1,5 @@
 export default {
+  "This section is not available yet.": "هذا القسم غير متاح بعد.",
   "These countries are saved in this browser and appear in the sign-up form.":
     "تُحفظ هذه الدول في هذا المتصفح وتظهر في نموذج التسجيل.",
   "Enter a name, valid email, committee, password (8+ characters with a letter and number), and decision reason.":

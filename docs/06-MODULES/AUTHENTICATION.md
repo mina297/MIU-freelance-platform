@@ -8,6 +8,449 @@ tags: [MIU, authentication, accounts]
 
 # Authentication Module
 
+18 December policy update: see
+[Authentication Security Policy](../../AUTHENTICATION_SECURITY_POLICY.md), which
+supersedes earlier rate-limit defaults. Shared PostgreSQL buckets protect Register,
+Login and recovery across instances. Forgot's 60-second normalized-identifier limit
+returns private generic 429/Retry-After for registered and unregistered addresses.
+Login allows five rolling failures per email/IP pair, with a separate IP request
+budget and no global attacker-triggerable hard account lock. New reset records
+have an explicit 900000 ms createdAt-to-expiresAt lifetime. The user approved
+immediate native disabling for Reset only; all auth forms disable during cooldown
+and ignore duplicate in-flight submissions. Existing auth/session/provider design
+is preserved; no SRS requirement is automatically marked complete.
+
+The [Member 1 Task 1 review](../07-HANDOVER/MEMBER1_BACKEND_TASK1.md) records
+foundation verification: 6 unit/HTTP tests, 2 local PostgreSQL integration tests,
+local fictional seed checks and a successful read-only Supabase connection.
+Task 2 now proceeds incrementally with Express by explicit user choice.
+
+## Task 2 completion update — 18 December 2026
+
+Student profile presentation follow-up: `/profile` and published student pages
+reuse the original header, cards and seven tabs with remote account/profile fields.
+The temporary plain-text student presentation was a profile integration regression,
+not a password-reset redirect or account-role change. Legacy mock/browser records
+remain excluded. Unconnected work modules show explicit unavailable states rather
+than fictional history. Remote editing and session security keep their existing
+routes; login destination remains `/profile`.
+
+Remote recovery follow-up: an actual request reproduced Prisma `P2028` in the
+rate-limit transaction against Supabase. The shared Prisma client now bounds
+transaction acquisition at 5 seconds and execution at 15 seconds; the rate-limit
+row lock and database-clock read use one materialized CTE to reduce a round trip
+while reading the clock after acquiring the lock. Atomicity and fail-closed
+behavior are preserved. No rate-limit windows or token validity rules changed.
+After restarting the backend, real requests through Vite returned 200 followed by
+429/Retry-After rather than 500. Four separate remote store operations also passed.
+The 88 backend and 20 database integration checks passed after the change.
+An additional targeted slow-transaction/rollback regression is recorded in the
+security policy. A newer reset request invalidates older email links; always open
+the most recent email. No real account password was changed during diagnosis.
+
+Email presentation follow-up: Forgot Password now uses a separate HTML/text renderer
+with MIU Freelance branding, the existing embedded logo, escaped first-name greeting,
+real reset URL/button, 15-minute expiry and ignore-request security notice. Shared
+recoveryPolicy constants keep displayed/backend expiry aligned. Resend remains the
+provider; keys, token generation, hashing and session semantics are unchanged.
+See [email setup](../05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md) for asset packaging.
+
+Audit follow-up: reset issuance now serializes through a conditional User-row
+update, enforces a persistent 60-second account cooldown, and invalidates previous
+unused links before creating the new one in the same transaction. A partial unique
+index independently permits only one unused reset token per user. Client email and
+password validation run before fetch; backend validation remains authoritative.
+Fixed operational failure events contain no recipient/provider error or secret.
+Real PostgreSQL race/rollback and HTTP reset/Login tests now pass; the earlier
+isolated-database test limitation below has been superseded for this audit.
+See [the security audit](../../PASSWORD_RESET_SECURITY_AUDIT.md).
+
+The [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md) records the current
+implementation and supersedes earlier local recovery/profile boundaries below.
+Recovery now uses expiring one-time email tokens through Resend; password changes
+require the current password. Password/reset/all-session revocation invalidate
+credential versions and sessions. Shared role/owner guards, controlled audit
+events and an owner-default private-file read interface are implemented.
+
+The routed account/profile source no longer uses localAuthStore, fictional Google
+accounts or browser profile edits. Old account/profile keys are removed on mount
+without migrating credentials. Email Register still automatically signs in and
+opens `/profile`; profile text is persisted remotely and private until explicitly
+published. Other modules' fixtures and language/theme preferences remain outside
+this user-authorized scope.
+
+The private Resend key/configuration loads, but actual inbox delivery and browser
+acceptance have not been tested. The existing running backend needed restart to
+load new routes; its recovery endpoint returned 404. Setup and manual acceptance
+steps are in [Recovery email setup](../05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md).
+Mail durability/distributed abuse controls, profile uploads and the full previous
+demo settings panels remain later integrations, not completed production claims.
+
+## Task 2, part 1 — Registration validation only
+
+`backend/src/features/auth/registrationValidation.js` provides pure server-side
+validation for the existing email registration fields. It accepts lowercase
+`student`/`client` and maps them to database roles. It trims names and lowercases
+trimmed emails, preserves passwords exactly, requires matching confirmation and
+explicit boolean consent, and accepts Egypt from the current initial country list.
+The existing frontend student `@miuegypt.edu.eg` rule is preserved; this is not
+proof of email ownership, identity or MIU affiliation.
+
+Server input bounds are 100 characters per trimmed name, 254 per email and
+8–128 per password, with a letter and number matching the current frontend minimum.
+Optional email subscription must be a boolean and defaults to false. Unknown
+fields, including IDs, password hashes, access/verification statuses and agreement
+timestamps, are rejected. Successful data is private service input containing the
+password and must never be echoed in an HTTP response or log. Failed results
+contain field errors only. The validation helper itself does not query or write
+the database; the persistence service is recorded in part 3 below.
+
+No registration endpoint, session or database write is introduced by this part.
+The user requested explanation and approval between parts. Requirements checked:
+FR-V03, FR-S01, FR-C01, BR-03 and NFR-06/NFR-07; none is complete from validation alone.
+Validation: all 13 backend unit/HTTP tests passed, including 7 new registration
+tests for normalization, roles, privileged fields, malformed data and boundaries.
+No database or frontend checks were needed for this pure helper.
+
+Email follow-up: a focused parity test compares the backend and actual frontend
+validator for 15 email inputs across both public roles (30 combinations), including
+uppercase/outer whitespace, malformed values and lookalike university domains.
+All 8 registration tests passed. Backend additionally limits email to 254
+characters. Duplicate-email lookup/unique-error handling is implemented in part 3;
+this validator does not query the database.
+
+## Task 2, part 2 — Password hashing and verification
+
+`backend/src/features/auth/passwords.js` exports async `hashPassword(password)`
+and `verifyPassword(password, storedHash)`. Both use Node's built-in scrypt with
+the existing seed parameters N=131072, r=8, p=1, a random 16-byte salt and a 64-byte
+key. Stored format remains `scrypt$131072$8$1$saltHex$keyHex`; existing seed records
+need no conversion. The seed script now reuses the shared hashing helper while
+preserving its existing export and local-only target guard. No seed was executed.
+
+Helpers preserve password spaces/Unicode and accept non-empty strings up to 128
+characters; registration validation remains responsible for strength rules.
+Verification parses only the supported fixed format and parameters before doing
+expensive work, returns false for malformed/unsupported hashes and uses
+`timingSafeEqual` for equal-length derived keys. Crypto operational errors propagate
+to future callers rather than being treated as a wrong password. This is not a
+claim that an entire future Login response is timing-safe. See
+[Node crypto documentation](https://nodejs.org/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback).
+
+All 19 backend unit/HTTP tests passed, including 5 new password tests covering
+correct/incorrect passwords, independent salts, old format compatibility, Unicode,
+whitespace, size limits, corrupted hashes and unsupported work parameters.
+No dependencies, schema changes, database writes, endpoints, sessions or frontend
+changes were introduced. Requirements supported: NFR-06 and future FR-S01/FR-C01.
+Account persistence is implemented in part 3; credential checking is in part 5.
+
+## Task 2, part 3 — Registration persistence service
+
+`backend/src/features/auth/registerUser.js` exports `registerUser(values, prisma)`.
+The caller supplies the shared client or a local test transaction. The service
+validates before touching the database, checks the normalized email, hashes the
+password and inserts only allowlisted fields. New public accounts are always
+ACTIVE/PENDING and limited to Student/Client. `termsAcceptedAt` is generated by
+the server only after explicit consent; this records the supplied agreement event,
+not approval of the still-pending policy wording or verification of identity/email.
+
+Existing records are not updated on a duplicate. Prisma's unique constraint is
+also handled through P2002 when an intervening insert makes the lookup stale.
+The database email index remains case-sensitive; this service normalizes all new
+emails before lookup/insertion. Other writers must follow the same convention.
+Database/crypto operational errors propagate for the HTTP handler to sanitize.
+
+Results are either `{ ok: false, errors }` (plus `code: EMAIL_IN_USE` for duplicates)
+or `{ ok: true, user }`. User fields are
+explicitly selected: ID, names, email, database role/access/verification statuses,
+country and subscription preference, plus derived displayName. Neither passwords
+nor password hashes are selected or returned. Lowercase frontend role/status
+mapping remains for frontend integration. The HTTP wrapper is added in part 4
+below; this service does not itself expose a route, session or email. No schema
+changes or Supabase writes were performed during development of these parts.
+
+Requirements checked: FR-V03, FR-S01, FR-C01, BR-03, NFR-06/NFR-07. These are partial
+account workflow implementation, not completion of authentication requirements.
+
+Validation: all 22 unit/HTTP tests and 4 local PostgreSQL integration tests passed.
+The new checks cover validation before database access, normalized duplicate lookup,
+operational failure propagation, real Student/Client persistence, server consent
+timestamps, safe returned fields and a stale-lookup unique conflict. All integration
+writes rolled back; no remote accounts were created and no frontend changed.
+
+## Task 2, part 4 — Register HTTP endpoint
+
+`POST /api/v1/auth/register` now accepts JSON and invokes the registration service.
+The route is feature-owned in `registerRoute.js`; `createApp({ getPrisma })` mounts
+it and supports isolated test transactions. The default factory loads the shared
+Prisma client only after valid input. Health remains database-independent.
+
+Responses: 201 for creation, 400 for validation/malformed JSON, 409 with
+`EMAIL_IN_USE` for duplicate lookup or unique conflict, 413 for oversized input,
+415 for unsupported content type/charset/compression, and a sanitized 500 for
+operational errors. Input is capped at 16 KiB of uncompressed JSON. Responses use
+`Cache-Control: no-store`. Request bodies, database errors and stack traces are
+never echoed or logged by the handler. Contract and example input are documented
+in [API Contracts](../04-ARCHITECTURE/API_CONTRACTS.md#implemented-email-registration).
+
+The endpoint returns safe own-account data with database enums, not credentials.
+No session, cookie, email delivery, verification approval or React wiring is added.
+Frontend mapping, Login HTTP/session security, deployment rate limiting and the rest of
+Task 2 remain pending. Requirements checked: FR-V03, FR-S01, FR-C01, BR-03,
+NFR-06/NFR-07; complete authentication is not claimed.
+
+Validation: all 27 unit/HTTP tests and 5 local PostgreSQL integration tests passed.
+The new HTTP tests cover creation for both public roles, validation/privileged
+input, duplicates, malformed/oversized/unsupported requests and safe error output.
+A real HTTP-to-PostgreSQL test verified persistence, password hashing, normalized
+duplicate rejection and rollback. No remote registration requests were executed.
+
+## Task 2, part 5 — Login credential check
+
+`loginValidation.js` accepts only email/password, validates their types and bounds,
+normalizes email and preserves the supplied password. The existing 254-character
+email and 128-character password maximums apply. Registration-only strength and
+student domain requirements are not reapplied to already provisioned accounts.
+Roles and account/verification statuses can never be supplied by the caller.
+
+`loginUser(values, prisma)` reads the normalized email and the stored hash through
+the supplied shared client/test transaction, checks scrypt credentials and requires
+ACTIVE account status. Missing users, wrong passwords, malformed stored hashes,
+SUSPENDED, BANNED and DEACTIVATED accounts return the same `INVALID_CREDENTIALS`
+code and generic form message, with no user fields. Missing-account requests with
+valid input use a dummy scrypt hash to avoid skipping the expensive password work;
+this is not a guarantee that complete request timing cannot vary.
+
+Success returns `{ ok: true, user }` using the shared `accountSummary.js` allowlist
+also used by registration. Credential and other private fields are stripped even
+when the selected record contains them. The database role is preserved (including
+privately provisioned Admin); pending/rejected verification does not itself prevent
+credential checking or grant marketplace eligibility. Operational failures propagate.
+
+This is an internal credential check only: it does not authenticate an HTTP request,
+create a session, set cookies, issue tokens or change the database. The session
+resolver in part 6 checks current account status; protected HTTP requests still
+need it wired into authentication middleware. No Login
+endpoint or frontend integration is added in this part. No remote records were read
+or written for these tests. Related requirements: FR-S01, FR-C01, FR-A01, BR-05,
+NFR-06/NFR-07; these requirements remain partially implemented.
+
+Validation: all 32 unit/HTTP tests and 6 local PostgreSQL integration tests passed.
+These include existing Register regressions after sharing the account summary.
+Database integration writes were rolled back; no Supabase operation was performed.
+
+## Task 2, part 6 — Persistent session helpers
+
+`sessions.js` provides internal `createSession(userId, prisma)`,
+`getSessionUser(token, prisma)` and `revokeSession(token, prisma)`. Creation must
+follow successful credential verification; there is no public creation route.
+The service rechecks active status, issues a random 32-byte token and stores only
+its SHA-256 hash. Raw tokens are returned to trusted future cookie code, never
+account JSON/logs. Passwords still use slow scrypt; high-entropy session tokens
+use SHA-256. Failed storage operations propagate rather than granting access.
+
+Initial development timeout policy: 8 hours absolute and 30 minutes idle. Token
+syntax, expiry, revocation, idle age and current account status are checked on the
+server. Successful resolution returns the safe own-account summary and conditionally
+updates lastSeenAt without extending absolute expiry. The activity update also
+checks revocation/expiry/activity/current active user, preventing revival after a
+failed concurrent check. Revocation is token-specific and idempotent.
+
+The Session table and User.sessions relation are documented in
+[Data Models](../04-ARCHITECTURE/DATA_MODELS.md#session-persistence--task-2-part-6).
+Migration `20261217190000_add_sessions` was applied to local miu_freelance_test only.
+Neither Supabase nor local development was migrated by this part. Apply the new
+committed migration to the intended deployment before wiring Login HTTP. No existing
+migration was edited and no remote session/account was created.
+
+Prisma schema validation and generation passed. All 39 unit/HTTP tests and 8 local
+PostgreSQL integration tests passed, covering token uniqueness/hash-only storage,
+timeouts/activity, revocation isolation, inactive accounts and rollback. This policy
+is implementation configuration, not an SRS deadline change. See
+[OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet).
+
+Login issuance, HttpOnly/Secure/SameSite cookies, CSRF/origin controls, request
+authentication, logout HTTP, deployment rate limits, invalidation on password/admin
+security changes, cleanup/retention and React integration remain pending. This
+supports FR-S01/FR-C01 and NFR-06/NFR-07 but does not complete authentication.
+Frontend demonstration sessions remain separate.
+
+## Task 2, part 7 — Login HTTP, cookies and Supabase session deployment
+
+`POST /api/v1/auth/login` now calls the credential service, creates a session and
+sets an HttpOnly, host-only, SameSite=Lax cookie. The JSON body includes only safe
+account fields, never tokens/hashes. Issuance and old-cookie revocation are one
+transaction; wrong credentials revoke the supplied valid-format old session.
+Inactive accounts cannot receive a new session. Unexpected storage failures clear
+the browser cookie and return sanitized JSON, with no successful login claim.
+
+Development HTTP uses `miu_session`; production uses Secure `__Host-miu_session`,
+Path=/ and no Domain, and requires HTTPS. No proxy is trusted by default. Both
+Register/Login use shared bounded JSON input, no-store and exact Origin/Fetch
+Metadata checks. Browser origins default to localhost/127.0.0.1 ports 5173/3099;
+production requires AUTH_ALLOWED_ORIGINS. Non-browser requests without those
+browser headers remain supported. Login has a bounded, single-process 10-attempt
+per-IP/15-minute limit; restart resets it and distributed limiting remains pending.
+See [API Contracts](../04-ARCHITECTURE/API_CONTRACTS.md#implemented-email-login-and-cookie-issuance).
+
+The Session migration was applied to Supabase after explicit user approval.
+A read-only inspection found RLS disabled on User/Session, so new immutable
+migrations enable RLS and revoke PUBLIC/anon/authenticated table privileges. No
+browser policies are added: Express/Prisma owns access through its trusted database
+role. Local and remote migration applications passed. Remote verification confirmed
+RLS=true and no table access for either browser role; the backend still reads both
+tables, with User count 0 and Session count 0. No remote fixture records were created.
+Local development was not migrated. See
+[Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+All 46 unit/HTTP and 10 local PostgreSQL tests passed. Checks cover cookie flags,
+HTTPS enforcement via an explicitly trusted test proxy, rotation, generic failures,
+origin rejection, parser limits, rate limiting, sanitized storage failures, actual
+HTTP/database persistence and rollback, plus auth-table RLS/grant metadata. The HTTP
+test transaction adapter maps issuance to the outer rollback transaction. A live
+browser/deployed HTTPS/CORS flow has not been tested.
+
+Part 8 adds Logout and /users/me. Applying authentication/authorization to other
+APIs, password recovery/settings, audit integration, global security-change
+revocation, distributed limits, cleanup and frontend integration remain pending. This advances FR-S01,
+FR-C01, FR-A01 and NFR-06/NFR-07 without claiming all of Task 2 complete.
+
+## Task 2, part 8 — Current user and Logout HTTP
+
+`sessionRoutes.js` mounts `GET /api/v1/users/me` and `POST /api/v1/auth/logout`.
+The shared `requireSession` middleware resolves the cookie through getSessionUser,
+attaches only safe own-account fields as req.auth.user and fails closed on missing,
+invalid or unavailable sessions. The route composes origin and secure-transport
+guards before authentication. It never uses a supplied user ID or bearer/query token.
+Current-user checks refresh server activity, not the absolute session lifetime.
+
+Me returns 200 with safe account data or uniform 401/UNAUTHENTICATED for absent,
+malformed, revoked, expired, idle or inactive-account sessions; failed checks clear
+the cookie. Logout requires the shared JSON/origin/HTTPS controls and an empty
+object/no body. It revokes only the cookie's session, clears that cookie and returns
+200 `{ ok: true }` even for missing/unknown/already-revoked sessions. Other sessions
+are preserved. Body identity/token fields, arrays and null are rejected. No GET
+Logout is registered. Operational failure returns sanitized 500 and clears the
+browser cookie without claiming successful server revocation. All responses disable
+caching. See [contracts](../04-ARCHITECTURE/API_CONTRACTS.md#implemented-current-user-and-logout).
+
+All 54 unit/HTTP and 11 local PostgreSQL tests passed. Coverage includes cookie-only
+identity, prevention of account selection through query IDs, invalid session states,
+idempotent Logout, retained parallel sessions, origins, HTTPS cookie clearing and
+safe storage errors. The real cookie/DB journey verifies Login → Me → Logout →
+401, repeated Logout and suspension; fixture account/session writes roll back.
+No schema or Supabase changes were needed. Browser/React integration is pending.
+
+Requirements advanced: FR-S01, FR-C01, FR-X01, NFR-06/NFR-07. Role/ownership guards
+on other modules, password recovery/security settings, audits, global revocation,
+cleanup and frontend integration remain pending; Task 2 is not marked complete.
+
+## Task 2, part 9 — Frontend email registration
+
+On 18 December 2026, AuthProvider.register was connected to registrationApi.js and
+the real Register API. The browser validates the existing role/email/consent rules,
+the current Egypt country list and backend-compatible name/email/password bounds,
+then sends an explicit field allowlist. Email/name normalization preserves the
+password exactly. Browser-local registration/profile/session creation is not used
+for email registration. Existing demo sessions are not overwritten by registration.
+
+Success requires HTTP 201 with matching safe account confirmation and shows
+RegistrationSuccess on the same route, focusing its heading and announcing status.
+It does not call Login, open a protected profile, write local account storage or
+claim authentication/verification. The page explicitly says saved-account sign-in
+is not connected yet. Confirmation data contains only account ID/email. The shared
+form supports field maxLength and a server-persistence notice, with disabled/busy
+submission and cleared password fields. Email text wraps for narrow layouts.
+
+Duplicate and validation errors appear in the form. Operational errors are generic;
+timeouts/lost or invalid responses say registration could not be confirmed, since
+the server may already have saved. Requests are aborted after 20 seconds, with no
+automatic POST retry or local mock fallback. New copy has draft Arabic translations.
+Google preview, Login, recovery and account-management flows remain local; their
+existing credentials and audit records are not migrated or deleted by this step.
+
+Vite proxies `/api` to the configured default development backend at 127.0.0.1:3099,
+preserving the browser Origin. Production needs its own same-origin reverse proxy.
+Database secrets stay in the backend. See [frontend setup](../../frontend/README.md).
+
+Validation: all 30 focused registration API/proxy/provider/render, route, language
+and Google-preview tests passed; lint and build passed (existing bundle-size advisory
+remains). The full suite found the documented existing public-footer mismatch and
+two stale/missing registration/localization assertions, both corrected and retested
+in the focused run. No claim of a fully green full-suite rerun is made. Computer Use
+browser and native fallback initialization failed with `failed to write kernel assets`
+and `The system cannot find the path specified`; live keyboard/mobile/visual checks
+remain pending. Test HTTP calls used an isolated local backend response stub; no
+Supabase account/session writes were performed by these frontend tests. Backend
+persistence was covered by the preceding increment's PostgreSQL tests.
+
+Requirements advanced: FR-V03, FR-S01, FR-C01, NFR-02/NFR-03 and NFR-06/NFR-07.
+Frontend Login/session hydration/Logout, recovery, role/ownership backend guards,
+security settings, audits and remaining Task 2 work are not marked complete.
+
+## Task 2, part 10 — Frontend Login, restoration and Logout
+
+18 December 2026: this increment supersedes part 9's pending Login limitation and
+older local credential/session instructions. Requirements checked: FR-V03, FR-S01,
+FR-C01, role permissions and NFR-06/NFR-07. No complete authentication/recovery
+requirement is claimed; verification, recovery and account administration remain
+separate work.
+
+`authApi.js` sends Login to Express with same-origin cookies, maps safe active
+server accounts, and exposes current-user and Logout requests. `serverSession.js`
+is the single session controller consumed by AuthProvider. Login must confirm the
+issued cookie with `/api/v1/users/me` before granting frontend access. Passwords,
+session tokens and database credentials are not stored in browser storage. Runtime
+database data uses the configured Supabase connection; local PostgreSQL is not
+required to run the website.
+
+Refresh restores the server session. Route changes and returning to the visible
+tab recheck it. Protected pages wait during checks and fail closed with a retry
+alert on operational errors; public pages remain accessible. Cookie mutations are
+serialized and stale reads cannot restore a logged-out identity. Logout clears
+frontend access immediately, revokes the server session, and offers revocation
+Retry if completion cannot be confirmed rather than silently restoring it.
+
+Registration still confirms creation without auto-login, now with a Sign in link.
+Student/client Login opens `/profile`; provisioned Admin uses an authorized return
+route or its workspace. Ordinary Login does not accept local fixture credentials.
+Google completion is an explicit local preview and first revokes the server cookie.
+Saved accounts cannot use simulated recovery, password changes, account status or
+country administration. Profiles, portfolios and marketplace features remain
+prototype stores; creating an empty profile presentation does not persist a remote
+profile. Future feature APIs must authorize independently through the backend.
+
+Validation: all 38 focused frontend API/controller/provider/render/proxy/route and
+Google-preview tests passed, as did lint/build. Read-only Supabase connectivity
+passed with 0 users; no remote accounts or test sessions were created. A new
+frontend client/controller-to-HTTP/PostgreSQL integration test is present but was
+not run because optional isolated `.env.test` is absent. Existing database test
+guards remain local-only and must not target Supabase runtime data. Live browser
+acceptance remains blocked by the Computer Use kernel-assets initialization issue;
+SSR tests do not establish keyboard/mobile acceptance. The earlier full-suite
+footer-copy mismatch and build chunk-size warning remain open.
+
+## Task 2, part 11 — Automatic sign-in after registration
+
+By explicit user request, successful student/client email sign-up now signs in
+automatically and opens `/profile`. This supersedes the separate sign-in screen
+described in parts 9–10. Requirements: FR-V03, FR-S01, FR-C01 and NFR-06/NFR-07;
+pending identity verification and role restrictions remain unchanged.
+
+AuthProvider first awaits confirmed Register success, then calls the existing
+server session Login with the submitted password and confirmed email. The existing
+Login controller confirms the HttpOnly cookie through current-user before success.
+Only the newly created account's confirmed identity opens the profile. Passwords
+remain submission-local and are cleared by AuthForm; no credential storage added.
+Register HTTP remains creation-only and its API contract is unchanged.
+
+If account creation succeeds but automatic sign-in fails, the existing confirmation
+now explicitly explains the failure and offers manual Sign in. Registration is
+never retried automatically. Validation/duplicate failures never attempt Login.
+All 38 focused frontend tests, lint and build passed, including provider checks for
+the automatic flow, fallback and duplicate-email rejection. No remote test data was
+written. Browser interaction acceptance remains pending.
+
 ## Initial backend account schema — 17 December 2026
 
 Supabase connection configuration is prepared with separate runtime and migration
@@ -43,10 +486,12 @@ without using development data. Four unit tests and two database integration
 tests passed on 17 December 2026; database test writes were rolled back. See
 [backend test setup](../../backend/README.md#separate-test-database).
 
-Backend authentication, session handling, authorization or frontend API integration is
-implemented by this increment. Public registration must later enforce Student/Client only,
-normalize and validate emails, hash passwords and reject privileged status/role
-overrides. Existing frontend mock behavior remains until Register/Login API
+The initial schema increment did not implement authentication or sessions. The
+Task 2 parts above now validate/hash/persist public registrations and verify login
+credentials; part 6 adds persistent session helpers and part 7 adds Login cookie
+issuance, and part 8 adds current-user/Logout HTTP. Authorization on other modules
+and frontend integration remain pending.
+Existing frontend mock behavior remains until Register/Login API
 integration, when mock accounts will be replaced as requested by the user.
 
 Requirements checked: FR-V03, FR-S01, FR-C01, FR-A01, FR-X01, BR-03,
