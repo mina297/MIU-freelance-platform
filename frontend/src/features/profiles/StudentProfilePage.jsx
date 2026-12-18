@@ -30,6 +30,8 @@ import { DEFAULT_STUDENT_PROFILE_ID } from "./constants.js";
 import { useStudentProfile } from "./hooks/useStudentProfile.js";
 import FreelancerSettings from "./FreelancerSettings.jsx";
 import { publicProfileVisibility } from "./freelancerSettingsModel.js";
+import { isServerProfileId } from "./utils/remoteStudentProfile.js";
+import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /** Student profile overview, portfolio, qualifications and review tabs. */
 export default function StudentProfilePage({
@@ -61,12 +63,20 @@ export default function StudentProfilePage({
   const [settingsVisited, setSettingsVisited] = useState(
     Boolean(settingsSection),
   );
-  const { status, data } = useStudentProfile(studentId, {
+  const {
+    status,
+    data,
+    error: refreshError,
+  } = useStudentProfile(studentId, {
     simulateDelay,
     refreshKey: reviewRefreshKey,
+    own:
+      viewerMode === "owner" &&
+      ownsProfile(auth?.session, studentId, "student"),
   });
   const isOwner =
     viewerMode === "owner" && ownsProfile(auth?.session, studentId, "student");
+  useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
   const settingsOpen = isOwner && Boolean(settingsSection);
   useEffect(() => {
     if (settingsOpen)
@@ -86,6 +96,20 @@ export default function StudentProfilePage({
     );
   }
 
+  if (status === "error")
+    return (
+      <Content className="p-6">
+        <p role="alert">{t("Could not load your profile. Try again later.")}</p>
+        <button
+          type="button"
+          className="profile-action"
+          onClick={() => setReviewRefreshKey((key) => key + 1)}
+        >
+          {t("Retry")}
+        </button>
+      </Content>
+    );
+
   if (status === "not_found" || !data) {
     return (
       <Content className="w-full bg-surface-page px-5 py-8 sm:px-8 md:px-[120px] md:pb-16 md:pt-8">
@@ -100,7 +124,16 @@ export default function StudentProfilePage({
     reviews,
     completedProjects,
   } = data;
-  const visibility = publicProfileVisibility(studentId);
+  const visibility = isServerProfileId(studentId)
+    ? {
+        publicProfile: true,
+        showRate: true,
+        showOnline: true,
+        showContact: true,
+        clientMessages:
+          originalProfile.allowClientMessages && Boolean(onContact),
+      }
+    : publicProfileVisibility(studentId);
   if (!isOwner && !visibility.publicProfile) {
     return (
       <Content className="student-profile-page">
@@ -132,6 +165,20 @@ export default function StudentProfilePage({
   return (
     <Content className="student-profile-page">
       <div className="student-profile-shell" ref={shellRef}>
+        {refreshError && (
+          <p role="alert" className="settings-error">
+            {t(
+              "Could not refresh your profile. Showing previously loaded data.",
+            )}{" "}
+            <button
+              type="button"
+              className="profile-text-action"
+              onClick={() => setReviewRefreshKey((key) => key + 1)}
+            >
+              {t("Retry")}
+            </button>
+          </p>
+        )}
         {!settingsOpen && (
           <ProfileHeader
             profile={profile}

@@ -13,8 +13,8 @@ export default function SafeImage({
 }) {
   const { t } = useLanguage();
 
-  const [failed, setFailed] = useState(false);
-  const usable = Boolean(src) && !failed;
+  const [failedSource, setFailedSource] = useState(null);
+  const usable = Boolean(src) && failedSource !== src;
 
   if (!usable) {
     return (
@@ -45,7 +45,7 @@ export default function SafeImage({
       height={height}
       loading="lazy"
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSource(src)}
     />
   );
 }

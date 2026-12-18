@@ -12,13 +12,16 @@ const user = { id, firstName: "Demo", lastName: "Client", email: "demo@example.t
 const token = "ab".repeat(32);
 function database() {
   let profile = null;
+  const account = { ...user };
   const audits = [];
   const prisma = {
     session: {
+      aggregate: async () => ({ _max: { lastSeenAt: null } }),
       findUnique: async () => ({ id, user, credentialVersion: 0, revokedAt: null, lastSeenAt: new Date(), expiresAt: new Date(Date.now() + 100000) }),
       updateMany: async () => ({ count: 1 }),
     },
-    user: { findUnique: async ({ where }) => where.id === id ? { ...user, profile } : null },
+    user: { findUnique: async ({ where }) => where.id === id ? { ...account, profile } : null,
+      update: async ({ data }) => Object.assign(account, data) },
     profile: {
       findUnique: async () => profile,
       create: async ({ data }) => { profile = { ...data }; },
@@ -51,6 +54,36 @@ test("profile validation allows safe editable fields and rejects identity/status
   for (const data of [{ id: other }, { verified: true }, { email: "hidden@example.test" }, { links: ["javascript:alert(1)"] },
     { rateEGP: -1 }, { rateEGP: 1.111 }, { skills: [1] }, { headline: "a".repeat(121) }])
     assert.equal(validateProfile({ ...payload, data }).ok, false);
+});
+
+test("profile names and preferences save remotely while public reads omit private preferences", async () => {
+  const db = database();
+  await server(db, async request => {
+    const payload = { version: 0, isPublic: true, identity: { firstName: "New", lastName: "Name" },
+      data: { headline: "Updated", preferences: { language: "ar", appearance: "dark" },
+        settings: { account: { phone: "+201000000001", username: "demo_owner", country: "Egypt", city: "Cairo", dateOfBirth: "" },
+          privacy: { showRate: false, showContact: false, showOnline: false } },
+        rateEGP: 150, links: ["https://example.test"], availability: "Available" } };
+    const response = await request("/users/me/profile", save(payload));
+    assert.equal(response.status, 200);
+    const saved = (await response.json()).profile;
+    assert.equal(saved.displayName, "New Name");
+    assert.equal(saved.version, 1);
+    assert.deepEqual(saved.data.preferences, payload.data.preferences);
+    const visible = (await (await request(`/profiles/${id}`)).json()).profile;
+    assert.equal(visible.data.preferences, undefined);
+    assert.equal(visible.data.settings, undefined);
+    assert.equal(visible.data.rateEGP, undefined);
+    assert.equal(visible.data.links, undefined);
+    assert.equal(visible.data.availability, undefined);
+    assert.deepEqual(saved.data.settings.account, payload.data.settings.account);
+    for (const settings of [{ account: { role: "ADMIN" } }, { privacy: { showRate: "false" } }, { account: { dateOfBirth: "2100-01-01" } }])
+      assert.equal(validateProfile({ ...payload, data: { settings } }).ok, false);
+    for (const preferences of [{ language: "xx", appearance: "dark" }, { language: "en", appearance: "dark", email: "secret" }])
+      assert.equal(validateProfile({ ...payload, data: { preferences } }).ok, false);
+    assert.equal(validateProfile({ ...payload, identity: { ...payload.identity, role: "ADMIN" } }).ok, false);
+    assert.equal((await request("/users/me/profile", save(payload))).status, 409);
+  });
 });
 test("own profile is remote-only, private by default, version checked, audited and excludes account secrets", async () => {
   const db = database();

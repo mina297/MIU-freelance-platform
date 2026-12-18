@@ -1,14 +1,31 @@
 import SafeImage from "../../features/profiles/components/SafeImage.jsx";
+import { useSyncExternalStore } from "react";
+import {
+  isServerProfileId,
+  serverProfileRevision,
+} from "../../features/profiles/utils/remoteStudentProfile.js";
 import { getStudentProfileById } from "../../features/profiles/utils/getStudentProfile.js";
 import { getClientProfileById } from "../../features/profiles/utils/getClientProfile.js";
 
 /** Reuse the owner's saved profile photo, with initials for missing images. */
 export default function AccountAvatar({ user }) {
-  const profile = user.role === "student"
-    ? getStudentProfileById(user.id)?.profile
-    : user.role === "client"
-      ? getClientProfileById(user.id)?.profile
-      : null;
+  const revision = useSyncExternalStore(
+    serverProfileRevision.subscribe,
+    serverProfileRevision.getSnapshot,
+    serverProfileRevision.getSnapshot,
+  );
+  const remote =
+    isServerProfileId(user.id) && ["student", "client"].includes(user.role);
+  const profile = remote
+    ? null
+    : user.role === "student"
+      ? getStudentProfileById(user.id)?.profile
+      : user.role === "client"
+        ? getClientProfileById(user.id)?.profile
+        : null;
+  const image = remote
+    ? `/api/v1/profiles/${encodeURIComponent(user.id)}/image?v=${revision}`
+    : profile?.profileImage;
   const name = profile?.displayName || user.displayName || "";
   // The Super Admin keeps its established two-letter "SA" mark.
   const initials =
@@ -24,8 +41,8 @@ export default function AccountAvatar({ user }) {
   return (
     <span className="application-avatar" aria-hidden="true">
       <SafeImage
-        key={`${user.id}-${profile?.profileImage || ""}`}
-        src={profile?.profileImage}
+        key={`${user.id}-${image || ""}`}
+        src={image}
         alt=""
         className="application-avatar__image"
         placeholderClassName="application-avatar__initial"
