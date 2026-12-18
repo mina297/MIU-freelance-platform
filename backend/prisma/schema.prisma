@@ -42,6 +42,7 @@ model User {
   lastName           String
   email              String             @unique
   passwordHash       String
+  googleSubject      String?            @unique
   role               Role
   accountStatus      AccountStatus      @default(ACTIVE)
   verificationStatus VerificationStatus @default(PENDING)
@@ -102,17 +103,6 @@ model PasswordHistory {
   createdAt    DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
-}
-
-model AuditEvent {
-  id        String   @id @default(uuid()) @db.Uuid
-  actorId   String?  @db.Uuid
-  action    String
-  reason    String   @default("ACCOUNT_OWNER_REQUEST")
-  outcome   String   @default("SUCCESS")
-  targetId  String   @db.Uuid
-  createdAt DateTime @default(now())
-  @@index([targetId, createdAt])
 }
 
 model Profile {
@@ -331,19 +321,20 @@ model CommitteeAccount {
 // sensitive evidence, only identifiers and a short reason.
 model AuditEvent {
   id         String   @id @default(uuid()) @db.Uuid
-  actorId    String   @db.Uuid
-  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
   action     String
-  targetType String
+  targetType String   @default("ACCOUNT")
   targetId   String
-  reason     String?
-  outcome    String
+  reason     String?  @default("ACCOUNT_OWNER_REQUEST")
+  outcome    String   @default("SUCCESS")
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
   @@index([action, createdAt])
+  @@index([targetId, createdAt])
 }
 
 // ---------------------------------------------------------------------------

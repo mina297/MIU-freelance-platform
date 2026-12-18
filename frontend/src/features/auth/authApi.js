@@ -40,6 +40,43 @@ export function serverAccount(user) {
   };
 }
 
+async function googleRequest(request, path, body) {
+  if (typeof body.credential !== "string" || !body.credential)
+    return fail("Google could not verify this sign-in. Try again.");
+  const { status, data, response } = await request(path, { body });
+  if (status === 429) return rateLimitFeedback(response);
+  if (status === 200 && data?.ok === true && data.needsRegistration === true) {
+    const text = (value) => (typeof value === "string" ? value : "");
+    return {
+      ok: true,
+      needsRegistration: true,
+      profile: {
+        email: normalizeEmail(data.profile?.email),
+        firstName: text(data.profile?.firstName),
+        lastName: text(data.profile?.lastName),
+      },
+    };
+  }
+  if ([200, 201].includes(status) && data?.ok === true) {
+    const user = serverAccount(data.user);
+    return user
+      ? { ok: true, user }
+      : fail("Sign-in is unavailable. Please try again.");
+  }
+  const errors = data?.errors && typeof data.errors === "object" ? data.errors : {};
+  const known = ["form", "role", "country", "acceptTerms", "emailSubscription"];
+  const safe = Object.fromEntries(
+    known.filter((key) => typeof errors[key] === "string").map((key) => [key, errors[key]]),
+  );
+  return {
+    ok: false,
+    ...(data?.code === "EMAIL_IN_USE" ? { code: "EMAIL_IN_USE" } : {}),
+    errors: Object.keys(safe).length
+      ? safe
+      : { form: "Google sign-in is unavailable. Use the email form." },
+  };
+}
+
 export function createAuthApi({ fetchImpl, timeoutMs = 20000 } = {}) {
   async function request(path, { body, signal } = {}) {
     const controller = new AbortController();
@@ -95,6 +132,18 @@ export function createAuthApi({ fetchImpl, timeoutMs = 20000 } = {}) {
       return user
         ? { ok: true, user }
         : fail("Sign-in is unavailable. Please try again.");
+    },
+    async googleSignIn(credential) {
+      return googleRequest(request, "/api/v1/auth/google", { credential });
+    },
+    async googleRegister(values) {
+      return googleRequest(request, "/api/v1/auth/google/register", {
+        credential: values?.credential,
+        role: values?.role,
+        country: values?.country,
+        acceptTerms: values?.acceptTerms === true,
+        emailSubscription: values?.emailSubscription === true,
+      });
     },
     async currentUser({ signal } = {}) {
       const { status, data } = await request("/api/v1/users/me", { signal });
