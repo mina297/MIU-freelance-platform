@@ -37,61 +37,62 @@ enum VerificationStatus {
 }
 
 model User {
-  id                 String             @id @default(uuid()) @db.Uuid
-  firstName          String
-  lastName           String
-  email              String             @unique
-  passwordHash       String
-  googleSubject      String?            @unique
-  role               Role
-  accountStatus      AccountStatus      @default(ACTIVE)
-  verificationStatus VerificationStatus @default(PENDING)
-  country            String?
-  emailSubscription  Boolean            @default(false)
-  termsAcceptedAt    DateTime?
-  projects           Project[]
-  proposals          Proposal[]
-  services           Service[]
-  committeeAccount   CommitteeAccount?
-  auditEvents        AuditEvent[]
-  assignedCases      ReviewCase[]       @relation("CaseAssignee")
-  ordersAsClient     Order[]            @relation("OrderClient")
-  ordersAsStudent    Order[]            @relation("OrderStudent")
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  sessions           Session[]
-  credentialVersion  Int                @default(0)
+  id                   String             @id @default(uuid()) @db.Uuid
+  firstName            String
+  lastName             String
+  email                String             @unique
+  passwordHash         String
+  googleSubject        String?            @unique
+  role                 Role
+  accountStatus        AccountStatus      @default(ACTIVE)
+  verificationStatus   VerificationStatus @default(PENDING)
+  country              String?
+  emailSubscription    Boolean            @default(false)
+  termsAcceptedAt      DateTime?
+  projects             Project[]
+  proposals            Proposal[]
+  services             Service[]
+  committeeAccount     CommitteeAccount?
+  auditEvents          AuditEvent[]
+  assignedCases        ReviewCase[]       @relation("CaseAssignee")
+  ordersAsClient       Order[]            @relation("OrderClient")
+  ordersAsStudent      Order[]            @relation("OrderStudent")
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  sessions             Session[]
+  credentialVersion    Int                @default(0)
   lastResetRequestedAt DateTime?
-  passwordResets     PasswordReset[]
-  passwordHistory    PasswordHistory[]
-  profile            Profile?
-  files              PrivateFile[]
+  passwordResets       PasswordReset[]
+  passwordHistory      PasswordHistory[]
+  profile              Profile?
+  files                PrivateFile[]
 }
 
 model Session {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @db.Uuid
-  credentialVersion Int @default(0)
-  tokenHash  String    @unique
-  createdAt  DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  credentialVersion Int       @default(0)
+  tokenHash         String    @unique
+  createdAt         DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
 }
 
 model PasswordReset {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @db.Uuid
-  tokenHash  String   @unique
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  tokenHash         String    @unique
   credentialVersion Int
-  expiresAt  DateTime
-  usedAt     DateTime?
-  createdAt  DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt         DateTime
+  usedAt            DateTime?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([expiresAt])
 }
@@ -102,6 +103,7 @@ model PasswordHistory {
   passwordHash String
   createdAt    DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, createdAt])
 }
 
@@ -115,16 +117,17 @@ model Profile {
 }
 
 model PrivateFile {
-  id        String   @id @default(uuid()) @db.Uuid
-  ownerId   String   @db.Uuid
-  objectKey String   @unique
+  id        String    @id @default(uuid()) @db.Uuid
+  ownerId   String    @db.Uuid
+  objectKey String    @unique
   purpose   String
   filename  String
   mediaType String
   size      Int
   deletedAt DateTime?
-  createdAt DateTime @default(now())
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
   @@index([ownerId])
 }
 
@@ -132,6 +135,7 @@ model AuthRateLimit {
   key       String   @id
   events    Json     @default("[]")
   expiresAt DateTime
+
   @@index([expiresAt])
 }
 
@@ -183,6 +187,7 @@ model Project {
   category       Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   skills         Skill[]
   proposals      Proposal[]
+  order          Order?
   budgetPiastres Int?
   deadline       DateTime?     @db.Date
   status         ProjectStatus @default(DRAFT)
@@ -216,6 +221,7 @@ model Proposal {
   deliveryDays  Int
   coverMessage  String
   status        ProposalStatus @default(SUBMITTED)
+  order         Order?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -246,6 +252,7 @@ model Service {
   skills                Skill[]
   packages              ServicePackage[]
   extras                ServiceExtra[]
+  orders                Order[]
   status                ServiceStatus    @default(DRAFT)
   publishedAt           DateTime?
   startingPricePiastres Int?
@@ -270,6 +277,7 @@ model ServicePackage {
   pricePiastres    Int
   deliveryDays     Int
   position         Int       @default(0)
+  orders           Order[]
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -350,24 +358,46 @@ enum OrderStatus {
   CANCELLED
 }
 
-// TODO: sync with M2 - minimal placeholder holding only what payments need to validate
-// the payable amount and request the funded transition. M2 owns the real Order model
-// (terms, extras, requirements, delivery). Replace this model, keep agreedAmountPiastres.
+// Shared order for both hiring paths (owned by M2; payments reads agreedAmountPiastres and
+// requests the funded transition). The agreed terms are copied into `terms` at creation
+// and never change, so later listing edits cannot alter an order. Exactly-once creation
+// is enforced by the unique projectId and proposalId (project path) and by the unique
+// (clientId, requestKey) pair (service path, a client-supplied Idempotency-Key).
+enum OrderSource {
+  PROJECT
+  SERVICE
+}
+
 model Order {
-  id                   String        @id @default(uuid()) @db.Uuid
-  clientId             String        @db.Uuid
-  client               User          @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
-  studentId            String        @db.Uuid
-  student              User          @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  id                   String          @id @default(uuid()) @db.Uuid
+  source               OrderSource
+  clientId             String          @db.Uuid
+  client               User            @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  studentId            String          @db.Uuid
+  student              User            @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  projectId            String?         @unique @db.Uuid
+  project              Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  proposalId           String?         @unique @db.Uuid
+  proposal             Proposal?       @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  serviceId            String?         @db.Uuid
+  service              Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  servicePackageId     String?         @db.Uuid
+  servicePackage       ServicePackage? @relation(fields: [servicePackageId], references: [id], onDelete: Restrict)
   agreedAmountPiastres Int
-  status               OrderStatus   @default(AWAITING_PAYMENT)
+  deliveryDays         Int
+  terms                Json
+  requestKey           String?
+  requestFingerprint   String?
+  status               OrderStatus     @default(AWAITING_PAYMENT)
   payments             Payment[]
   escrow               EscrowRecord?
-  createdAt            DateTime      @default(now())
-  updatedAt            DateTime      @updatedAt
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
+  @@unique([clientId, requestKey])
   @@index([clientId, status])
   @@index([studentId, status])
+  @@index([serviceId])
 }
 
 enum PaymentStatus {

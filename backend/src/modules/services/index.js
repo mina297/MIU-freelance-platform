@@ -13,7 +13,10 @@ const lazyPrisma = new Proxy({}, {
 
 // Publishing policy: any active student may publish. Whether approved verification is
 // required (BR-06 versus the undecided "verification gates") is a pending team decision.
-const service = createServicesService({ prisma: lazyPrisma });
+// Loaded lazily: the orders module depends on this one, so a top-level require would be circular.
+const commitments = { hasServiceOrders: (serviceId) => require("../orders").service.hasServiceOrders(serviceId) };
+
+const service = createServicesService({ prisma: lazyPrisma, commitments });
 
 // The service is exported so the quotes and orders modules depend on it, not its tables.
 module.exports = { service, router: createServicesRouter(service) };

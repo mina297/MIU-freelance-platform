@@ -65,6 +65,22 @@ function createProposalsService({ prisma, projects, users, canSubmit = () => tru
   }
 
   return {
+    // Raw proposal for the orders module (acceptance). Callers check ownership themselves.
+    async getProposalForOrder(id) {
+      if (!UUID.test(id)) return null;
+      return prisma.proposal.findUnique({ where: { id } });
+    },
+
+    // Called by the orders module inside its own transaction (db is the transaction
+    // client). Returns 0 when the proposal was no longer SUBMITTED or SHORTLISTED.
+    async acceptForOrder(db, { proposalId, projectId }) {
+      const { count } = await db.proposal.updateMany({
+        where: { id: proposalId, projectId, status: { in: EDITABLE } },
+        data: { status: "ACCEPTED" },
+      });
+      return count;
+    },
+
     // Returns { proposal, created }. A repeated submission returns the existing record,
     // including a withdrawn one: a withdrawn offer is never silently restored.
     async submit(user, projectId, body) {

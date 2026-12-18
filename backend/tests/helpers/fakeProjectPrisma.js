@@ -45,7 +45,8 @@ function createFakePrisma({ categories = ["web_development"], skills = ["react",
     },
     updateMany: async ({ where, data }) => {
       const p = projects.get(where.id);
-      if (!p || p.clientId !== where.clientId || p.status !== where.status) return { count: 0 };
+      const statusOk = where.status.in ? where.status.in.includes(p?.status) : p?.status === where.status;
+      if (!p || p.clientId !== where.clientId || !statusOk) return { count: 0 };
       apply(p, data);
       return { count: 1 };
     },
