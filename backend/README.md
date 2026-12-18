@@ -476,3 +476,42 @@ Verification: `npm test` passed all 125 unit tests (idempotency, decline, delaye
 repeated events, rollback, role access, own-records-only, reconciliation) using an in-memory
 Prisma stand-in. The migration was generated with `prisma migrate diff` and **not applied**;
 real SQL, row locking, concurrency and persistence after restart are untested.
+
+## Committee case review API (M3) — 18 December 2026
+
+Shared case workflow (`src/modules/cases`), used by Finance now and reusable by Support
+and AI/Quality: mount `createCommitteeCasesRouter` with the committee, a base path and
+`related` records. Backend only; no committee screens, as the Phase 2 plan requires.
+
+| Route | Who | Purpose |
+| --- | --- | --- |
+| `GET /api/v1/admin/cases` and `/admin/cases/:id` | Super Admin | Inspect every committee's queue and a case's history |
+| `POST /api/v1/admin/cases` | Super Admin | Open a case (committee, subjectType, subjectId, summary) |
+| `POST /api/v1/admin/cases/:id/assign` | Super Admin | Assign to an **active member of the case's own committee** |
+| `POST /api/v1/admin/cases/:id/decision` | Super Admin | Final decision on an escalated case (reason required) |
+| `GET /api/v1/committee/finance/cases` and `/:id` | Finance member | Only cases assigned to them; detail adds history and the related payment, transaction, provider reference and escrow status |
+| `POST /api/v1/committee/finance/cases/:id/resolve` | Finance member | Outcome `NO_ACTION_REQUIRED` or `ISSUE_CONFIRMED` plus reason |
+| `POST /api/v1/committee/finance/cases/:id/escalate` | Finance member | Hand over to the Super Admin with a reason |
+
+Statuses: `OPEN` → `ASSIGNED` → `RESOLVED`, or `ASSIGNED` → `ESCALATED` → `RESOLVED` (Super
+Admin). Transitions are guarded, so repeats are idempotent and conflicting requests cannot
+skip a state. Every change, its history row and its audit event commit together. A case
+that is unassigned, assigned to someone else, or in another committee answers 404 to a
+reviewer. Committee membership comes from `CommitteeAccount` (`src/middleware/committee.js`),
+so no change to the session contract was needed. Committee members cannot reach
+committee-account management or the audit log (Super Admin only), which a test covers.
+
+A late or conflicting provider event, ignored by payments so it cannot change a finished
+payment, now opens one Finance case (deduplicated by event id) for human review.
+
+Decisions are **documentary only**: no outcome releases, refunds or moves money. Release,
+refund and payout rules and any real sandbox actions wait for decisions OD-04 and OD-05.
+The Super Admin dashboard also shows case counts by status.
+
+Migration `20261218150000_add_review_cases` adds `ReviewCase` and `ReviewCaseEvent`.
+Pending sync with M1: session could carry `committee` (the lookup is then skipped), and the
+audit writer is still the placeholder. Support and AI/Quality still need their own mounting.
+
+Verification: `npm test` passed all 144 unit tests with an in-memory Prisma stand-in. The
+migration was generated with `prisma migrate diff` and **not applied**; real SQL,
+concurrency and persistence after restart are untested.

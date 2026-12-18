@@ -18,5 +18,6 @@ router.use(require("./modules/services").router);
 router.use(require("./modules/dashboard"));
 router.use(require("./modules/admin"));
 router.use(require("./modules/payments"));
+router.use(require("./modules/cases").router);
 
 module.exports = router;
