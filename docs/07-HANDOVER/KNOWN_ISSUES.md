@@ -7,6 +7,51 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Task 5 final acceptance — 18 December 2026
+
+The previously pending local real-database and signed-in browser checks below
+are completed for Task 5. Isolated PostgreSQL integration passed 22/22,
+including durable profile/preferences/image storage across backend restart.
+Browser checks confirmed client preference restoration, account separation,
+photo-picker stability, saved profile/portfolio images and a five-second save
+failure with immediate preview, rollback, error and successful retry.
+
+Remaining limitations: first uncached access needs network/session checks;
+the frontend broad suite has two existing footer/Google-signup copy failures
+(460/462 passed); build retains its large-chunk advisory. At 390px the original
+account-settings panel horizontally overflows, while the profile fits. Its CSS
+and layout were preserved at the user's explicit request. Real-device and full
+assistive-technology acceptance remain unperformed. Notifications/messaging
+delivery, financial operations and account deletion remain other task scopes.
+The client-contact guard is ready for Task 6; no conversation endpoint is claimed.
+See [Task 5](MEMBER1_BACKEND_TASK5.md).
+
+## Immediate feedback and cached profile entry — 18 December 2026
+
+M1 profile/settings/portfolio actions now support immediate display, confirmed
+rollback and explicit retry. Sign-in and existing-link hover/focus preload
+resources; a bounded session-scoped memory cache removes repeated successful
+reads and retains already loaded content during background refresh. Initial
+uncached loads still require the network; this is not an offline mode or a
+performance guarantee for other members' routes. No page redesign/CSS changes.
+55 focused tests plus the final 12-check editor refresh run passed; lint/build
+passed. Real throttled-browser acceptance remains pending. The last broad run's
+two new request-count fixtures were updated/retested successfully; the existing
+footer and Google-signup copy failures remain. See [Task 5](MEMBER1_BACKEND_TASK5.md).
+
+## Task 5 profile/upload acceptance — 18 December 2026
+
+File selection no longer triggers a whole-route loading replacement during normal
+session revalidation. Remote student/client edits, account photos, publication and
+language/appearance preferences are connected. Signed-in browser upload, mobile,
+keyboard/screen-reader and real PostgreSQL restart-persistence acceptance remain
+pending; no test targeted real account records. Remote notifications, payments
+and account deletion remain unavailable. See [Task 5](MEMBER1_BACKEND_TASK5.md).
+The Task 5 frontend full run passed 440/442; unchanged footer and Google-signup
+copy assertions failed. Focused profile/session/portfolio and route checks passed;
+lint and build passed. Details are in the handover, without claiming a green full
+frontend suite.
+
 ## Authentication policy implementation — 18 December 2026
 
 Shared PostgreSQL rate-limit buckets now replace the earlier process-local IP

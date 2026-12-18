@@ -80,6 +80,26 @@ test("login must confirm the cookie identity before granting frontend access", a
   }
 });
 
+test("focus and route revalidation keep the mounted page ready until the server responds", async () => {
+  const transport = api();
+  const session = createServerSession({ api: transport });
+  await session.login({});
+  const response = deferred();
+  transport.currentUser = async () => response.promise;
+  const refresh = session.restore();
+  assert.equal(session.getSnapshot().phase, "ready");
+  assert.equal(session.getSnapshot().session.user.id, user().id);
+  assert.equal(
+    session.restore(),
+    refresh,
+    "focus/visibility events share one check",
+  );
+  response.resolve(missing());
+  await refresh;
+  assert.equal(session.getSnapshot().session.status, "expired");
+  assert.equal(session.getSnapshot().session.user, null);
+});
+
 test("stale hydration cannot overwrite a later login", async () => {
   const old = deferred();
   let reads = 0;
@@ -103,7 +123,10 @@ test("stale hydration cannot overwrite a later login", async () => {
 });
 
 test("security changes discard pre-change session reads and make a fresh server check", async () => {
-  for (const fresh of [missing(), { ok: true, user: user({ id: "another-session" }) }]) {
+  for (const fresh of [
+    missing(),
+    { ok: true, user: user({ id: "another-session" }) },
+  ]) {
     const stale = deferred();
     let reads = 0;
     let signal;

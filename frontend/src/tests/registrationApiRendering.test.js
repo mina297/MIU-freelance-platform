@@ -105,6 +105,24 @@ test("email registration and confirmation use truthful persistence copy and Arab
       };
       globalThis.fetch = async (url, options) => {
         calls.push(url);
+        if (url.endsWith("/profile")) {
+          assert.equal(options.method, "GET");
+          assert.equal(options.credentials, "same-origin");
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              profile: {
+                id: user.id,
+                role: user.role,
+                displayName: user.displayName,
+                version: 0,
+                isPublic: false,
+                data: {},
+              },
+            }),
+            { status: 200 },
+          );
+        }
         if (url.endsWith("/login"))
           assert.deepEqual(JSON.parse(options.body), {
             email: input.email,
@@ -119,6 +137,7 @@ test("email registration and confirmation use truthful persistence copy and Arab
         "/api/v1/auth/register",
         "/api/v1/auth/login",
         "/api/v1/users/me",
+        "/api/v1/users/me/profile",
       ]);
       assert.equal(registered.ok, true);
       assert.equal(registered.requiresSignIn, undefined);

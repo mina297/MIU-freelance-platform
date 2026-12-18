@@ -14,6 +14,8 @@ import HelpCenterPage from "../help/HelpCenterPage.jsx";
 import HelpArticlePage from "../help/HelpArticlePage.jsx";
 import { ownsProfile } from "./utils/profileOwnership.js";
 import { settingsTabs } from "./freelancerSettingsModel.js";
+import { isServerProfileId } from "./utils/remoteStudentProfile.js";
+import RemoteProfilePage from "./RemoteProfilePage.jsx";
 
 export function MyProfileRoute() {
   const { session } = useAuth();
@@ -32,6 +34,15 @@ export function StudentProfileRoute({ own = false }) {
   const studentId = own ? session.user.id : routeParams.studentId;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // Live routes never resolve legacy fixture IDs into somebody's demo profile.
+  if (!isServerProfileId(studentId))
+    return (
+      <RemoteProfilePage
+        own={own}
+        profileId={studentId}
+        expectedRole="STUDENT"
+      />
+    );
   const setSettingsSection = (section) => {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -49,11 +60,13 @@ export function StudentProfileRoute({ own = false }) {
             <Link to="/profile">{t("Back to my profile")}</Link>
           </div>
         )}
-      <p className="sr-only">
-        {t(
-          "Fictional Phase 1 profile. Account badges are simulated. Historical design samples use separate IDs.",
-        )}
-      </p>
+      {!isServerProfileId(studentId) && (
+        <p className="sr-only">
+          {t(
+            "Fictional Phase 1 profile. Account badges are simulated. Historical design samples use separate IDs.",
+          )}
+        </p>
+      )}
       <StudentProfilePage
         key={`${studentId}:${session.user?.id ?? "visitor"}:${params.get("tab")}`}
         studentId={studentId}
@@ -105,11 +118,17 @@ export function ClientProfileRoute({ own = false }) {
   const clientId = own ? session.user.id : routeParams.clientId;
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  if (!isServerProfileId(clientId))
+    return (
+      <RemoteProfilePage own={own} profileId={clientId} expectedRole="CLIENT" />
+    );
   return (
     <>
-      <p className="px-5 pt-5 text-sm text-[var(--theme-accent,var(--color-miu-red))]">
-        {t("Fictional Phase 1 client profile.")}
-      </p>
+      {!isServerProfileId(clientId) && (
+        <p className="px-5 pt-5 text-sm text-[var(--theme-accent,var(--color-miu-red))]">
+          {t("Fictional Phase 1 client profile.")}
+        </p>
+      )}
       <ClientProfilePage
         key={`${clientId}:${session.user?.id ?? "visitor"}`}
         clientId={clientId}
@@ -134,6 +153,8 @@ export function ProfileEditRoute() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const destination = "/profile";
+  if (!isServerProfileId(session.user.id))
+    return <RemoteProfilePage own editing />;
   return (
     <ProfileEditPage
       profileId={session.user.id}

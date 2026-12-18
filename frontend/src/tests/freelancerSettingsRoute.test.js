@@ -56,6 +56,56 @@ test("remote profile routes wait for backend data; editors and security forms ex
       render("/profile?settings=security", { status: "anonymous", user: null }),
       /Current password|Sign out all sessions/,
     );
+    const { default: Settings } = await vite.ssrLoadModule(
+      "/src/features/profiles/FreelancerSettings.jsx",
+    );
+    const remoteSession = {
+      ...session,
+      user: { ...session.user, id: "11111111-1111-4111-8111-111111111111" },
+    };
+    const settings = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(
+          AuthContext.Provider,
+          { value: { session: remoteSession } },
+          React.createElement(Settings, {
+            profile: {
+              id: remoteSession.user.id,
+              role: "student",
+              displayName: "Original owner",
+            },
+            section: "account",
+          }),
+        ),
+      ),
+    );
+    assert.match(settings, /class="freelancer-settings"/);
+    for (const section of [
+      "account",
+      "professional",
+      "security",
+      "notifications",
+      "privacy",
+      "payments",
+      "preferences",
+      "management",
+    ])
+      assert.match(settings, new RegExp(`id="profile-panel-${section}"`));
+    for (const originalCard of [
+      "Profile completion",
+      "Contact and personal details",
+      "Portfolio",
+      "Security preferences",
+      "Workspace preferences",
+      "Communication preferences",
+      "Manage your account",
+    ])
+      assert.ok(settings.includes(originalCard), originalCard);
+    assert.match(settings, /settings-account-identity/);
+    assert.match(settings, /settings-account-contact/);
+    assert.doesNotMatch(settings, /settings-workspace grid gap-6/);
     const { ProfileEditor, SecuritySettings } = await vite.ssrLoadModule(
       "/src/features/profiles/RemoteProfilePage.jsx",
     );

@@ -52,6 +52,32 @@ letter-and-number policy with matching confirmation.
 | `GET /profiles/:id` | UUID path | Published active Student/Client only, otherwise 404. Excludes email, contact/security settings and private version/publication metadata. |
 | `GET /files/:id/download` | UUID path | Active owner by default; missing/foreign/deleted 404. Proxies audited attachment bytes with no-store, nosniff and sandbox; no bucket/key/provider URL returned. |
 
+**Public student summary (function for Member 5).** `getPublicStudentSummary(prisma, id)` in
+`backend/src/features/profiles/publicSummary.js` returns
+`{id, displayName, headline, shortBio, location, skills, languages, verified}` for a
+published, active Student, or `null` (the HTTP layer answers 404). It never returns email,
+country, account status, version, links, rate or unpublished data; new profile fields stay
+private until added to its allowlist. `GET /profiles/:id` uses the same
+`isPubliclyVisible` rule. Ratings come from Member 2 and are not part of this summary.
+
+**Student portfolio (Member 1).** Students keep up to 12 items; each has a title (≤120),
+an optional description (≤500) and one image stored in the private bucket.
+
+| Endpoint | Input | Result |
+| --- | --- | --- |
+| `GET /users/me/portfolio` | None | Own items with `hasImage`, `mediaType`, `size`, `imageUrl`. Student only. |
+| `POST /users/me/portfolio` | `{title, description?}` | 201 new item; 409 at 12 items. |
+| `PATCH /users/me/portfolio/:id` | `{title?, description?}` | Own item only, otherwise 404. |
+| `DELETE /users/me/portfolio/:id` | None | Removes the item and its stored image. |
+| `PUT /users/me/portfolio/:id/image` | Raw bytes, `Content-Type` image/png, image/jpeg or image/webp, ≤5 MB | The format is checked from the file's bytes, not the declared type or name; 415 on mismatch, 413 when too large. Replaces and deletes the previous image. |
+| `GET /profiles/:id/portfolio` | UUID path | Items that have images, only for a published, active student, otherwise 404. No storage keys. |
+| `GET /portfolio/:itemId/image` | UUID path | Image bytes for the owner, or for anyone while the owner's profile is published; otherwise 404. `nosniff`, sandbox CSP, `private` cache of 60 seconds. |
+
+All writes require the student's own session and an allowed origin, and are audited as
+`PORTFOLIO_CHANGED`. Upload needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
+`PRIVATE_STORAGE_BUCKET`; without them uploads answer 503. Migration
+`20261218190000_portfolio_items` adds the table with RLS and no browser grants.
+
 Editable profile data: headline ≤120, shortBio ≤500, about ≤5000, location ≤120,
 organizationName/fieldOfStudy ≤150, yearLabel ≤80, availability ≤100; skills and
 languages up to 30 non-empty strings ≤80; links up to five credential-free HTTPS
@@ -389,6 +415,26 @@ Frontend mock data does not imply these APIs are running.
 Do not generate backend services from this document unless explicitly assigned and authorized.
 
 ## Related Documents
+
+### Phase 2 Task 5 profile additions — 18 December 2026
+
+`DELETE /api/v1/users/me/portfolio/:id/image` is student-owner-only and
+idempotent for an existing owned item. It returns `{ ok: true }`, retains
+metadata, retires the private file and audits actual removal atomically.
+Missing/foreign items return missing; wrong roles remain denied.
+
+Public profile JSON includes `searchIndexable`, `allowClientMessages`, and
+`presence`. Hidden presence keys are omitted; `lastActiveAt` requires explicit
+consent, while `online` uses a five-minute active-session window. Public profile
+GET supplies `X-Robots-Tag` from publication/indexing policy; owner GET is
+noindex. Private settings never enter public data or M5's allowlisted summary.
+
+The implemented owner profile POST accepts optional validated first/last names
+and private language/appearance preferences and returns the committed profile
+version. Student/client account photos use owner-only raw `PUT` and `DELETE`
+`/api/v1/users/me/profile/image`; `GET /api/v1/profiles/:id/image` checks ownership
+or active-account publication on every read. See the
+[Task 5 contract](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md#api-and-persistence).
 
 - [System Architecture](SYSTEM_ARCHITECTURE.md)
 - [Data Models](DATA_MODELS.md)
