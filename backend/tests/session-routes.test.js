@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { createHash } = require("node:crypto");
 const { test } = require("node:test");
-const { createApp } = require("../src/app");
+const { createApp } = require("./helpers/testApp");
 const { SESSION_IDLE_MS } = require("../src/features/auth/sessions");
 
 const token = "ab".repeat(32);

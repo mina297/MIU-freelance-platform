@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { test } = require("node:test");
-const { createApp } = require("../src/app");
+const { createApp } = require("./helpers/testApp");
 const { verifyPassword } = require("../src/features/auth/passwords");
 
 const valid = (role = "client") => ({
@@ -55,22 +55,22 @@ test("Register HTTP creates Student/Client accounts with 201, safe fields and no
   }
 });
 
-test("Register HTTP rejects invalid data and privileged roles before accessing the database", async () => {
-  await withServer(() => assert.fail("Invalid data must not initialize Prisma"), async (post) => {
-    for (const values of [
-      {}, [], { ...valid(), role: "admin" },
-      { ...valid(), verificationStatus: "APPROVED" },
-      { ...valid("student"), email: "demo@example.test" },
-      { ...valid(), acceptTerms: false },
-    ]) {
+test("Register HTTP rejects invalid data and privileged roles before accessing account storage", async () => {
+  for (const values of [
+    {}, [], { ...valid(), role: "admin" },
+    { ...valid(), verificationStatus: "APPROVED" },
+    { ...valid("student"), email: "demo@example.test" },
+    { ...valid(), acceptTerms: false },
+  ]) {
+    await withServer(() => assert.fail("Invalid data must not access account storage"), async post => {
       const response = await post(JSON.stringify(values));
       assert.equal(response.status, 400);
       const body = await response.json();
       assert.equal(body.ok, false);
       assert.ok(body.errors);
       assert.ok(!JSON.stringify(body).includes(valid().password));
-    }
-  });
+    });
+  }
 });
 
 test("Register HTTP returns 409 for an existing email and a raced unique conflict", async () => {

@@ -8,6 +8,16 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+Authentication policy addition (18 December): AuthRateLimit stores `key` (HMAC
+digest primary key), bounded JSON `events` (request/failure/pending timestamps and
+random non-credential IDs), and indexed `expiresAt`. No user FK is intentional:
+unknown addresses must have indistinguishable cooldowns. No raw email, IP,
+password, session or reset token is stored in the bucket. PostgreSQL transactions
+and row locks serialize updates; expiry uses the database clock and opportunistic
+cleanup. RLS/browser grants are restricted by migration
+`20261218040000_auth_rate_limits`. See
+[the policy](../../AUTHENTICATION_SECURITY_POLICY.md).
+
 ### Remote account security and profile records — 18 December 2026
 
 Recovery-audit addition: User.lastResetRequestedAt is a nullable private timestamp
