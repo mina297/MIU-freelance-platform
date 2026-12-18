@@ -69,6 +69,14 @@ function createCasesService({ prisma, audit, related = {} }) {
   return {
     open,
 
+    // For committee modules that act on a case's subject (e.g. Marketplace Operations
+    // hiding a review): the same assigned-case check, and a history and audit entry for
+    // an action that does not change the case status. Both take the caller's transaction.
+    loadAssigned,
+    async logAction(tx, { caseId, actorId, action, status, reason }) {
+      await record(tx, { caseId, actorId, action, from: status, to: status, reason });
+    },
+
     async adminOpen(actor, body) {
       const input = parseCreateCase(body);
       return prisma.$transaction(async (tx) => {
