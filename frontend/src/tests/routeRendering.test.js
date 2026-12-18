@@ -640,11 +640,7 @@ test("all five authentication routes render labeled forms or role selection", as
           assert.match(html, /Sign in with your saved account/);
           assert.doesNotMatch(html, /Demo password|admin_001@example.test/);
         } else {
-          assert.match(
-            html,
-            /Accounts stay in this browser until site data is cleared/,
-          );
-          assert.match(html, /Sign in again after refresh/);
+          assert.match(html, /Request a secure password reset link by email/);
         }
       }
       assert.doesNotMatch(html, /routing placeholder only/i);
@@ -672,14 +668,12 @@ test("all five authentication routes render labeled forms or role selection", as
         /Simulated session controls|Demo navigation|Phase 1 routing demonstration/,
       );
       if (
-        !["/register/role", "/register", "/register?role=super_admin"].includes(
+        !["/register/role", "/register", "/register?role=super_admin", "/reset-password"].includes(
           path,
         )
       ) {
         assert.match(html, /<form/);
         assert.match(html, /<label[^>]+for=/);
-        if (!path.startsWith("/register") && !path.startsWith("/login"))
-          assert.match(html, /Sign in again after refresh/);
         assert.doesNotMatch(html.replace(/<[^>]*>/g, " "), /Prototype|Phase 1/);
         assert.match(html, /class="auth-input"/);
         assert.match(html, /required=""/);
@@ -718,10 +712,10 @@ test("all five authentication routes render labeled forms or role selection", as
         assert.match(html, /href="\/terms#user-agreement"/);
         assert.match(html, /aria-label="Show Password"/);
         assert.match(html, /lucide-eye-off/);
-        assert.match(html, /Sign up with Google/);
+        assert.doesNotMatch(html, /Sign up with Google|google.student@/);
       }
       if (path === "/reset-password")
-        assert.match(html, /name="confirmPassword"/);
+        assert.match(html, /This reset link is invalid or expired/);
       if (/^\/login\b|^\/register\?role=(student|client)$/.test(path)) {
         assert.match(html, /auth-submit--pill[^>]*>[\s\S]*?lucide-arrow-right/);
       }

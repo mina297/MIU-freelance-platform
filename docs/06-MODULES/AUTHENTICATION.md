@@ -13,6 +13,46 @@ foundation verification: 6 unit/HTTP tests, 2 local PostgreSQL integration tests
 local fictional seed checks and a successful read-only Supabase connection.
 Task 2 now proceeds incrementally with Express by explicit user choice.
 
+## Task 2 completion update — 18 December 2026
+
+Email presentation follow-up: Forgot Password now uses a separate HTML/text renderer
+with MIU Freelance branding, the existing embedded logo, escaped first-name greeting,
+real reset URL/button, 15-minute expiry and ignore-request security notice. Shared
+recoveryPolicy constants keep displayed/backend expiry aligned. Resend remains the
+provider; keys, token generation, hashing and session semantics are unchanged.
+See [email setup](../05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md) for asset packaging.
+
+Audit follow-up: reset issuance now serializes through a conditional User-row
+update, enforces a persistent 60-second account cooldown, and invalidates previous
+unused links before creating the new one in the same transaction. A partial unique
+index independently permits only one unused reset token per user. Client email and
+password validation run before fetch; backend validation remains authoritative.
+Fixed operational failure events contain no recipient/provider error or secret.
+Real PostgreSQL race/rollback and HTTP reset/Login tests now pass; the earlier
+isolated-database test limitation below has been superseded for this audit.
+See [the security audit](../../PASSWORD_RESET_SECURITY_AUDIT.md).
+
+The [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md) records the current
+implementation and supersedes earlier local recovery/profile boundaries below.
+Recovery now uses expiring one-time email tokens through Resend; password changes
+require the current password. Password/reset/all-session revocation invalidate
+credential versions and sessions. Shared role/owner guards, controlled audit
+events and an owner-default private-file read interface are implemented.
+
+The routed account/profile source no longer uses localAuthStore, fictional Google
+accounts or browser profile edits. Old account/profile keys are removed on mount
+without migrating credentials. Email Register still automatically signs in and
+opens `/profile`; profile text is persisted remotely and private until explicitly
+published. Other modules' fixtures and language/theme preferences remain outside
+this user-authorized scope.
+
+The private Resend key/configuration loads, but actual inbox delivery and browser
+acceptance have not been tested. The existing running backend needed restart to
+load new routes; its recovery endpoint returned 404. Setup and manual acceptance
+steps are in [Recovery email setup](../05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md).
+Mail durability/distributed abuse controls, profile uploads and the full previous
+demo settings panels remain later integrations, not completed production claims.
+
 ## Task 2, part 1 — Registration validation only
 
 `backend/src/features/auth/registrationValidation.js` provides pure server-side

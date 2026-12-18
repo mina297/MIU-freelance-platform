@@ -102,8 +102,8 @@ test("profile workspace derives the active owner and public preview hides editin
       );
     for (const role of ["student", "client"]) {
       const own = render("/profile", role);
-      assert.match(own, /View public profile/);
-      assert.match(own, /Profile settings/);
+      assert.match(own, /Loading profile/);
+      assert.doesNotMatch(own, /View public profile/);
       assert.equal((own.match(/<main\b/g) ?? []).length, 1);
       assert.match(own, /class="application-avatar"/);
       assert.match(own, /href="\/profile"[^>]*[^<]*<svg[^>]*.*My profile/);
@@ -119,14 +119,11 @@ test("profile workspace derives the active owner and public preview hides editin
       assert.doesNotMatch(preview, /<button[^>]*>Add portfolio item<\/button>/);
     }
     const student = render("/profile");
-    for (const label of [
-      "About Me",
-      "Work Stats",
-      "Education",
-      "Experience",
-      "Languages",
-    ])
-      assert.ok(student.includes(label));
+    assert.match(student, /Loading profile/);
+    assert.doesNotMatch(
+      student,
+      /About Me|Work Stats|Frontend Developer Intern/,
+    );
     assert.doesNotMatch(
       student,
       /100%|Ahmed Mohamed|Frontend Developer Intern/,
