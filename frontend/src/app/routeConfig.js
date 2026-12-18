@@ -279,6 +279,14 @@ export const routeConfig = [
     roles: [ROLES.CLIENT],
   },
   {
+    path: "/escrow/:orderId",
+    title: "Order escrow",
+    layout: "app",
+    access: "roles",
+    roles: [ROLES.CLIENT, ROLES.STUDENT],
+    showInNavigation: false,
+  },
+  {
     path: "/client/payments",
     title: "Payments & escrow",
     layout: "app",

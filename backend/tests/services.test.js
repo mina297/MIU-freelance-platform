@@ -135,6 +135,37 @@ describe("services service", () => {
     await rejects(strict.publish(owner, draft.id), 403, "NOT_ELIGIBLE");
   });
 
+  test("an uncommitted service can be removed with its packages and extras, and repeating is safe", async () => {
+    const removable = createServicesService({ prisma, now: () => NOW, commitments: { hasServiceOrders: async () => false } });
+    const created = await removable.createDraft(owner, complete());
+    await removable.publish(owner, created.id);
+    await removable.removeService(owner, created.id);
+    assert.equal(prisma.services.size, 0);
+    assert.equal(prisma.packages.size, 0);
+    assert.equal(prisma.extras.size, 0);
+    await rejects(removable.removeService(owner, created.id), 404, "NOT_FOUND");
+  });
+
+  test("a service with orders cannot be removed (pause instead); others get 404", async () => {
+    const committed = createServicesService({ prisma, now: () => NOW, commitments: { hasServiceOrders: async () => true } });
+    const created = await committed.createDraft(owner, complete());
+    await rejects(committed.removeService(owner, created.id), 409, "SERVICE_COMMITTED");
+    await rejects(committed.removeService(other, created.id), 404, "NOT_FOUND");
+    assert.equal(prisma.services.size, 1);
+  });
+
+  test("an order created after the check (foreign key violation) still blocks removal", async () => {
+    const racing = createServicesService({ prisma, now: () => NOW, commitments: { hasServiceOrders: async () => false } });
+    const created = await racing.createDraft(owner, complete());
+    prisma.failNextDeleteWith = Object.assign(new Error("fk"), { code: "P2003" });
+    await rejects(racing.removeService(owner, created.id), 409, "SERVICE_COMMITTED");
+  });
+
+  test("removal needs the commitments dependency: it never guesses", async () => {
+    const created = await service.createDraft(owner, complete());
+    await assert.rejects(service.removeService(owner, created.id), /commitments/);
+  });
+
   test("public listing shows only published services, converts the price filter and paginates", async () => {
     const live = await service.createDraft(owner, complete());
     await service.publish(owner, live.id);

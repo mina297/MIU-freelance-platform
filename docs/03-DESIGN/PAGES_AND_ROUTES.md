@@ -7,6 +7,63 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+Latest user direction, 18 December: the original full Profile Settings interface
+and its eight existing student sections are restored. Client Profile settings
+again opens `/profile/edit`; the newly added client settings menu was removed.
+Existing page design, controls and content must be preserved unless the user
+explicitly requests a visual change. Remote persistence and upload repairs stay
+behind the original components. No CSS files changed. This supersedes the
+additional client query-menu navigation described in the earlier update below.
+
+### Task 5 profile integration — 18 December 2026
+
+Student profiles retain their existing header/cards/tabs with remote data. Client
+profiles now load remote data as well. Both owners can use
+`/profile?settings=account|professional|privacy|preferences|security`; student
+settings reuse the application sidebar, and client settings expose those existing
+query destinations in the profile workspace. Account photos persist remotely.
+Only the initial data/session check shows loading; subsequent successful session
+checks keep the active page/form mounted. See [Task 5](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md).
+This supersedes the unavailable-preferences statement in the earlier update below.
+
+### Remote account/profile integration — 18 December 2026
+
+Active `/profile`, `/profile/edit`, `/students/:studentId` and `/clients/:clientId`
+now load backend profiles, without fixture/local-storage fallback. Own editing uses
+server ownership/version checks. Profiles start private and empty; publication is
+an explicit owner choice. Unknown/unpublished profile IDs are unavailable instead
+of showing sample identities. `/profile?settings=security` exposes current-password
+change and all-session sign-out. Account/professional/privacy settings open the
+remote editor; other former demo settings report unavailable until integrated.
+
+Forgot password stays on its route and displays generic acceptance. Reset password
+requires the email URL-fragment token, removes it from the URL, and asks only for
+new password/confirmation. Without a valid token it links to a new request. Success
+requires signing in with the new password; there is no email-only reset bypass.
+Google preview signup is disabled; legacy `method=google` opens the real email form.
+This supersedes earlier routed profile fixture/settings and mock-recovery notes.
+
+### Email registration confirmation — 18 December 2026
+
+Part 11 update, requested by the user: confirmed email sign-up now automatically
+signs in, confirms the cookie session and opens `/profile` for Student and Client.
+The confirmation and manual Sign in link below are now only the fallback when the
+account was saved but automatic sign-in could not finish. No new route is added.
+
+`/register?role=student` and `/register?role=client` now save through the Express
+Register API and show a confirmation on the same route. Email registration does
+not open `/profile` or start a session. The confirmation offers Sign in and Home.
+Login now authenticates through Express and confirms the cookie with `/users/me`.
+Student/client accounts open `/profile`; staff use an authorized return destination
+or role workspace. Refresh restores the server session. Protected pages wait for
+checks and fail closed with Retry on errors; public pages remain available.
+Logout revokes the backend session before reporting confirmed completion.
+Forgot/reset-password do not change saved accounts and report unavailable.
+No new route is introduced;
+existing public/protected route restrictions remain unchanged. Google preview
+completion retains its explicitly local session/profile behavior. This supersedes
+earlier notes that every registration automatically opens the participant profile.
+
 ### Integrated freelancer settings — 3 December 2026
 
 The student owner's Profile settings button now opens `?settings=account` inside
@@ -467,6 +524,16 @@ order. `/checkout/:orderId` is a client-only, ownership-checked standalone page.
 client-only `/client/payments` route implements shared transaction history in the
 existing application layout and navigation. Other dashboard placeholders remain
 unchanged. See [Checkout and Payment UI](../06-MODULES/CHECKOUT_PAYMENT_UI.md).
+
+Escrow page: `/escrow/:orderId` (`features/escrow/EscrowPage.jsx`) is registered for
+signed-in clients and students (app layout, not in navigation). It reads the live
+backend `GET /api/v1/orders/:id/escrow` (no in-memory data) and shows the agreed price,
+amount held or due, amount still to pay, the 10% platform fee, the freelancer payout and
+a four-stage timeline, with loading, not-found, signed-out and retryable error states.
+The backend returns 404 to anyone who is not that order's client, freelancer or an
+admin. The page does not yet link from other screens, and orders still created by the
+in-memory frontend flow have no backend id, so they show "Escrow unavailable" until
+checkout is moved to the backend.
 
 Authentication navigation (24 October 2026): successful registration starts the new account's session and opens `/`; successful login also opens `/` rather than a role dashboard or stored return URL. My workspace remains a separate role-aware navigation action. Public/application shells omit demo session controls and route inventories; protected route permissions are unchanged.
 

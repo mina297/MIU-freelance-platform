@@ -1,93 +1,173 @@
-import { useEffect, useReducer, useState } from "react";
-import { mockUsers } from "../data/fixtures/users.js";
-import { INITIAL_SESSION, sessionReducer } from "../features/auth/session.js";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AuthContext } from "./AuthContext.js";
-import { createLocalAuthStore } from "../features/auth/localAuthStore.js";
-import { createRegistrationProfile } from "../features/profiles/registrationProfiles.js";
-import { savedWorkspacePreferences } from "../features/profiles/freelancerSettingsModel.js";
-import { useTheme } from "../theme/ThemeContext.js";
-import { useLanguage } from "../i18n/LanguageContext.js";
+import { registerAccount } from "../features/auth/registrationApi.js";
+import { createServerSession } from "../features/auth/serverSession.js";
+import {
+  securityRequest,
+  requestPasswordRecovery,
+  resetSavedPassword,
+} from "../features/auth/securityApi.js";
+import SessionFeedback from "../features/auth/SessionFeedback.jsx";
+import { clearLegacyAccountData } from "../features/auth/clearLegacyAccountData.js";
+import {
+  syncProfileSession,
+  preloadProfileHref,
+} from "../features/profiles/utils/profilePreload.js";
+import SaveNoticeHost from "../features/profiles/components/SaveNoticeHost.jsx";
+import { createAccountPreferences } from "../features/profiles/utils/accountPreferences.js";
+import { LanguageContext, useLanguage } from "../i18n/LanguageContext.js";
+import { ThemeContext, useTheme } from "../theme/ThemeContext.js";
 
+const unavailable = () => ({
+  ok: false,
+  errors: { form: "This account operation is not available yet." },
+});
 export default function AuthProvider({ children }) {
-  const [session, dispatch] = useReducer(sessionReducer, INITIAL_SESSION);
-  const { setAppearance } = useTheme();
-  const { setLanguage } = useLanguage();
-  const ownerId =
-    session.status === "authenticated" && session.user?.role === "student"
-      ? session.user.id
-      : null;
-  useEffect(() => {
-    if (!ownerId) return;
-    const preferences = savedWorkspacePreferences(ownerId);
-    if (preferences) {
-      setAppearance?.(preferences.appearance);
-      setLanguage(preferences.language);
-    }
-  }, [ownerId, setAppearance, setLanguage]);
-  const [accounts] = useState(() => createLocalAuthStore(mockUsers));
-  const [, refreshAccounts] = useReducer((value) => value + 1, 0);
-  const [registrationSettings, setRegistrationSettings] = useState(
-    accounts.getRegistrationSettings,
+  const language = useLanguage();
+  const theme = useTheme();
+  const [preferences] = useState(() =>
+    createAccountPreferences({
+      initial: { language: language.language, appearance: theme.appearance },
+      apply: (value) => {
+        language.setLanguage(value.language);
+        theme.setAppearance(value.appearance);
+      },
+    }),
   );
+  const [server] = useState(() =>
+    createServerSession({
+      onStateChange: (state) => {
+        syncProfileSession(state);
+        preferences.connect(
+          state.source === "server" &&
+            state.phase === "ready" &&
+            ["student", "client"].includes(state.session.user?.role)
+            ? state.session.user.id
+            : null,
+        );
+      },
+    }),
+  );
+  const preferenceState = useSyncExternalStore(
+    preferences.subscribe,
+    preferences.getSnapshot,
+    preferences.getSnapshot,
+  );
+  const auth = useSyncExternalStore(
+    server.subscribe,
+    server.getSnapshot,
+    server.getSnapshot,
+  );
+  useEffect(() => {
+    clearLegacyAccountData();
+    void server.restore();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void server.restore();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const preload = (event) => {
+      const link = event.target.closest?.("a[href]");
+      if (link) preloadProfileHref(link.href, window.location.origin);
+    };
+    document.addEventListener("pointerover", preload);
+    document.addEventListener("focusin", preload);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("pointerover", preload);
+      document.removeEventListener("focusin", preload);
+    };
+  }, [server]);
+  const securityMutation = async (path, values) => {
+    const result = await securityRequest(path, values);
+    if (result.ok) await server.revalidateAfterSecurityChange();
+    return result;
+  };
   return (
-    <AuthContext.Provider
+    <LanguageContext.Provider
       value={{
-        session,
-        accountInformation: accounts.getOwnAccountInformation(session),
-        listAccounts: () => accounts.listUsers(session),
-        accountAudit: accounts.getAudit(session),
-        updateAccountStatus: (values) => {
-          const result = accounts.updateAccountStatus(session, values);
-          if (result.ok) refreshAccounts();
-          return result;
-        },
-        registrationSettings,
-        addRegistrationCountry: (values) => {
-          const result = accounts.addRegistrationCountry(session, values);
-          if (result.ok)
-            setRegistrationSettings(accounts.getRegistrationSettings());
-          return result;
-        },
-        startDemoSession: (userId) =>
-          dispatch({
-            type: "start",
-            user: accounts.findUser(userId),
-          }),
-        register: async (values) => {
-          const result = await accounts.register(values);
-          if (result.ok) {
-            createRegistrationProfile(result.user);
-            dispatch({ type: "start", user: result.user });
-          }
-          return result;
-        },
-        registerGoogle: async (values) => {
-          const result = await accounts.registerGoogle(values);
-          if (result.ok) {
-            createRegistrationProfile(result.user);
-            dispatch({ type: "start", user: result.user });
-          }
-          return result;
-        },
-        login: async (values) => {
-          const result = await accounts.login(values);
-          // Failed attempts must not preserve a previous privileged session.
-          dispatch(
-            result.ok
-              ? { type: "start", user: result.user }
-              : { type: "logout" },
-          );
-          return result;
-        },
-        forgotPassword: (email) => accounts.forgotPassword(email),
-        resetPassword: (values) => accounts.resetPassword(values),
-        changeOwnPassword: (values) =>
-          accounts.changeOwnPassword(session, values),
-        logout: () => dispatch({ type: "logout" }),
-        expireSession: () => dispatch({ type: "expire" }),
+        ...language,
+        setLanguage: (value, options) =>
+          options?.persist === false
+            ? preferences.preview({ language: value })
+            : void preferences.change({ language: value }),
       }}
     >
-      {children}
-    </AuthContext.Provider>
+      <ThemeContext.Provider
+        value={{
+          ...theme,
+          setAppearance: (value, options) =>
+            options?.persist === false
+              ? preferences.preview({ appearance: value })
+              : void preferences.change({ appearance: value }),
+          toggleTheme: () => {
+            const current = preferences.getValues().appearance;
+            void preferences.change({
+              appearance:
+                (current === "system" ? theme.theme : current) === "dark"
+                  ? "light"
+                  : "dark",
+            });
+          },
+        }}
+      >
+        <AuthContext.Provider
+          value={{
+            session: auth.session,
+            sessionPhase: auth.phase,
+            sessionSource: auth.source,
+            refreshSession: server.restore,
+            syncPreferences: preferences.accept,
+            accountInformation: auth.accountInformation,
+            registrationSettings: { countries: ["Egypt"], audit: [] },
+            listAccounts: () => [],
+            accountAudit: [],
+            updateAccountStatus: unavailable,
+            addRegistrationCountry: unavailable,
+            startDemoSession: unavailable,
+            registerGoogle: unavailable,
+            register: async (values) => {
+              const created = await registerAccount(values);
+              if (!created.ok) return created;
+              const signedIn = await server.login({
+                email: created.user.email,
+                password: values.password,
+              });
+              if (signedIn.ok && signedIn.user.id === created.user.id)
+                return signedIn;
+              if (signedIn.ok) await server.logout();
+              return created;
+            },
+            login: server.login,
+            googleSignIn: server.googleSignIn,
+            googleRegister: server.googleRegister,
+            forgotPassword: requestPasswordRecovery,
+            resetPassword: async (values) => {
+              const result = await resetSavedPassword(values);
+              if (result.ok) await server.revalidateAfterSecurityChange();
+              return result;
+            },
+            changeOwnPassword: (values) =>
+              securityMutation("/users/me/password", values),
+            listSessions: () => securityRequest("/users/me/sessions"),
+            revokeAllSessions: () =>
+              securityMutation("/users/me/sessions/revoke", {}),
+            logout: () => server.logout(),
+            expireSession: () => server.logout(true),
+          }}
+        >
+          <SessionFeedback
+            message={auth.error ?? preferenceState.error}
+            onRetry={() => {
+              if (auth.error) void server.retry();
+              else void preferences.retry();
+            }}
+          />
+          {children}
+          <SaveNoticeHost />
+        </AuthContext.Provider>
+      </ThemeContext.Provider>
+    </LanguageContext.Provider>
   );
 }

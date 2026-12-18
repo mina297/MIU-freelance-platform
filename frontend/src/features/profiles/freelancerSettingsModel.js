@@ -371,6 +371,14 @@ export function saveSettingsSection(session, section, value) {
   window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(all));
   return next;
 }
+export function validateAccountFieldGroup(value, keys) {
+  const errors = validateSettingsSection("account", value);
+  return Object.fromEntries(
+    Object.entries(errors).filter(
+      ([key]) => key === "form" || keys.includes(key),
+    ),
+  );
+}
 export const accountIdentityKeys = [
   "username",
   "country",

@@ -1,45 +1,34 @@
 /**
- * Client for the public student summary endpoint (Member 5).
- *
- *   GET /api/v1/students/:id/summary
- *
- * Works for signed-out visitors: no credentials are sent. The result is one of
- *   { status: "ready", data }   a published profile
- *   { status: "not_found" }     missing or unpublished (the API does not say which)
- *   { status: "error" }         network failure, server error or unreadable response
+ * Client for the public student summary (M5): GET /api/v1/students/:id/summary.
+ * Signed-out visitors can call it, so no credentials are sent. Resolves to
+ *   { status: "ready", data }  a published student
+ *   { status: "not_found" }    missing or unpublished (the API does not say which)
+ *   { status: "error" }        network failure, server error or unreadable response
+ * An aborted request rejects with the AbortError.
  */
+export const studentSummaryUrl = (studentId) =>
+  `/api/v1/students/${encodeURIComponent(studentId)}/summary`;
 
-const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL ?? "").replace(
-  /\/+$/,
-  "",
-);
+const isCount = (value) => Number.isInteger(value) && value >= 0;
 
-export function studentSummaryUrl(studentId, baseUrl = API_BASE_URL) {
-  return `${baseUrl}/api/v1/students/${encodeURIComponent(studentId)}/summary`;
-}
-
-/** True when the payload has the approved public fields in a usable shape. */
+/** True when the payload has the public fields and a usable rating summary. */
 export function isStudentSummary(value) {
+  const rating = value?.ratingSummary;
   return Boolean(
-    value &&
-    typeof value.id === "string" &&
-    typeof value.displayName === "string" &&
-    value.displayName.trim() &&
-    Array.isArray(value.skills) &&
-    value.skills.every((skill) => typeof skill === "string") &&
-    value.ratingSummary &&
-    Number.isFinite(value.ratingSummary.average) &&
-    Number.isFinite(value.ratingSummary.count),
+    typeof value?.id === "string" &&
+      typeof value.displayName === "string" &&
+      Array.isArray(value.skills) &&
+      rating &&
+      isCount(rating.count) &&
+      (rating.averageRating === null || Number.isFinite(rating.averageRating)) &&
+      [1, 2, 3, 4, 5].every((stars) => isCount(rating.breakdown?.[stars])),
   );
 }
 
-export async function fetchStudentSummary(
-  studentId,
-  { signal, baseUrl = API_BASE_URL, fetchImpl = globalThis.fetch } = {},
-) {
+export async function fetchStudentSummary(studentId, { signal, fetchImpl = globalThis.fetch } = {}) {
   let response;
   try {
-    response = await fetchImpl(studentSummaryUrl(studentId, baseUrl), {
+    response = await fetchImpl(studentSummaryUrl(studentId), {
       signal,
       credentials: "omit",
       headers: { Accept: "application/json" },
@@ -48,14 +37,17 @@ export async function fetchStudentSummary(
     if (error?.name === "AbortError") throw error;
     return { status: "error" };
   }
-
   if (response.status === 404) return { status: "not_found" };
   if (!response.ok) return { status: "error" };
+  const body = await response.json().catch(() => null);
+  return isStudentSummary(body?.data) ? { status: "ready", data: body.data } : { status: "error" };
+}
 
-  try {
-    const data = await response.json();
-    return isStudentSummary(data) ? { status: "ready", data } : { status: "error" };
-  } catch {
-    return { status: "error" };
-  }
+/** The API rating summary in the profile page's shape ({ average, count, distribution }). */
+export function toProfileRatingSummary({ count, averageRating, breakdown }) {
+  return {
+    average: averageRating ?? 0,
+    count,
+    distribution: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: breakdown[stars] })),
+  };
 }

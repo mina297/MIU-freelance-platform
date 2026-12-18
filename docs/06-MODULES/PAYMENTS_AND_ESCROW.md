@@ -73,6 +73,24 @@ Conceptual stages:
 
 These are illustrative statuses, not a finalized production state machine.
 
+### Sandbox backend implementation
+
+Implemented in `backend/src/modules/payments/escrowPolicy.js` (sandbox only, no real money):
+
+- **Funding:** checkout charges the first instalment, half of the agreed price (an odd
+  piastre goes to the first). Escrow stores the agreed total, the amount held so far and
+  the platform fee. The second instalment is not implemented yet.
+- **Platform fee:** 10% of the agreed price, rounded half up to a piastre, fixed when
+  escrow is created and deducted from the student's payout at release. Nothing is
+  charged to the client on top. Team decision for the demo, not an approved policy.
+- **Allowed moves:** Held → Release Pending, Refunded or Disputed; Release Pending →
+  Released or Disputed; Disputed → Released or Refunded. Released and Refunded are final.
+  Only Held is written today; release, refund and dispute endpoints come in later steps.
+- **Escrow page:** `/escrow/:orderId` in the frontend renders that view for the order's
+  client and freelancer (see [Pages and Routes](../03-DESIGN/PAGES_AND_ROUTES.md)).
+- **Escrow view** (`GET /orders/:id/escrow`) returns total, held, remaining, fee and
+  payout, all in EGP and marked simulated.
+
 The platform must not claim to act as a regulated custodian of funds without a valid legal and provider arrangement.
 
 ## 6. Transaction History

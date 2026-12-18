@@ -1,38 +1,57 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useMemo, useState } from "react";
-import {
-  helpArticles,
-  helpCategories,
-  searchHelpContent,
-} from "../../data/fixtures/help.js";
+import EmptyState from "../../components/feedback/EmptyState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import { searchHelpContent } from "../../data/fixtures/help.js";
 import FaqAccordion from "./components/FaqAccordion.jsx";
+import { filterHelpArticles } from "./filterHelpArticles.js";
+import { helpArticleEmptyKind, helpCountedLabel, helpTagLabel } from "./helpCopy.js";
+import { useHelpArticles } from "./useHelpArticles.js";
 
 /**
- * Help Center with search, FAQ accordion, and article links.
- * Expected route: `/help`
- *
- * @param {{
- *   onOpenArticle?: (slug: string) => void,
- *   onContactSupport?: () => void,
- * }} props
+ * Help Center (`/help`). Articles and categories come localized from
+ * GET /api/v1/help/articles, so they skip t(); FAQs are still Phase 1 fixtures.
+ * `requestState` replaces the live request (tests render a settled catalogue with it).
  */
-export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
-  const { t } = useLanguage();
+export default function HelpCenterPage({
+  onOpenArticle,
+  onContactSupport,
+  requestState = null,
+  initialQuery = "",
+  initialCategory = "all",
+}) {
+  const { language, t } = useLanguage();
+  const liveRequest = useHelpArticles();
+  const { status, catalogue, retry } = requestState ?? liveRequest;
+  const [query, setQuery] = useState(initialQuery);
+  // Category ids are shared by both languages, so the selection survives a language switch.
+  const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const ready = status === "ready" && Boolean(catalogue);
 
-  const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("all");
+  const articles = useMemo(
+    () => (ready ? filterHelpArticles(catalogue.articles, query, activeCategory, (tag) => helpTagLabel(tag, t)) : []),
+    [ready, catalogue, query, activeCategory, t],
+  );
+  const faqs = useMemo(
+    () => searchHelpContent(query, t).faqs.filter((faq) => activeCategory === "all" || faq.categoryId === activeCategory),
+    [query, t, activeCategory],
+  );
 
-  const results = useMemo(() => searchHelpContent(query, t), [query, t]);
+  const emptyKind =
+    status === "ready" && articles.length === 0
+      ? helpArticleEmptyKind({ catalogueCount: catalogue?.articles?.length ?? 0, query, categoryId: activeCategory })
+      : null;
+  const summaryQuery = query.trim();
+  const counts = {
+    articles: helpCountedLabel(language, "article", articles.length),
+    faqs: helpCountedLabel(language, "faq", faqs.length),
+  };
 
-  const articles = useMemo(() => {
-    if (activeCategory === "all") return results.articles;
-    return results.articles.filter((a) => a.categoryId === activeCategory);
-  }, [results.articles, activeCategory]);
-
-  const faqs = useMemo(() => {
-    if (activeCategory === "all") return results.faqs;
-    return results.faqs.filter((f) => f.categoryId === activeCategory);
-  }, [results.faqs, activeCategory]);
+  function clearArticleFilters() {
+    setQuery("");
+    setActiveCategory("all");
+  }
 
   return (
     <div className="w-full bg-surface-page">
@@ -51,7 +70,7 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(event) => setQuery(event.target.value)}
               placeholder={t("Search articles and FAQs…")}
               className="h-12 w-full rounded-full border border-border-soft bg-[var(--theme-surface,#fff)] px-5 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red"
             />
@@ -64,14 +83,16 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
             onClick={() => setActiveCategory("all")}
             label={t("All")}
           />
-          {helpCategories.map((cat) => (
-            <CategoryChip
-              key={cat.id}
-              active={activeCategory === cat.id}
-              onClick={() => setActiveCategory(cat.id)}
-              label={t(cat.label)}
-            />
-          ))}
+          {ready
+            ? catalogue.categories.map((category) => (
+                <CategoryChip
+                  key={category.id}
+                  active={activeCategory === category.id}
+                  onClick={() => setActiveCategory(category.id)}
+                  label={category.label ?? category.id}
+                />
+              ))
+            : null}
         </div>
 
         <section className="space-y-4">
@@ -94,26 +115,61 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
             </button>
           </div>
 
-          {articles.length === 0 ? (
-            <p className="rounded-panel border border-dashed border-border-soft bg-[var(--theme-surface,#fff)] p-6 text-sm text-ink-secondary">
-              {t("No articles match “")}
-              {query}”.
-            </p>
-          ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
+          {status === "loading" ? (
+            <LoadingState message={t("Loading help articles…")} />
+          ) : null}
+
+          {status === "error" ? (
+            <ErrorState
+              title={t("Help articles could not be loaded.")}
+              description=""
+              onRetry={retry}
+              retryLabel={t("Try again")}
+              announce
+              headingLevel={3}
+            />
+          ) : null}
+
+          {emptyKind ? (
+            <EmptyState
+              headingLevel={3}
+              description=""
+              title={
+                emptyKind === "catalogue"
+                  ? t("No help articles are available.")
+                  : emptyKind === "search"
+                    ? t("No articles match “{query}”.", {
+                        query: summaryQuery,
+                      })
+                    : t("No articles in this category.")
+              }
+              onAction={
+                emptyKind === "catalogue" ? undefined : clearArticleFilters
+              }
+              actionLabel={t("Clear filters")}
+            />
+          ) : null}
+
+          {ready && articles.length > 0 ? (
+            <ul
+              className="grid gap-4 sm:grid-cols-2"
+              dir={catalogue.direction}
+            >
               {articles.map((article) => (
-                <li key={article.slug}>
+                <li key={article.id}>
                   <button
                     type="button"
                     onClick={() => onOpenArticle?.(article.slug)}
                     className="flex h-full w-full flex-col rounded-panel border border-border-soft bg-[var(--theme-surface,#fff)] p-5 text-start shadow-[var(--shadow-panel)] hover:border-miu-red/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red"
                   >
                     <h3 className="text-base font-semibold text-miu-black">
-                      {t(article.title)}
+                      {article.title ?? article.slug}
                     </h3>
-                    <p className="mt-2 flex-1 text-sm text-ink-secondary">
-                      {t(article.summary)}
-                    </p>
+                    {article.summary ? (
+                      <p className="mt-2 flex-1 text-sm text-ink-secondary">
+                        {article.summary}
+                      </p>
+                    ) : null}
                     <span className="mt-3 text-sm font-semibold text-[var(--theme-accent,var(--color-miu-red))]">
                       {t("Read article →")}
                     </span>
@@ -121,7 +177,7 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
         </section>
 
         <section className="space-y-4">
@@ -129,19 +185,22 @@ export default function HelpCenterPage({ onOpenArticle, onContactSupport }) {
           <FaqAccordion items={faqs} />
         </section>
 
-        {!helpArticles.length ? null : (
-          <p className="text-xs text-ink-secondary">
-            {`Showing ${articles.length} article${articles.length === 1 ? "" : "s"} and ${faqs.length} FAQ${faqs.length === 1 ? "" : "s"}${query ? ` for “${query}”` : ""}.`}
+        {status === "ready" ? (
+          <p
+            className="text-xs text-ink-secondary"
+            dir={catalogue?.direction}
+          >
+            {summaryQuery
+              ? t("Showing {articles} and {faqs} for “{query}”.", { ...counts, query: summaryQuery })
+              : t("Showing {articles} and {faqs}.", counts)}
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );
 }
 
 function CategoryChip({ label, active, onClick }) {
-  const { t } = useLanguage();
-
   return (
     <button
       type="button"
@@ -152,7 +211,7 @@ function CategoryChip({ label, active, onClick }) {
           : "bg-[var(--theme-surface,#fff)] text-ink-secondary ring-1 ring-[color:var(--theme-border,#e5e7eb)] hover:text-miu-black"
       }`}
     >
-      {t(label)}
+      {label}
     </button>
   );
 }
