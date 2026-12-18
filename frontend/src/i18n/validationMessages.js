@@ -30,6 +30,20 @@ export default {
   "Could not save profile changes. Try again later.":
     "تعذّر حفظ تغييرات الملف الشخصي. حاول لاحقًا.",
   "Links must start with https://.": "يجب أن تبدأ الروابط بـ https://.",
+  "Sign up with Google": "التسجيل عبر Google",
+  "Signing up with Google as {value0}": "التسجيل عبر Google بالحساب {value0}",
+  "Your Google account verifies your email and name. No password is created.":
+    "حساب Google يتحقق من بريدك واسمك. لا يتم إنشاء كلمة مرور.",
+  "No account exists for this Google account yet. Create one from Sign up.":
+    "لا يوجد حساب لهذا الحساب على Google بعد. أنشئ حسابًا من التسجيل.",
+  "Google could not verify this sign-in. Try again.":
+    "تعذّر على Google التحقق من تسجيل الدخول. حاول مرة أخرى.",
+  "Google sign-in is unavailable. Use the email form.":
+    "تسجيل الدخول عبر Google غير متاح. استخدم نموذج البريد.",
+  "Google sign-in could not load. Use the email form.":
+    "تعذّر تحميل تسجيل الدخول عبر Google. استخدم نموذج البريد.",
+  "An account with this email already exists. Sign in with your email and password.":
+    "يوجد حساب بهذا البريد بالفعل. سجّل الدخول بالبريد وكلمة المرور.",
   "Account security changed. Sign in and try again.":
     "تغيّرت إعدادات أمان الحساب. سجّل الدخول وحاول مرة أخرى.",
   "Changing your password signs out all sessions.":

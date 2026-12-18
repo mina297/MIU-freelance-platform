@@ -13,7 +13,7 @@ function createPrivateFileAccess({ getPrisma, readObject, canRead = async () => 
     if (!readObject) throw new Error("Private storage is not configured.");
     const body = await readObject(file.objectKey);
     if (!Buffer.isBuffer(body) || body.length !== file.size) throw new Error("Invalid private object.");
-    await writeAudit(prisma, { actorId: user.id, targetId: file.id, action: "FILE_READ", reason: "AUTHORIZED_FILE_ACCESS" });
+    await writeAudit(prisma, { actorId: user.id, targetType: "PRIVATE_FILE", targetId: file.id, action: "FILE_READ", reason: "AUTHORIZED_FILE_ACCESS" });
     // Deliberately do not return storage paths, provider URLs or credentials.
     return { body, filename: file.filename, mediaType: file.mediaType };
   };
