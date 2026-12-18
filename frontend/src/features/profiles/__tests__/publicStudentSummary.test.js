@@ -4,81 +4,82 @@ import {
   fetchStudentSummary,
   isStudentSummary,
   studentSummaryUrl,
+  toProfileRatingSummary,
 } from "../api/studentSummaryApi.js";
-import {
-  composePublicStudentData,
-  emptyStudentContent,
-} from "../utils/publicSummary.js";
 
 const summary = {
-  id: "m5_sample_student_nour",
-  displayName: "Nour El-Sayed",
-  headline: "Graphic Design • Year 4",
-  skills: ["Branding", "Figma"],
-  ratingSummary: { average: 4.9, count: 32, distribution: [] },
+  id: "11111111-1111-4111-8111-111111111111",
+  displayName: "Nour Fictional",
+  headline: "UI designer",
+  skills: ["Figma"],
+  ratingSummary: { count: 3, averageRating: 4.33, breakdown: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 1 } },
 };
-const reply = (status, body) => async () => ({
-  status,
-  ok: status >= 200 && status < 300,
-  json: async () => {
-    if (body === undefined) throw new Error("bad json");
-    return body;
-  },
+const reply = (status, body) => async (url, options) => {
+  reply.last = { url, options };
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    json: async () => {
+      if (body === undefined) throw new Error("bad json");
+      return body;
+    },
+  };
+};
+const run = (fetchImpl) => fetchStudentSummary(summary.id, { fetchImpl });
+
+test("requests the encoded summary URL without credentials", async () => {
+  assert.equal(studentSummaryUrl("a b/c"), "/api/v1/students/a%20b%2Fc/summary");
+  await run(reply(200, { data: summary }));
+  assert.equal(reply.last.url, `/api/v1/students/${summary.id}/summary`);
+  assert.equal(reply.last.options.credentials, "omit");
 });
 
-test("builds an encoded summary URL", () => {
-  assert.equal(
-    studentSummaryUrl("a b/c", "http://x"),
-    "http://x/api/v1/students/a%20b%2Fc/summary",
-  );
-});
-
-test("maps API responses to ready, not_found and error", async () => {
-  const run = (fetchImpl) => fetchStudentSummary("id", { fetchImpl });
-  assert.deepEqual(await run(reply(200, summary)), { status: "ready", data: summary });
-  assert.deepEqual(await run(reply(404, {})), { status: "not_found" });
-  assert.deepEqual(await run(reply(500, {})), { status: "error" });
-  assert.deepEqual(await run(reply(200, { nope: true })), { status: "error" });
-  assert.deepEqual(await run(reply(200)), { status: "error" });
-  assert.deepEqual(
-    await run(async () => {
+test("maps responses to ready, not_found and error", async () => {
+  assert.deepEqual(await run(reply(200, { data: summary })), { status: "ready", data: summary });
+  assert.deepEqual(await run(reply(404, { error: { code: "NOT_FOUND" } })), { status: "not_found" });
+  for (const fetchImpl of [
+    reply(500, {}),
+    reply(200, summary), // missing { data } envelope
+    reply(200, { data: { ...summary, ratingSummary: { count: 1, averageRating: 5, breakdown: {} } } }),
+    reply(200),
+    async () => {
       throw new TypeError("network down");
-    }),
-    { status: "error" },
-  );
+    },
+  ]) {
+    assert.deepEqual(await run(fetchImpl), { status: "error" });
+  }
 });
 
 test("an aborted request is rethrown, not reported as an error", async () => {
-  await assert.rejects(
-    fetchStudentSummary("id", {
-      fetchImpl: async () => {
-        throw Object.assign(new Error("aborted"), { name: "AbortError" });
-      },
-    }),
-    { name: "AbortError" },
-  );
+  const fetchImpl = async () => {
+    throw Object.assign(new Error("aborted"), { name: "AbortError" });
+  };
+  await assert.rejects(run(fetchImpl), { name: "AbortError" });
 });
 
-test("validates the approved summary shape", () => {
+test("validates the summary shape, including an empty rating", () => {
   assert.equal(isStudentSummary(summary), true);
-  assert.equal(isStudentSummary({ ...summary, skills: "Branding" }), false);
-  assert.equal(isStudentSummary({ ...summary, displayName: " " }), false);
+  const noReviews = { count: 0, averageRating: null, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+  assert.equal(isStudentSummary({ ...summary, ratingSummary: noReviews }), true);
+  assert.equal(isStudentSummary({ ...summary, skills: "Figma" }), false);
+  assert.equal(isStudentSummary({ ...summary, ratingSummary: { ...noReviews, count: -1 } }), false);
   assert.equal(isStudentSummary(null), false);
 });
 
-test("the summary overrides name, skills and rating; other content is kept", () => {
-  const local = emptyStudentContent({ ...summary, displayName: "Old" });
-  local.profile.location = "Cairo, Egypt";
-  const merged = composePublicStudentData(local, summary);
-  assert.equal(merged.profile.displayName, "Nour El-Sayed");
-  assert.deepEqual(merged.profile.skills, ["Branding", "Figma"]);
-  assert.equal(merged.profile.ratingSummary.average, 4.9);
-  assert.equal(merged.profile.location, "Cairo, Egypt");
-});
-
-test("a student with no other page content gets a safe empty shell", () => {
-  const merged = composePublicStudentData(null, summary);
-  assert.equal(merged.profile.displayName, "Nour El-Sayed");
-  assert.deepEqual(merged.reviews, []);
-  assert.deepEqual(merged.profile.links, []);
+test("the API rating becomes the profile page's rating shape", () => {
+  assert.deepEqual(toProfileRatingSummary(summary.ratingSummary), {
+    average: 4.33,
+    count: 3,
+    distribution: [
+      { stars: 5, count: 1 },
+      { stars: 4, count: 2 },
+      { stars: 3, count: 0 },
+      { stars: 2, count: 0 },
+      { stars: 1, count: 0 },
+    ],
+  });
+  assert.equal(
+    toProfileRatingSummary({ count: 0, averageRating: null, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }).average,
+    0,
+  );
 });

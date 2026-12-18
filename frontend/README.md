@@ -1,6 +1,75 @@
 # MIU Freelance Platform Frontend
 
-This directory contains the Phase 1 React frontend for the MIU Freelance Platform.
+Authentication policy update: Reset disables immediately during processing;
+other auth submit buttons remain natively enabled with per-action loading copy
+while duplicate API calls are ignored. Every auth form disables during a server
+429 cooldown, displays Retry-After remaining seconds and re-enables automatically.
+No cooldown is stored in browser storage; backend limits remain authoritative.
+See [the security policy](../AUTHENTICATION_SECURITY_POLICY.md).
+
+This directory contains the React frontend for the MIU Freelance Platform,
+with Phase 1 previews and incremental Phase 2 API connections.
+
+## Email registration API — Task 2 part 9, 18 December 2026
+
+Student/client email registration now calls `POST /api/v1/auth/register`. It saves
+through the configured Express backend, then automatically signs in and opens
+`/profile` after confirming the HttpOnly cookie session. Account creation and Login
+use separate existing endpoints; credentials never enter browser storage. If
+automatic sign-in fails after creation, a saved-account confirmation offers manual
+Sign in without retrying registration. Google preview account creation is disabled.
+
+## Remote accounts and profiles — Task 2 completion, 18 December 2026
+
+Active account/profile routes no longer load browser accounts, mock identities or
+saved profile edits. The provider removes the four legacy account/profile keys
+from local/session storage on mount without importing their contents. Language,
+appearance and other modules' demos are unaffected. Old preview helpers remain
+isolated from the routed account/profile source.
+
+Profiles now load/save through Express and Supabase, start empty/private, and
+publish only by explicit owner choice. `/profile/edit` edits safe text, skills,
+languages, HTTPS links and EGP rate; stale saves require reload. The security link
+opens password change, active-session count and all-session sign-out. Profile
+photos/portfolio uploads and other old demo settings are not presented as working
+remote features; they require later module/storage integration.
+
+Forgot/reset-password use backend single-use email links; no token means no reset
+form. See [Resend setup](../docs/05-DEVELOPMENT/RECOVERY_EMAIL_SETUP.md).
+The [Task 2 handover](../docs/07-HANDOVER/MEMBER1_BACKEND_TASK2.md) supersedes earlier
+statements below that recovery/profile stores are still local or unavailable.
+
+Start the backend on its default port 3099 and restart Vite after pulling the proxy
+config. From the repository root, use separate terminals:
+
+```powershell
+npm --prefix backend start
+```
+
+```powershell
+npm --prefix frontend run dev
+```
+
+Vite forwards `/api` to `http://127.0.0.1:3099` without rewriting the API path.
+It preserves the browser Origin for backend checks. If Vite changes from port 5173
+or you use another backend port, configure the intended proxy/origins accordingly.
+Production hosting needs its own same-origin `/api` reverse proxy; Vite's proxy is
+development-only. Never add DATABASE_URL or backend secrets to frontend variables.
+
+The client validates the current Egypt country list, student university email and
+matching backend input bounds. It displays field/duplicate errors, blocks repeated
+form submissions, and clears password fields afterward. A 20-second timeout/lost
+response is shown as unconfirmed, with no automatic retry or local fallback. Error,
+success and persistence notices have Arabic translations. Other local authentication
+forms retain their existing notices. See the
+[module status](../docs/06-MODULES/AUTHENTICATION.md#task-2-part-9--frontend-email-registration).
+
+Validation: 30 focused API/proxy, provider/render, route, Google-preview and language
+tests passed, plus lint and build. The full run found the known public-footer copy
+mismatch and two registration/localization assertions subsequently corrected and
+retested by the focused suite. It is not claimed fully green. Live browser checks
+were blocked by a Computer Use runtime error (kernel assets path missing); no
+keyboard/mobile/visual acceptance or remote test account creation is claimed.
 
 The Member 4 isolated previews now explore the team lead's marketplace visual direction:
 burgundy heroes, rose-grey backgrounds, clearly outlined cards and rectangular controls.
@@ -8,7 +77,36 @@ burgundy heroes, rose-grey backgrounds, clearly outlined cards and rectangular c
 it does not restyle Member 1's home page or shared application screens. Review this direction
 at `/m4-pages-preview.html` and `/shared-ui-preview.html` before adopting it in the app.
 
-The application has Phase 1 routing, in-memory sessions and mock authentication forms. Student/client registration creates an account usable until refresh. Login supports role dashboards and authorized internal return URLs. Forgot/reset-password are explicitly simulated, without real email or secure tokens; password changes exist only in memory. The existing demo selector preserves access to fixture accounts. Do not use real credentials. See [Authentication — Task 02](../docs/06-MODULES/AUTHENTICATION.md#task-02-mock-authentication) for validation, fixture email conventions and limitations.
+## Login and cookie sessions — Task 2 part 10, 18 December 2026
+
+Login now calls Express, then confirms the HttpOnly cookie through `/api/v1/users/me`.
+Refresh restores the current server account; route changes and returning to the tab
+recheck it. Logout revokes the server session. Failed checks hide protected pages
+and offer Retry; public pages remain available. Credentials and session tokens are
+never copied to browser storage. Runtime data uses the backend's configured Supabase
+database; a local PostgreSQL installation is not required to run the website.
+
+Saved student/client accounts open `/profile`; provisioned staff follow authorized
+return routes or their workspace. Fixture accounts cannot use ordinary Login.
+Google completion is still a preview and first revokes any server session. Recovery,
+password changes and account administration for saved accounts are unavailable;
+profile edits, portfolios and other marketplace features still use prototype stores.
+They are not migrated to Supabase by this authentication step.
+
+Validation: all 38 focused API/controller/provider/render/proxy/route/Google tests,
+lint and build passed. Read-only Supabase connection passed (0 users); no remote
+test accounts were created. The new frontend-to-HTTP database integration test was
+not run because optional isolated `.env.test` is absent. Existing database test
+guards remain local-only; never point them at the runtime remote database. Browser
+acceptance remains blocked by the Computer Use initialization issue noted above.
+The earlier full-suite footer mismatch and build chunk-size warning remain open.
+
+Part 11 validation: the same 38 focused tests, lint and build passed after adding
+automatic sign-in. Provider checks assert Register → Login → current-user → profile
+destination, safe fallback after failed Login, and no Login after duplicate-email
+failure. Browser interaction acceptance remains pending; no remote test accounts
+were created.
+See [Authentication](../docs/06-MODULES/AUTHENTICATION.md) for current boundaries.
 
 The public `/projects` route still displays the fictional Projects Catalogue preview. Other unimplemented features remain labeled placeholders. See the [current route snapshot](../docs/03-DESIGN/PAGES_AND_ROUTES.md#3-current-implementation-snapshot).
 

@@ -6,8 +6,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Public student summary API (see backend/README.md). Override with VITE_API_BASE_URL.
-    proxy: { "/api": "http://localhost:3099" },
+    proxy: {
+      "/api": { target: "http://127.0.0.1:3099", changeOrigin: true },
+    },
   },
   build: {
     rolldownOptions: {

@@ -1,16 +1,24 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import AuthForm from "./AuthForm.jsx";
 import GoogleAuthButton from "./GoogleAuthButton.jsx";
 import { PUBLIC_REGISTRATION_ROLES } from "./session.js";
 import { getLoginDestination } from "./navigation.js";
 import { routeConfig } from "../../app/routeConfig.js";
+import { LOGIN_NOTICE } from "./authApi.js";
 
 export default function LoginPage() {
   const { t } = useLanguage();
 
-  const { login } = useAuth();
+  const { login, googleSignIn } = useAuth();
+  const [googleMessage, setGoogleMessage] = useState("");
   const navigate = useNavigate();
   const { state } = useLocation();
   const [params] = useSearchParams();
@@ -24,6 +32,8 @@ export default function LoginPage() {
       pillSubmit
       title={t("Sign in")}
       submitLabel={t("Sign in")}
+      pendingLabel="Signing in…"
+      notice={LOGIN_NOTICE}
       afterSubmit={
         <>
           <p className="text-sm">
@@ -34,7 +44,28 @@ export default function LoginPage() {
               {t("Forgot Password?")}
             </Link>
           </p>
-          <GoogleAuthButton label="Sign in with Google" />
+          <GoogleAuthButton
+            label="Sign in with Google"
+            message={googleMessage}
+            onCredential={async (credential) => {
+              setGoogleMessage("");
+              const result = await googleSignIn(credential);
+              if (result.ok && result.user)
+                navigate(
+                  getLoginDestination(result.user, state?.from, routeConfig),
+                  { replace: true },
+                );
+              else if (result.needsRegistration)
+                setGoogleMessage(
+                  "No account exists for this Google account yet. Create one from Sign up.",
+                );
+              else if (!result.cancelled)
+                setGoogleMessage(
+                  result.errors?.form ??
+                    "Google sign-in is unavailable. Use the email form.",
+                );
+            }}
+          />
         </>
       }
       fields={[
@@ -43,12 +74,14 @@ export default function LoginPage() {
           label: "Email",
           type: "email",
           autoComplete: "username",
+          maxLength: 254,
         },
         {
           name: "password",
           label: "Password",
           type: "password",
           autoComplete: "current-password",
+          maxLength: 128,
           revealPassword: true,
         },
       ]}
@@ -61,16 +94,6 @@ export default function LoginPage() {
         return result;
       }}
     >
-      <details>
-        <summary>{t("Fictional demo sign-in accounts")}</summary>
-        <p>{t("Demo password: MiuDemo2026! — use fictional details only.")}</p>
-        <p>admin_001@example.test</p>
-        <p>committee_verification_001@example.test</p>
-        <p>committee_marketplace_001@example.test</p>
-        <p>committee_finance_001@example.test</p>
-        <p>committee_support_001@example.test</p>
-        <p>committee_ai_quality_001@example.test</p>
-      </details>
       <p>
         {t("New here?")}{" "}
         <Link to={role ? `/register?role=${role}` : "/register/role"}>

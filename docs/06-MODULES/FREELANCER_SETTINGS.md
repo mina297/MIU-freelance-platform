@@ -1,5 +1,85 @@
 # Freelancer settings — Phase 1 frontend
 
+## Phase 2 Task 5 completion — 18 December 2026
+
+Real account UUIDs use backend persistence behind the original eight-section
+workspace. Existing global language/appearance controls now restore and save
+both student and client preferences, with immediate display and error rollback/
+Try again. The client keeps its original standalone editor; no settings page,
+card, field, navigation redesign or CSS change was added.
+
+Identity and contact groups validate independently, so errors in an untouched
+hidden group cannot block a photo/identity save. Portfolio image removal now
+calls its own backend DELETE and retains the item. Visibility policies also
+control public presence and indexing metadata. Task 6 owns messaging endpoints;
+its future creation flow can use the exported client-contact policy guard.
+
+Real PostgreSQL restart persistence and signed-in browser photo/portfolio/client
+preference checks passed. Slow-save failure/rollback/retry passed in the browser.
+Original 390px account-settings horizontal overflow is recorded without changing
+the layout. For exact test totals and boundaries see
+[Task 5 completion verification](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md#completion-verification--18-december-2026).
+
+## Immediate actions and preloading — 18 December 2026
+
+The original interface remains intact. Supported settings switches, contact saves
+and workspace preferences now update immediately while their writes run in the
+background. Failures restore the confirmed value and provide an explicit Retry
+action in the existing feedback area. Rapid switch writes are serialized and
+merge individual fields, so an older response cannot undo a newer choice.
+Language/appearance also revert if their preference save fails.
+
+Profile text edits use a temporary owner-only preview. Other writes always read
+confirmed data, never that preview. Embedded editors close immediately; a failed
+save reopens the editor with its draft and existing error feedback. Portfolio
+save/delete changes appear immediately; failure restores the gallery and retains
+the item/image draft for retry. Partial image failures keep the backend item ID.
+Success is only announced after confirmation. Passwords, login/logout, verification
+and financial operations retain their authoritative server checks.
+
+Confirmed sign-in starts profile and student-portfolio reads in parallel.
+Existing profile links also prefetch on pointer hover or keyboard focus. A bounded
+30-second cache reuses successful data across owner pages, editors/settings and
+portfolio views, deduplicates concurrent reads and retains already loaded content
+while expired data refreshes. Refresh failure displays an error without replacing
+loaded content; denied/missing responses remove the affected cached content.
+Explicit Retry bypasses freshness. The cache and temporary previews live only in
+memory, separate owner/public keys, and clear on sign-out, account switch or a
+failed session check. Late responses cannot repopulate a cleared cache.
+
+First-ever loads still need network/session confirmation, and a full browser
+refresh starts a new memory cache. This does not promise offline availability,
+instantaneous server writes or preloading unrelated members' marketplace/finance
+screens. No CSS, page sections, cards or navigation layout were changed.
+
+Latest direction, 18 December 2026: preserve the user's existing frontend exactly.
+The shortened replacement UI has been removed. All eight original settings
+sections, cards, fields, icons, completion controls and dialogs render through
+the original `SettingsWorkspace`; backend persistence is attached behind them.
+Client editing uses its original standalone route again. No settings CSS changed.
+Private account details, workspace preferences and visibility flags use validated
+owner-only server data. Unimplemented operations report unavailable without
+replacing/removing their existing cards. This supersedes the replacement UI and
+client navigation introduced in the earlier Task 5 follow-up below.
+
+Phase 2 Task 5 follow-up, 18 December 2026: real student/client profiles now use
+server account/professional editors, actual private-bucket account photos,
+publication controls and saved language/appearance preferences. The native file
+chooser no longer unmounts the page during focus-triggered session checks.
+Legacy browser-backed settings below remain isolated previews. Notifications,
+payments and account deletion are unavailable remotely. See the
+[Task 5 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK5.md) for endpoints, privacy,
+verification and remaining acceptance work; this supersedes the earlier statement
+that remote preferences are unavailable.
+
+18 December 2026 update: the user explicitly requested remote-only accounts and
+related profiles. Active profile routes now use the remote editor and backend
+password/session security panel; the older browser-backed implementation below
+remains an isolated preview/reference. Its account/profile keys are removed on
+AuthProvider mount and are not migrated. Notifications, payments, preferences and
+management panels are unavailable in the remote profile until their APIs exist.
+See [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+
 ## Scope and integration
 
 The student owner's existing Profile settings action replaces the profile's tabs
