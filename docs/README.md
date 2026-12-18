@@ -77,6 +77,7 @@ This documentation is intended for:
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | [Deployment Guide](07-HANDOVER/DEPLOYMENT_GUIDE.md)        | Deployment preparation and procedures awaiting verification                            |
 | [Maintenance Guide](07-HANDOVER/MAINTENANCE_GUIDE.md)      | Long-term development guidance                                                         |
+| [Database Access](07-HANDOVER/DATABASE_ACCESS.md)        | Shared Supabase connection setup (no secrets)                                          |
 | [Known Issues](07-HANDOVER/KNOWN_ISSUES.md)                | Open questions, issues, and limitations                                                |
 | [Member 4 UI Handover](07-HANDOVER/MEMBER4_UI_HANDOVER.md) | Public/shared UI inventory, integration owners, verified checks and pending acceptance |
 
