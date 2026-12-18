@@ -23,12 +23,14 @@ function createFakePrisma({ categories = ["web_development"], skills = ["react",
   fake.skill = { findMany: async ({ where }) => where.id.in.filter((id) => skills.includes(id)).map((id) => ({ id })) };
   fake.project = {
     create: async ({ data }) => {
+      // Real Prisma rejects a raw foreign key next to relation connects (found on the real database).
+      if ("clientId" in data) throw new Error("fake Prisma: connect the owner with client: { connect }, not clientId");
       const p = {
         id: randomUUID(), title: "", description: "", scope: "", deliverables: [], categoryId: null,
         skillIds: [], budgetPiastres: null, deadline: null, publishedAt: null, createdAt: new Date(), updatedAt: new Date(),
-        clientId: data.clientId, status: data.status,
+        clientId: data.client.connect.id, status: data.status,
       };
-      const { clientId, status, ...rest } = data;
+      const { client, status, ...rest } = data;
       apply(p, rest);
       projects.set(p.id, p);
       return withSkills(p);

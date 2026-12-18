@@ -91,12 +91,13 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
     });
   }
 
-  function scalarData({ fields }) {
+  // "set" replaces skills on update; a create can only connect them.
+  function scalarData({ fields }, { create = false } = {}) {
     const { categoryId, skillIds, ...rest } = fields;
     return {
       ...rest,
       ...(categoryId !== undefined ? { category: { connect: { id: categoryId } } } : {}),
-      ...(skillIds !== undefined ? { skills: { set: skillIds.map((id) => ({ id })) } } : {}),
+      ...(skillIds !== undefined ? { skills: { [create ? "connect" : "set"]: skillIds.map((id) => ({ id })) } } : {}),
     };
   }
 
@@ -105,7 +106,7 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
       const input = parseServiceInput(body, { partial: true });
       await assertReferences(input.fields);
       return serialize(await prisma.$transaction(async (tx) => {
-        const created = await tx.service.create({ data: { studentId: user.id, status: "DRAFT", ...scalarData(input) } });
+        const created = await tx.service.create({ data: { student: { connect: { id: user.id } }, status: "DRAFT", ...scalarData(input, { create: true }) } });
         if (input.packages) await syncRows(tx, "servicePackage", created.id, input.packages, "packages");
         if (input.extras) await syncRows(tx, "serviceExtra", created.id, input.extras, "extras");
         await refreshStarting(tx, created.id);
