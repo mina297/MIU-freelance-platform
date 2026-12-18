@@ -46,6 +46,7 @@ export default function AuthForm({
       setValues((current) => ({
         ...current,
         password: "",
+        currentPassword: "",
         confirmPassword: "",
       }));
     } catch {
@@ -53,6 +54,7 @@ export default function AuthForm({
       setValues((current) => ({
         ...current,
         password: "",
+        currentPassword: "",
         confirmPassword: "",
       }));
     } finally {

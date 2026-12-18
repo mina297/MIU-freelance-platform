@@ -7,6 +7,37 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Password reset audit follow-up — 18 December 2026
+
+The earlier multi-link and per-account throttling gaps are fixed: issuance consumes
+prior links atomically, enforces a persistent 60-second account cooldown, and has
+a database partial unique index. Fixed operational events now capture dispatch or
+provider failure without secrets; a synchronous database-initialization error is
+also caught. Frontend validation precedes fetch. Real PostgreSQL concurrency and
+full HTTP reset/Login acceptance now pass in an isolated disposable database.
+The runtime site remains on Supabase. See
+[the audit report](../../PASSWORD_RESET_SECURITY_AUDIT.md) for 74 backend, 17 database
+and 14 focused frontend test results. Live inbox/browser acceptance, durable mail
+dispatch, retention cleanup and distributed IP quotas remain explicit limitations.
+
+## Task 2 completion boundaries — 18 December 2026
+
+The [Task 2 handover](MEMBER1_BACKEND_TASK2.md) supersedes the previous recovery and
+local-profile limitations below. Account/profile routes now use Supabase-backed
+APIs without mock/browser fallback. Old account/profile browser keys are removed,
+not migrated. Recovery, current-password change and all-session sign-out are
+implemented. Resend configuration is present privately, but no real delivery test
+has been performed by the agent. The old running backend needed restart because
+its recovery route returned 404; new code and environment require a fresh process.
+
+Mail dispatch is initially in-process, not a durable outbox; distributed/account
+abuse controls and delivery operations are still production rollout work. Private
+file access is an owner-default interface, not a complete upload pipeline. Avatar,
+portfolio, notification/preference settings and shared profile history remain
+future integrations; former demo panels do not pretend to save remote data.
+Marketplace/help/finance demos and language/theme persistence were outside scope.
+See [Testing Strategy](../05-DEVELOPMENT/TESTING_STRATEGY.md) for actual checks.
+
 ## Incremental server authentication — 18 December 2026
 
 Email Register, Login, session restoration and Logout now use Express with the

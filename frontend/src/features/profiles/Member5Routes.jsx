@@ -6,142 +6,38 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import StudentProfilePage from "./StudentProfilePage.jsx";
-import ClientProfilePage from "./ClientProfilePage.jsx";
-import ProfileEditPage from "./ProfileEditPage.jsx";
+import RemoteProfilePage from "./RemoteProfilePage.jsx";
 import NewReviewPage from "../reviews/NewReviewPage.jsx";
 import HelpCenterPage from "../help/HelpCenterPage.jsx";
 import HelpArticlePage from "../help/HelpArticlePage.jsx";
-import { ownsProfile } from "./utils/profileOwnership.js";
-import { settingsTabs } from "./freelancerSettingsModel.js";
 
 export function MyProfileRoute() {
-  const { session } = useAuth();
-  return session.user.role === "student" ? (
-    <StudentProfileRoute own />
-  ) : (
-    <ClientProfileRoute own />
-  );
+  return <RemoteProfilePage own />;
 }
-
 export function StudentProfileRoute({ own = false }) {
-  const { t } = useLanguage();
-
-  const routeParams = useParams();
-  const { session } = useAuth();
-  const studentId = own ? session.user.id : routeParams.studentId;
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const setSettingsSection = (section) => {
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
-      if (section) next.set("settings", section);
-      else next.delete("settings");
-      return next;
-    });
-  };
+  const { studentId } = useParams();
   return (
-    <>
-      {params.get("view") === "public" &&
-        ownsProfile(session, studentId, "student") && (
-          <div className="profile-preview-notice">
-            <span>{t("Public profile preview")}</span>
-            <Link to="/profile">{t("Back to my profile")}</Link>
-          </div>
-        )}
-      <p className="sr-only">
-        {t(
-          "Fictional Phase 1 profile. Account badges are simulated. Historical design samples use separate IDs.",
-        )}
-      </p>
-      <StudentProfilePage
-        key={`${studentId}:${session.user?.id ?? "visitor"}:${params.get("tab")}`}
-        studentId={studentId}
-        initialTabId={
-          [
-            "portfolio",
-            "skills",
-            "experience",
-            "education",
-            "reviews",
-            "completed-jobs",
-          ].includes(params.get("tab"))
-            ? params.get("tab")
-            : "about"
-        }
-        viewerMode={
-          ownsProfile(session, studentId, "student") &&
-          params.get("view") !== "public"
-            ? "owner"
-            : "visitor"
-        }
-        simulateDelay={false}
-        onBack={() => navigate("/freelancers")}
-        onEditProfile={() => setSettingsSection("account")}
-        settingsSection={
-          params.has("settings")
-            ? settingsTabs.some((tab) => tab.id === params.get("settings"))
-              ? params.get("settings")
-              : "account"
-            : null
-        }
-        onSettingsSectionChange={setSettingsSection}
-        onBackToProfile={() => setSettingsSection(null)}
-        onViewPublicProfile={() =>
-          navigate(`/students/${encodeURIComponent(studentId)}?view=public`)
-        }
-        onLeaveReview={() =>
-          navigate(`/reviews/new?studentId=${encodeURIComponent(studentId)}`)
-        }
-      />
-    </>
+    <RemoteProfilePage
+      key={studentId}
+      own={own}
+      profileId={studentId}
+      expectedRole="STUDENT"
+    />
   );
 }
 export function ClientProfileRoute({ own = false }) {
-  const { t } = useLanguage();
-
-  const routeParams = useParams();
-  const { session } = useAuth();
-  const clientId = own ? session.user.id : routeParams.clientId;
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const { clientId } = useParams();
   return (
-    <>
-      <p className="px-5 pt-5 text-sm text-[var(--theme-accent,var(--color-miu-red))]">
-        {t("Fictional Phase 1 client profile.")}
-      </p>
-      <ClientProfilePage
-        key={`${clientId}:${session.user?.id ?? "visitor"}`}
-        clientId={clientId}
-        viewerMode={
-          ownsProfile(session, clientId, "client") &&
-          params.get("view") !== "public"
-            ? "owner"
-            : "visitor"
-        }
-        simulateDelay={false}
-        onBack={() => navigate("/projects")}
-        onEditProfile={() => navigate("/profile/edit")}
-        onViewPublicProfile={() =>
-          navigate(`/clients/${encodeURIComponent(clientId)}?view=public`)
-        }
-        onViewStudent={(id) => navigate(`/students/${id}`)}
-      />
-    </>
+    <RemoteProfilePage
+      key={clientId}
+      own={own}
+      profileId={clientId}
+      expectedRole="CLIENT"
+    />
   );
 }
 export function ProfileEditRoute() {
-  const { session } = useAuth();
-  const navigate = useNavigate();
-  const destination = "/profile";
-  return (
-    <ProfileEditPage
-      profileId={session.user.id}
-      role={session.user.role}
-      onCancel={() => navigate(destination)}
-      onSaved={() => navigate(destination)}
-    />
-  );
+  return <RemoteProfilePage own editing />;
 }
 export function NewReviewRoute() {
   const { t } = useLanguage();

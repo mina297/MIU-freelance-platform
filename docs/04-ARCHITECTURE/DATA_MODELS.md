@@ -8,6 +8,37 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+### Remote account security and profile records — 18 December 2026
+
+Recovery-audit addition: User.lastResetRequestedAt is a nullable private timestamp
+used for an atomic 60-second issuance cooldown. The SQL partial unique index
+`PasswordReset_one_unused_per_user` enforces one record with usedAt null per user;
+issuance consumes prior unused records in the same transaction. The partial index
+is maintained explicitly by migration `20261218030000_reset_request_protection`.
+It is not an ordinary Prisma @@unique across all historical reset records.
+
+This supersedes active account/profile browser persistence below. User and Session
+add integer credentialVersion (default 0). Password changes, resets and all-session
+sign-out increment the user version; session resolution compares both versions.
+Private versions are never returned as account summary fields.
+
+- PasswordReset: UUID, userId, unique SHA-256 tokenHash, credentialVersion, expiresAt,
+  usedAt, createdAt. Raw 32-byte random secrets are email-only; reset lifetime 15 min.
+- AuditEvent: UUID, nullable actorId, controlled action/reason/outcome, targetId and
+  createdAt. The internal writer appends server-derived metadata only, with no
+  arbitrary request payload, passwords, reset links or document contents.
+- Profile: userId primary key, allowlisted data JSON, optimistic version, isPublic
+  default false, updatedAt. Public lookups require active Student/Client and explicit
+  publication. Account names/role/verified badge derive from User, never editable JSON.
+- PrivateFile: UUID, ownerId, unique backend-only objectKey, purpose, filename,
+  mediaType, size, deletedAt and createdAt. No public bucket URLs in responses.
+  Metadata creation/upload and module-specific sharing belong to consuming modules.
+
+New tables enable RLS and revoke PUBLIC/anon/authenticated grants. Applied Supabase
+migrations are recorded in the [Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+Legacy browser account/profile keys are removed on frontend mount; old local
+accounts and fictional credentials are not migrated into Supabase.
+
 ### Freelancer settings records — 3 December 2026
 
 `miu.freelancer-settings.v1` contains student-ID-keyed records with `version: 1`

@@ -8,6 +8,62 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+Branded recovery email follow-up: full backend suite passed **81/81**, with **7/7**
+focused template tests passing after the final logo file guard. Real PostgreSQL
+integration remains **17/17**, rerun after adding first-name propagation. Template
+checks cover palette parity, escaping, actual reset URL/expiry, plaintext fallback,
+byte-identical logo/CID attachment, unsafe-input rejection and missing-logo fallback.
+Resend requests are intercepted; no real recovery email or inbox-client rendering
+is claimed. The original audit's frontend 14 checks/lint/build remain the latest
+frontend results; this email-only change did not alter frontend code.
+
+Password-reset audit follow-up (18 December): after the read-only findings and
+user approval, all **74 backend tests**, **17 real PostgreSQL integration tests**
+and **14 focused frontend/language tests** passed. Frontend lint/build passed;
+build chunk warning and earlier full-suite footer mismatch remain separate.
+The disposable PostgreSQL 19 server/database were created for this audit, bound
+only to loopback and stopped after testing. Runtime Supabase was not used for
+test accounts and `.env` was not repointed. The test runner's existing local-only
+guard remains intact; TEST_DATABASE_URL was supplied only to the test process.
+
+New checks prove exactly one winner for simultaneous token consumption, serialized
+parallel issuance, persistent account cooldown, old-link invalidation, real HTTP
+reset followed by new-password Login/old-password denial, audit rollback, expiry,
+provider failure, generic database-failure response and separate Reset rate limits.
+The new migration also applied on Supabase. Operational events now use fixed
+codes only, and client recovery validation rejects bad inputs before fetching.
+See [PASSWORD_RESET_SECURITY_AUDIT](../../PASSWORD_RESET_SECURITY_AUDIT.md) for the
+full checklist, actual results, fixes and remaining in-process mail/browser limits.
+
+Task 2 completion (18 December): a full backend run passed all 68 tests; after
+final hardening and two additional HTTP checks, all 16 security/profile/file tests
+passed. Checks cover reset hashing/expiry/one-time use, password mutation rollback
+on audit failure, old credential-version denial, own-session management, private
+profile defaults/publication/version conflicts, field forgery, role/owner denial,
+storage traversal and audited attachment-only downloads. Mocks simulate transaction
+rollback; real PostgreSQL integration tests were not run without optional `.env.test`.
+
+The full frontend run executed 420 tests: 417 passed and 3 failed (known footer
+copy, missing Retry translation, old fixture-profile workspace assertion). The
+translation and workspace issues were corrected; language checks and the two
+workspace checks passed afterward. A semantic main-region regression exposed by
+the latter was fixed in RemoteProfilePage. New focused checks pass for removal-only
+legacy key cleanup, no provider browser credential storage/mock users, backend
+security calls, fragment-token-only reset and remote editor/security markup.
+The old footer-copy failure remains open; the whole suite is not claimed green.
+Final frontend lint/build results are recorded with the handover; large chunk
+warning remains. Browser interaction/mobile acceptance is unrun due unavailable
+Computer Use initialization.
+
+Both new migrations applied on Supabase; regenerated Prisma Client and read-only
+runtime connection passed (1 user in the final check). No remote test account or
+profile was created. Private email configuration loads and the key format passes
+a boolean-only check; this is not proof of provider/inbox delivery. The old running
+backend returned health 200 but recovery 404, so restart is required to load the new
+routes/environment before manual acceptance. See
+[email setup](RECOVERY_EMAIL_SETUP.md) and
+[Task 2 handover](../07-HANDOVER/MEMBER1_BACKEND_TASK2.md).
+
 18 December, Task 2 part 11: all 38 focused frontend tests, lint and build passed
 after enabling automatic sign-in following registration. Provider checks exercise
 Register → Login → current-user and the profile destination, confirmed creation

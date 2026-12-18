@@ -1,4 +1,4 @@
-import { emailError, normalizeEmail } from "./mockAuth.js";
+import { emailError, normalizeEmail } from "./validation.js";
 
 export const LOGIN_NOTICE =
   "Sign in with your saved account. Your session uses a protected cookie.";
