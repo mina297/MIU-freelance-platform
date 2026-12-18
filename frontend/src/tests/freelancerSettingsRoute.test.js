@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 
-test("settings reuse the owner profile shell and default to account information without granting visitor access", async () => {
+test("remote profile routes wait for backend data; editors and security forms expose no fictional account fallback", async () => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
     appType: "custom",
@@ -15,9 +15,6 @@ test("settings reuse the owner profile shell and default to account information 
     const { default: Router } = await vite.ssrLoadModule("/src/app/router.jsx");
     const { AuthContext } = await vite.ssrLoadModule(
       "/src/contexts/AuthContext.js",
-    );
-    const { settingsSectionHeadings } = await vite.ssrLoadModule(
-      "/src/features/profiles/freelancerSettingsModel.js",
     );
     const session = {
       status: "authenticated",
@@ -40,92 +37,53 @@ test("settings reuse the owner profile shell and default to account information 
           ),
         ),
       );
-    const normal = render("/profile");
-    assert.doesNotMatch(normal, /class="freelancer-settings"/);
-    assert.match(normal, /Profile sections/);
-    assert.match(normal, /class="profile-hero"/);
-    assert.match(normal, /application-navigation__tools/);
-    assert.match(normal, /class="disclosure application-account/);
-    assert.doesNotMatch(normal, /data-profile-settings/);
-    const accountHtml = render("/profile?settings=account");
-    assert.match(accountHtml, /Profile &amp; Identity/);
-    assert.match(accountHtml, /Contact and personal details/);
-    assert.doesNotMatch(accountHtml, /id="profile-tab-(identity|contact)"/);
-    assert.match(accountHtml, /account-photo-picker/);
-    assert.match(accountHtml, /Upload new/);
-    assert.doesNotMatch(accountHtml, /Drag and drop files here/);
-    const notificationSettings = render("/profile?settings=notifications");
-    const notificationContent = notificationSettings
-      .split('id="profile-panel-notifications"')[1]
-      .split('id="profile-panel-privacy"')[0];
-    assert.equal(
-      (notificationContent.match(/settings-switch-control/g) ?? []).length,
-      14,
-    );
-    assert.match(
-      notificationSettings,
-      /When a new project matches the skills on your profile/,
-    );
-    assert.match(
-      notificationSettings,
-      /Show your selected notifications inside the platform/,
-    );
-    assert.match(
-      notificationSettings,
-      /Send your selected notifications to your account email address/,
-    );
-    assert.match(
-      notificationSettings,
-      /class="settings-section-link" data-settings-parent="notifications"/,
-    );
-    assert.doesNotMatch(notificationSettings, /settings-section-link__toggle/);
-    for (const id of [
-      "notification-projects",
-      "notification-messages",
-      "notification-orders",
-      "notification-other",
-      "notification-channels",
-    ]) {
-      assert.equal(
-        (notificationSettings.match(new RegExp(`id="${id}"`, "g")) ?? [])
-          .length,
-        1,
-      );
-    }
     for (const path of [
+      "/profile",
+      "/profile/edit",
       "/profile?settings=account",
-      "/profile?settings=unknown",
+      "/profile?settings=security",
+      "/profile?settings=notifications",
     ]) {
       const html = render(path);
       assert.match(html, /application-shell/);
-      assert.match(html, /student-profile-shell/);
-      assert.match(html, /Back to Profile/);
-      assert.match(html, /class="application-settings-context"/);
+      assert.match(html, /Loading profile/);
       assert.doesNotMatch(
         html,
-        /application-navigation__tools|class="disclosure application-account/,
+        /Salma Farid|local demo password|account-photo-picker/,
       );
-      assert.match(html, /application-navigation__mobile-toggle/);
-      assert.doesNotMatch(html, /class="settings-heading"/);
-      assert.doesNotMatch(
-        html,
-        /Your workspace, your preferences|Frontend preview · settings are saved only in this browser/,
-      );
-      assert.doesNotMatch(html, /class="profile-hero"/);
-      assert.match(html, /<h1[^>]*data-settings-title/);
-      assert.match(
-        html,
-        /aria-current="page"[^>]*data-settings-section="account"/,
-      );
-      assert.doesNotMatch(
-        html,
-        /role="tablist" aria-label="Settings sections"/,
-      );
-      assert.equal((html.match(/<main\b/g) ?? []).length, 1);
-      assert.match(html, /Settings sections/);
-      assert.match(html, /data-profile-settings=""/);
     }
+    assert.doesNotMatch(
+      render("/profile?settings=security", { status: "anonymous", user: null }),
+      /Current password|Sign out all sessions/,
+    );
+    const { default: Settings } = await vite.ssrLoadModule(
+      "/src/features/profiles/FreelancerSettings.jsx",
+    );
+    const remoteSession = {
+      ...session,
+      user: { ...session.user, id: "11111111-1111-4111-8111-111111111111" },
+    };
+    const settings = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(
+          AuthContext.Provider,
+          { value: { session: remoteSession } },
+          React.createElement(Settings, {
+            profile: {
+              id: remoteSession.user.id,
+              role: "student",
+              displayName: "Original owner",
+            },
+            section: "account",
+          }),
+        ),
+      ),
+    );
+    assert.match(settings, /class="freelancer-settings"/);
     for (const section of [
+      "account",
       "professional",
       "security",
       "notifications",
@@ -133,51 +91,57 @@ test("settings reuse the owner profile shell and default to account information 
       "payments",
       "preferences",
       "management",
-    ]) {
-      const html = render(`/profile?settings=${section}`);
-      for (const heading of settingsSectionHeadings[section]) {
-        assert.equal(
-          (html.match(new RegExp(`id="${heading.id}"`, "g")) ?? []).length,
-          1,
-          `${section}: unique heading target`,
-        );
-      }
-      assert.equal(
-        html.includes(`data-settings-parent="${section}"`),
-        settingsSectionHeadings[section].length > 1,
-        `${section}: only multiple headings expand`,
-      );
-      assert.doesNotMatch(html, /class="profile-hero"/);
-      assert.match(
-        html,
-        new RegExp(
-          `aria-current="page"[^>]*data-settings-section="${section}"`,
+    ])
+      assert.match(settings, new RegExp(`id="profile-panel-${section}"`));
+    for (const originalCard of [
+      "Profile completion",
+      "Contact and personal details",
+      "Portfolio",
+      "Security preferences",
+      "Workspace preferences",
+      "Communication preferences",
+      "Manage your account",
+    ])
+      assert.ok(settings.includes(originalCard), originalCard);
+    assert.match(settings, /settings-account-identity/);
+    assert.match(settings, /settings-account-contact/);
+    assert.doesNotMatch(settings, /settings-workspace grid gap-6/);
+    const { ProfileEditor, SecuritySettings } = await vite.ssrLoadModule(
+      "/src/features/profiles/RemoteProfilePage.jsx",
+    );
+    const editor = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(ProfileEditor, {
+          profile: {
+            id: "server-id",
+            role: "STUDENT",
+            version: 0,
+            isPublic: false,
+            data: {},
+          },
+          onSaved() {},
+        }),
+      ),
+    );
+    assert.match(editor, /Publish my profile/);
+    assert.match(editor, /Your profile is saved on the server/);
+    assert.doesNotMatch(editor, /Salma Farid|Nour|localStorage|passwordHash/);
+    const security = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(
+          AuthContext.Provider,
+          { value: { session } },
+          React.createElement(SecuritySettings),
         ),
-      );
-    }
-    assert.match(
-      render("/profile?settings=account"),
-      /data-settings-parent="account"/,
+      ),
     );
-    assert.doesNotMatch(
-      render("/students/student_002?settings=security"),
-      /class="freelancer-settings"/,
-    );
-    assert.doesNotMatch(
-      render("/students/student_001?view=public&settings=security"),
-      /class="freelancer-settings"/,
-    );
-    assert.doesNotMatch(
-      render("/profile?settings=security", { status: "anonymous", user: null }),
-      /class="freelancer-settings"/,
-    );
-    assert.doesNotMatch(
-      render("/profile?settings=security", {
-        ...session,
-        user: { ...session.user, role: "client", id: "client_001" },
-      }),
-      /class="freelancer-settings"/,
-    );
+    assert.match(security, /Current password/);
+    assert.match(security, /Sign out all sessions/);
+    assert.doesNotMatch(security, /local demo password|browser only/);
   } finally {
     await vite.close();
   }

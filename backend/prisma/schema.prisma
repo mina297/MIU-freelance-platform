@@ -16,6 +16,9 @@ enum Role {
   STUDENT
   CLIENT
   ADMIN
+  // Committee members are created only by the Super Admin (BR-04).
+  // TODO: sync with M1 (accounts) - M1 owns Role and committee account provisioning.
+  COMMITTEE
 }
 
 enum AccountStatus {
@@ -34,22 +37,128 @@ enum VerificationStatus {
 }
 
 model User {
-  id                 String             @id @default(uuid()) @db.Uuid
-  firstName          String
-  lastName           String
-  email              String             @unique
-  passwordHash       String
-  role               Role
-  accountStatus      AccountStatus      @default(ACTIVE)
-  verificationStatus VerificationStatus @default(PENDING)
-  country            String?
-  emailSubscription  Boolean            @default(false)
-  termsAcceptedAt    DateTime?
-  projects           Project[]
-  proposals          Proposal[]
-  services           Service[]
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  id                   String             @id @default(uuid()) @db.Uuid
+  firstName            String
+  lastName             String
+  email                String             @unique
+  passwordHash         String
+  googleSubject        String?            @unique
+  role                 Role
+  accountStatus        AccountStatus      @default(ACTIVE)
+  verificationStatus   VerificationStatus @default(PENDING)
+  country              String?
+  emailSubscription    Boolean            @default(false)
+  termsAcceptedAt      DateTime?
+  projects             Project[]
+  proposals            Proposal[]
+  services             Service[]
+  committeeAccount     CommitteeAccount?
+  auditEvents          AuditEvent[]
+  assignedCases        ReviewCase[]       @relation("CaseAssignee")
+  ordersAsClient       Order[]            @relation("OrderClient")
+  ordersAsStudent      Order[]            @relation("OrderStudent")
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  sessions             Session[]
+  credentialVersion    Int                @default(0)
+  lastResetRequestedAt DateTime?
+  passwordResets       PasswordReset[]
+  passwordHistory      PasswordHistory[]
+  profile              Profile?
+  files                PrivateFile[]
+  portfolioItems       PortfolioItem[]
+}
+
+model Session {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  credentialVersion Int       @default(0)
+  tokenHash         String    @unique
+  createdAt         DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordReset {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  tokenHash         String    @unique
+  credentialVersion Int
+  expiresAt         DateTime
+  usedAt            DateTime?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordHistory {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  passwordHash String
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Profile {
+  userId    String   @id @db.Uuid
+  data      Json     @default("{}")
+  version   Int      @default(0)
+  isPublic  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PrivateFile {
+  id        String    @id @default(uuid()) @db.Uuid
+  ownerId   String    @db.Uuid
+  objectKey String    @unique
+  purpose   String
+  filename  String
+  mediaType String
+  size      Int
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  portfolioItem PortfolioItem?
+
+  @@index([ownerId])
+}
+
+// Student portfolio entries. The image lives in the private bucket through PrivateFile;
+// visitors only reach it while the owner's profile is published (see features/profiles).
+model PortfolioItem {
+  id          String       @id @default(uuid()) @db.Uuid
+  ownerId     String       @db.Uuid
+  fileId      String?      @unique @db.Uuid
+  title       String
+  category    String       @default("Other")
+  summary     String       @default("")
+  monthLabel  String?
+  tools       String[]
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  file        PrivateFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+}
+
+model AuthRateLimit {
+  key       String   @id
+  events    Json     @default("[]")
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 // Shared marketplace taxonomy. IDs are stable slugs that match the frontend
@@ -100,6 +209,7 @@ model Project {
   category       Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   skills         Skill[]
   proposals      Proposal[]
+  order          Order?
   budgetPiastres Int?
   deadline       DateTime?     @db.Date
   status         ProjectStatus @default(DRAFT)
@@ -133,6 +243,7 @@ model Proposal {
   deliveryDays  Int
   coverMessage  String
   status        ProposalStatus @default(SUBMITTED)
+  order         Order?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -163,6 +274,7 @@ model Service {
   skills                Skill[]
   packages              ServicePackage[]
   extras                ServiceExtra[]
+  orders                Order[]
   status                ServiceStatus    @default(DRAFT)
   publishedAt           DateTime?
   startingPricePiastres Int?
@@ -187,6 +299,7 @@ model ServicePackage {
   pricePiastres    Int
   deliveryDays     Int
   position         Int       @default(0)
+  orders           Order[]
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -208,4 +321,329 @@ model ServiceExtra {
   updatedAt               DateTime  @updatedAt
 
   @@index([serviceId, archivedAt])
+}
+
+// TODO: sync with M1 - minimal placeholder so the Super Admin can manage committee
+// accounts. M1 owns account provisioning; keep this shape or replace it when merging.
+// Suspension is stored on User.accountStatus, not duplicated here.
+enum CommitteeType {
+  VERIFICATION
+  MARKETPLACE_OPERATIONS
+  FINANCE
+  SUPPORT_DISPUTES
+  AI_QUALITY
+}
+
+model CommitteeAccount {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @unique @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  committee   CommitteeType
+  createdById String        @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([committee])
+}
+
+// TODO: sync with M1 - M1 owns the shared audit writer. This is the minimal record
+// (actor, target, reason, time, outcome) from the Phase 2 plan. It must never hold
+// sensitive evidence, only identifiers and a short reason.
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  targetType String   @default("ACCOUNT")
+  targetId   String
+  reason     String?  @default("ACCOUNT_OWNER_REQUEST")
+  outcome    String   @default("SUCCESS")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([action, createdAt])
+  @@index([targetId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Payments and escrow (Member 3). Every amount is integer piastres (EGP minor
+// units, a proposal pending approval); the API converts at the boundary. All of it
+// is a sandbox simulation: no real money, provider or card data is stored.
+// ---------------------------------------------------------------------------
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  IN_PROGRESS
+  DELIVERED
+  REVISION_REQUESTED
+  COMPLETED
+  CANCELLED
+}
+
+// Shared order for both hiring paths (owned by M2; payments reads agreedAmountPiastres and
+// requests the funded transition). The agreed terms are copied into `terms` at creation
+// and never change, so later listing edits cannot alter an order. Exactly-once creation
+// is enforced by the unique projectId and proposalId (project path) and by the unique
+// (clientId, requestKey) pair (service path, a client-supplied Idempotency-Key).
+enum OrderSource {
+  PROJECT
+  SERVICE
+}
+
+model Order {
+  id                   String             @id @default(uuid()) @db.Uuid
+  source               OrderSource
+  clientId             String             @db.Uuid
+  client               User               @relation("OrderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  studentId            String             @db.Uuid
+  student              User               @relation("OrderStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  projectId            String?            @unique @db.Uuid
+  project              Project?           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  proposalId           String?            @unique @db.Uuid
+  proposal             Proposal?          @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  serviceId            String?            @db.Uuid
+  service              Service?           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  servicePackageId     String?            @db.Uuid
+  servicePackage       ServicePackage?    @relation(fields: [servicePackageId], references: [id], onDelete: Restrict)
+  agreedAmountPiastres Int
+  deliveryDays         Int
+  terms                Json
+  requestKey           String?
+  requestFingerprint   String?
+  status               OrderStatus        @default(AWAITING_PAYMENT)
+  payments             Payment[]
+  escrow               EscrowRecord?
+  requirements         OrderRequirement[]
+  deliveries           Delivery[]
+  revisionRequests     RevisionRequest[]
+  review               Review?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([clientId, requestKey])
+  @@index([clientId, status])
+  @@index([studentId, status])
+  @@index([serviceId])
+}
+
+// Coordination notes added by the order's client. They never change the frozen terms.
+model OrderRequirement {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// One submission of work by the student. "number" counts deliveries per order (1, 2, ...)
+// and is unique, so two racing submissions can never share a number.
+model Delivery {
+  id              String           @id @default(uuid()) @db.Uuid
+  orderId         String           @db.Uuid
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  number          Int
+  message         String
+  createdAt       DateTime         @default(now())
+  revisionRequest RevisionRequest?
+
+  @@unique([orderId, number])
+}
+
+// The client's change request for one delivery. deliveryId is unique: a delivery can be
+// answered with at most one revision request.
+model RevisionRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  deliveryId String   @unique @db.Uuid
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  reason     String
+  createdAt  DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+// A client's rating of the student for one completed order (FR-C14). One per order
+// (orderId unique). clientId and studentId are copied from the order and are not separate
+// user relations: the order already ties them to real users. HIDDEN is set only by
+// Marketplace Operations (a later branch); hidden reviews never appear publicly.
+model Review {
+  id        String       @id @default(uuid()) @db.Uuid
+  orderId   String       @unique @db.Uuid
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId  String       @db.Uuid
+  studentId String       @db.Uuid
+  rating    Int
+  comment   String       @default("")
+  status    ReviewStatus @default(PUBLISHED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([studentId, status, createdAt])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+// One attempt to pay an order. (clientId, idempotencyKey) makes a retried checkout
+// resolve to the same attempt. providerRef is the sandbox provider's reference.
+model Payment {
+  id             String              @id @default(uuid()) @db.Uuid
+  orderId        String              @db.Uuid
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId       String              @db.Uuid
+  amountPiastres Int
+  installment    Int                 @default(1)
+  status         PaymentStatus       @default(PENDING)
+  idempotencyKey String
+  provider       String              @default("TEST_SANDBOX")
+  providerRef    String              @unique
+  failureCode    String?
+  transaction    PaymentTransaction?
+  events         ProviderEvent[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([clientId, idempotencyKey])
+  @@index([orderId, status])
+  @@index([clientId, createdAt])
+}
+
+enum TransactionStatus {
+  COMPLETED
+  FAILED
+}
+
+// Immutable ledger row, written once when an attempt reaches its final outcome. The
+// unique paymentId guarantees one financial result per attempt, however many times
+// the provider repeats an event.
+model PaymentTransaction {
+  id             String            @id @default(uuid()) @db.Uuid
+  paymentId      String            @unique @db.Uuid
+  payment        Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderId        String            @db.Uuid
+  clientId       String            @db.Uuid
+  studentId      String            @db.Uuid
+  amountPiastres Int
+  status         TransactionStatus
+  providerRef    String
+  createdAt      DateTime          @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([studentId, createdAt])
+  @@index([orderId])
+}
+
+// Illustrative statuses, not an approved production state machine (the allowed moves
+// live in src/modules/payments/escrowPolicy.js). Only HELD is written by checkout;
+// "awaiting funding" is the absence of a record.
+enum EscrowStatus {
+  HELD
+  RELEASE_PENDING
+  RELEASED
+  REFUNDED
+  DISPUTED
+}
+
+model EscrowRecord {
+  id             String       @id @default(uuid()) @db.Uuid
+  orderId        String       @unique @db.Uuid
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  clientId       String       @db.Uuid
+  studentId      String       @db.Uuid
+  // amountPiastres is what is held right now (the funded instalments). The agreed price
+  // and the platform fee are fixed when escrow is created; the fee is only taken from
+  // the student's payout at release.
+  amountPiastres      Int
+  totalAmountPiastres Int
+  feePiastres         Int
+  status         EscrowStatus @default(HELD)
+  releasedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([clientId, status])
+  @@index([studentId, status])
+}
+
+// Deduplicates provider (webhook) events: providerEventId is unique, so a replayed
+// event is recognised and has no second effect.
+model ProviderEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  providerEventId String   @unique
+  paymentId       String   @db.Uuid
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  type            String
+  receivedAt      DateTime @default(now())
+
+  @@index([paymentId])
+}
+
+// ---------------------------------------------------------------------------
+// Committee case review (Member 3): the shared case assignment and escalation used by
+// Finance now and by Support and AI/Quality next. A case points at its subject by type
+// and id; it never copies evidence or personal data.
+// ---------------------------------------------------------------------------
+
+enum CaseStatus {
+  OPEN
+  ASSIGNED
+  ESCALATED
+  RESOLVED
+}
+
+// Only the Super Admin assigns. A reviewer sees only cases assigned to them within their
+// own committee. dedupeKey lets the system open a case for an exception exactly once.
+model ReviewCase {
+  id               String            @id @default(uuid()) @db.Uuid
+  committee        CommitteeType
+  subjectType      String
+  subjectId        String
+  summary          String
+  status           CaseStatus        @default(OPEN)
+  assigneeId       String?           @db.Uuid
+  assignee         User?             @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  escalationReason String?
+  escalatedAt      DateTime?
+  outcome          String?
+  decisionReason   String?
+  decidedById      String?           @db.Uuid
+  resolvedAt       DateTime?
+  dedupeKey        String?
+  createdById      String?           @db.Uuid
+  events           ReviewCaseEvent[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([committee, dedupeKey])
+  @@index([committee, status])
+  @@index([assigneeId, status])
+}
+
+// Status history. actorId is null when the system opened the case.
+model ReviewCaseEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  caseId     String      @db.Uuid
+  reviewCase ReviewCase  @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  actorId    String?     @db.Uuid
+  action     String
+  fromStatus CaseStatus?
+  toStatus   CaseStatus
+  reason     String?
+  createdAt  DateTime    @default(now())
+
+  @@index([caseId, createdAt])
 }

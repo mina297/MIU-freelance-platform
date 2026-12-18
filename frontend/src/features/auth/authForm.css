@@ -160,6 +160,48 @@
   gap: 6px;
   text-align: center;
 }
+.auth-google-control {
+  position: relative;
+  height: 50px;
+  border: 1px solid var(--border-control);
+  border-radius: 15px;
+  background: var(--theme-surface, white);
+  overflow: hidden;
+  transition: background 180ms ease;
+}
+.auth-google-control:hover {
+  background: var(--theme-accent-surface);
+}
+.auth-google-control:focus-within {
+  outline: 2px solid var(--theme-focus, var(--color-miu-red));
+  outline-offset: 4px;
+}
+.auth-google-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--theme-text);
+  font-size: 14px;
+  font-weight: 650;
+  pointer-events: none;
+}
+/* Google's 40px button is stretched to the 50px face and kept invisible. */
+.auth-google-hit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  transform: scaleY(1.25);
+  transform-origin: top;
+  opacity: 0.01;
+  cursor: pointer;
+}
 .auth-google-completion {
   display: grid;
   gap: 12px;
@@ -304,6 +346,11 @@
   border-radius: 12px;
   background: var(--theme-accent-surface, var(--brand-red-tint, #fdf2f3));
   font-size: 13px;
+}
+.auth-registration-success > p {
+  margin-block: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .auth-submit {
   min-height: 50px;
