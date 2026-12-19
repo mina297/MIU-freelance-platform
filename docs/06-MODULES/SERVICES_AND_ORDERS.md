@@ -34,7 +34,10 @@ These screens now call the backend through `frontend/src/api/servicesApi.js` (bu
 
 `useRemoteServiceData` gives each page loading, error (with retry) and ready states. A missing or unpublished listing shows the "unavailable" page, not an error. The Phase 1 `serviceStore` stays only for tests and for screens that are not connected yet.
 
-Not connected yet (still Phase 1 demonstration data): the order screens (`/orders/:orderId`, `/client/orders`, `/student/orders`, delivery workspace), the freelancer directory page, projects and proposals. The service-form category and skill lists still come from the frontend fixtures; their IDs match `backend/prisma/taxonomy.js`.
+| `/client/orders`, `/student/orders` | `GET /orders` (every page); search, status, source and sort run in the browser |
+| `/orders/:orderId` | `GET /orders/:id`, `GET …/requirements`, `GET …/deliveries`, `GET …/review`; actions: client adds notes, requests changes, accepts the delivery (`/complete`) and reviews once; the student submits deliveries. Payment links go to `/payments/:orderId` (sandbox). Built in `frontend/src/api/ordersApi.js`, `orderApiModel.js` and `OrderWork.jsx` |
+
+Not connected yet (still Phase 1 demonstration data): the freelancer directory page, projects and proposals, and `/reviews/new`. The Phase 1 order workspace (notes and messages, sample attachments) was removed from the order page: the backend has no order messages yet (see "Still open" above), and requirement notes replace the client notes. Its stores stay for the older integration tests. The service-form category and skill lists still come from the frontend fixtures; their IDs match `backend/prisma/taxonomy.js`.
 
 Client verification before ordering is a pending team decision: the backend lets any active client order, and the order page follows the backend (the Phase 1 page required approved verification).
 
