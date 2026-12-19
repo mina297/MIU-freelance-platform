@@ -15,7 +15,6 @@ import { adminDashboardSections as sections } from "./adminNavigation.js";
 import {
   BriefcaseBusiness,
   ClipboardCheck,
-  ReceiptText,
   ShieldCheck,
   Users,
   Wallet,
@@ -23,13 +22,14 @@ import {
 import { useAuth } from "../../../hooks/useAuth.js";
 import { getRouteAccess, ROLES } from "../../auth/session.js";
 import { formatEGP } from "../../../utils/formatEGP.js";
-import { useCheckoutSnapshot } from "../../checkout/useCheckoutSnapshot.js";
+import { getAdminDashboard } from "../../../api/dashboardApi.js";
+import AdminFinanceSection from "./AdminFinanceSection.jsx";
+import { orderActivity, platformCounts } from "./adminFinanceModel.js";
 import {
   committees,
   adminReducer,
   createAdminState,
   getCommitteeQueueCount,
-  getFinanceOverview,
   searchAdminRecords,
   validatePlatformSettings,
   userRoleOptions,
@@ -57,7 +57,6 @@ function formatAuditValue(value) {
 }
 export default function SuperAdminDashboard() {
   const { t, locale } = useLanguage();
-  const checkoutSnapshot = useCheckoutSnapshot();
   const {
     session,
     listAccounts,
@@ -122,10 +121,20 @@ export default function SuperAdminDashboard() {
     const timer = setTimeout(() => setLoaded(true), 250);
     return () => clearTimeout(timer);
   }, [scenario]);
+  const [summaryState, setSummaryState] = useState({ phase: "loading" });
+  const [summaryAttempt, setSummaryAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    getAdminDashboard().then((result) => {
+      if (current)
+        setSummaryState(result.ok ? { phase: "ready", summary: result.summary } : { phase: "error", reason: result.reason });
+    });
+    return () => {
+      current = false;
+    };
+  }, [summaryAttempt]);
+  const platform = platformCounts(summaryState.phase === "ready" ? summaryState.summary : null);
   const empty = scenario === "empty";
-  const financeOverview = getFinanceOverview(
-    empty ? { transactions: [] } : checkoutSnapshot,
-  );
   const users = empty
     ? []
     : canManageRegistration && listAccounts
@@ -182,11 +191,6 @@ export default function SuperAdminDashboard() {
     empty,
     state.moderation,
   ]);
-  const activeJobCount = marketplaceRecords.filter(
-    (record) =>
-      record.kind === "job" &&
-      [PROJECT_STATUS.OPEN, "approved"].includes(record.moderationStatus),
-  ).length;
   const auditHistory = empty
     ? []
     : [
@@ -255,22 +259,8 @@ export default function SuperAdminDashboard() {
           ?.name ?? record.committee,
       )}`,
     }));
-  const activityBaseline = [8, 11, 9, 13, 12, 16];
-  const activityMonths = activityBaseline.map((baseline, index) => {
-    const date = new Date();
-    date.setDate(1);
-    date.setMonth(date.getMonth() - (activityBaseline.length - index - 1));
-    return {
-      label: date.toLocaleString(locale, { month: "short" }),
-      value:
-        baseline +
-        (index === activityBaseline.length - 1 ? auditHistory.length : 0),
-    };
-  });
-  const activityMaximum = Math.max(
-    ...activityMonths.map(({ value }) => value),
-    1,
-  );
+  const activityStages = orderActivity(summaryState.phase === "ready" ? summaryState.summary : null);
+  const activityMaximum = Math.max(...activityStages.map(({ value }) => value), 1);
   const filteredAuditHistory = auditRows;
   const selectedUsers = directoryUsers.filter(
     (u) =>
@@ -795,7 +785,7 @@ export default function SuperAdminDashboard() {
       )}
       <div className="ac-demo">
         {t(
-          "Local preview · Accounts and account audit records stay in this browser. Other workspace previews reset when you leave. No real verification, payments or escrow.",
+          "Local preview · Accounts and account audit records stay in this browser. Other workspace previews reset when you leave. Platform totals and the financial overview come from the backend sandbox: no real verification, payments or escrow.",
         )}
       </div>
       <p role="status" className="ac-notice">
@@ -826,24 +816,20 @@ export default function SuperAdminDashboard() {
                 {[
                   [
                     "Total Students",
-                    directoryUsers.filter((user) => user.role === ROLES.STUDENT)
-                      .length,
-                    "Student accounts in the directory",
+                    platform ? platform.students : "—",
+                    "Student accounts on the platform",
                     Users,
                   ],
                   [
                     "Active Jobs",
-                    activeJobCount,
+                    platform ? platform.openProjects : "—",
                     "Open freelance projects",
                     BriefcaseBusiness,
                   ],
                   [
                     "Total Escrow Volume",
-                    formatEGP(
-                      empty ? 0 : financeOverview.escrowHeldMinor / 100,
-                      locale,
-                    ),
-                    "Recorded checkout funds held",
+                    platform ? formatEGP(platform.escrowVolumeEGP, locale) : "—",
+                    "Held, pending release or in dispute (sandbox)",
                     Wallet,
                   ],
                   [
@@ -865,33 +851,38 @@ export default function SuperAdminDashboard() {
               </div>
               <div className="ac-overview-grid">
                 <Panel
-                  title={t("Monthly platform activity")}
-                  subtitle={t(
-                    "Illustrative baseline plus administrative actions recorded this session.",
-                  )}
+                  title={t("Orders by stage")}
+                  subtitle={t("Every order on the platform, counted from the database.")}
                 >
-                  <div
-                    className="ac-activity-chart"
-                    role="img"
-                    aria-label={t(
-                      "Monthly platform activity chart with six months of preview activity.",
-                    )}
-                  >
-                    {activityMonths.map((month) => (
-                      <div className="ac-activity-column" key={month.label}>
-                        <strong>{month.value}</strong>
-                        <span className="ac-activity-track">
-                          <span
-                            className="ac-activity-bar"
-                            style={{
-                              height: `${Math.max(12, (month.value / activityMaximum) * 100)}%`,
-                            }}
-                          />
-                        </span>
-                        <small>{month.label}</small>
-                      </div>
-                    ))}
-                  </div>
+                  {summaryState.phase === "error" ? (
+                    <p className="ac-empty" role="alert">
+                      {t("The platform summary could not be loaded.")}{" "}
+                      <button type="button" onClick={() => { setSummaryState({ phase: "loading" }); setSummaryAttempt((n) => n + 1); }}>
+                        {t("Try again")}
+                      </button>
+                    </p>
+                  ) : (
+                    <div
+                      className="ac-activity-chart"
+                      role="img"
+                      aria-label={t("Chart of orders in each stage.")}
+                    >
+                      {activityStages.map((stage) => (
+                        <div className="ac-activity-column" key={stage.key}>
+                          <strong>{stage.value}</strong>
+                          <span className="ac-activity-track">
+                            <span
+                              className="ac-activity-bar"
+                              style={{
+                                height: `${Math.max(4, (stage.value / activityMaximum) * 100)}%`,
+                              }}
+                            />
+                          </span>
+                          <small>{t(stage.label)}</small>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </Panel>
                 <Panel
                   title={t("Recent urgent alerts")}
@@ -1152,83 +1143,10 @@ export default function SuperAdminDashboard() {
             </Panel>
           )}
           {section === "finance" && (
-            <>
-              <div className="ac-stats">
-                {[
-                  [
-                    "Successful sandbox payments",
-                    financeOverview.transactions.length,
-                    "Successful initial payments only.",
-                    ReceiptText,
-                  ],
-                  [
-                    "Amount paid",
-                    formatEGP(financeOverview.amountPaidMinor / 100, locale),
-                    "From successful checkouts.",
-                    Wallet,
-                  ],
-                  [
-                    "Held in escrow",
-                    formatEGP(financeOverview.escrowHeldMinor / 100, locale),
-                    "Simulated funds not released.",
-                    ShieldCheck,
-                  ],
-                  [
-                    "Remaining balance",
-                    formatEGP(financeOverview.remainingMinor / 100, locale),
-                    "Unpaid on the listed orders.",
-                    ReceiptText,
-                  ],
-                ].map(([label, value, caption, Icon]) => (
-                  <DashboardStat
-                    key={label}
-                    variant="admin"
-                    label={label}
-                    value={value}
-                    caption={caption}
-                    icon={<Icon size={18} aria-hidden="true" />}
-                  />
-                ))}
-              </div>
-              <Panel
-                title={t("Sandbox financial overview")}
-                subtitle="Successful simulated service payments only. Amounts come from checkout records; no real money is moved."
-              >
-                <DataTable
-                  rows={financeOverview.transactions}
-                  empty="No successful payments have been recorded yet."
-                  columns={[
-                    { key: "id", label: "Reference" },
-                    { key: "serviceTitle", label: "Service" },
-                    {
-                      key: "amountPaidMinor",
-                      label: "Amount paid",
-                      render: (payment) =>
-                        formatEGP(payment.amountPaidMinor / 100, locale),
-                    },
-                    {
-                      key: "escrowHeldMinor",
-                      label: "Held in escrow",
-                      render: (payment) =>
-                        formatEGP(payment.escrowHeldMinor / 100, locale),
-                    },
-                    {
-                      key: "remainingMinor",
-                      label: "Remaining balance",
-                      render: (payment) =>
-                        formatEGP(payment.remainingMinor / 100, locale),
-                    },
-                    {
-                      key: "paymentStatus",
-                      label: "Status",
-                      render: (payment) => (
-                        <Badge>{payment.paymentStatus}</Badge>
-                      ),
-                    },
-                  ]}
-                />
-              </Panel>
-            </>
+            <AdminFinanceSection
+              summaryState={summaryState}
+              onChanged={() => setSummaryAttempt((n) => n + 1)}
+            />
           )}
           {section === "jobs" && (
             <Panel
