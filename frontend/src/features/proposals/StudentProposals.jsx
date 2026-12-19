@@ -1,12 +1,12 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
-import { proposalStore } from "./proposalStore.js";
-import { projectStore } from "../projects/projectStore.js";
-import { orderStore } from "../orders/orderStore.js";
-import { getProjectById } from "../marketplace/selectors.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { loadMyProposals } from "../../api/projectsApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import { proposalLabel } from "./clientProposalModel.js";
@@ -18,25 +18,12 @@ import Button from "../../components/ui/Button.jsx";
 import "../projects/project-create.css";
 import "./student-proposals.css";
 
-function ProposalList() {
+function ProposalList({ proposals }) {
   const { t, locale } = useLanguage();
 
   const { session } = useAuth();
-  const records = useSyncExternalStore(
-    proposalStore.subscribe,
-    proposalStore.getSnapshot,
-    proposalStore.getSnapshot,
-  );
-  const orders = useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
-  );
-  useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getSnapshot,
-    projectStore.getSnapshot,
-  );
+  const remote = useRemoteData(proposals, loadMyProposals, session.user.id);
+  const records = remote.data ?? [];
   const [filters, setFilters] = useState({ query: "", status: "all" });
   const [notice, setNotice] = useState("");
   const heading = useRef(null);
@@ -50,11 +37,12 @@ function ProposalList() {
   const own = records.filter(
     (proposal) => proposal.studentId === session.user.id,
   );
+  const projectOf = (proposal) => proposal.project ?? null;
   const visible = filterStudentProposals(
     records,
     session.user.id,
     filters,
-    getProjectById,
+    (projectId) => records.find((item) => item.projectId === projectId)?.project ?? null,
   );
   return (
     <main className="project-create student-proposals">
@@ -97,7 +85,7 @@ function ProposalList() {
       <div className="project-create__container student-proposals__body">
         <p className="student-proposals__disclosure">
           {t(
-            "Fictional proposals and simulated actions. Saved changes reset on refresh. No clients are notified.",
+            "Your proposals and their current status. You can edit or withdraw an offer until the client decides.",
           )}
         </p>
         <p className="student-proposals__notice" role="status">
@@ -153,7 +141,14 @@ function ProposalList() {
               {t("shown · Recently updated first")}
             </p>
           </div>
-          {!visible.length ? (
+          {remote.state === "loading" ? (
+            <LoadingState message={t("Loading your proposals…")} />
+          ) : remote.state === "error" ? (
+            <ErrorState
+              title={t("Your proposals could not be loaded")}
+              onRetry={remote.retry}
+            />
+          ) : !visible.length ? (
             <div className="project-create__panel project-create__brief">
               <Send aria-hidden="true" />
               <h3>
@@ -165,7 +160,7 @@ function ProposalList() {
                 {own.length
                   ? t("Try a different project name or status.")
                   : t(
-                      "Browse open projects and submit a demo proposal to start your list.",
+                      "Browse open projects and send a proposal to start your list.",
                     )}
               </p>
               <div className="project-create__success-links">
@@ -187,13 +182,8 @@ function ProposalList() {
           ) : (
             <div className="student-proposals__list">
               {visible.map((proposal) => {
-                const project = getProjectById(proposal.projectId);
+                const project = projectOf(proposal);
                 const title = project?.title ?? "Project unavailable";
-                const order = orders.find(
-                  (record) =>
-                    record.proposalId === proposal.id &&
-                    record.studentId === session.user.id,
-                );
                 return (
                   <article
                     key={proposal.id}
@@ -202,7 +192,7 @@ function ProposalList() {
                     <div className="student-proposals__card-main">
                       <div className="student-proposals__card-meta">
                         <span className="project-create__eyebrow">
-                          {proposalLabel(proposal.status)}
+                          {t(proposalLabel(proposal.status))}
                         </span>
                         <span>
                           {t("Updated")}{" "}
@@ -219,9 +209,9 @@ function ProposalList() {
                             {t("View project brief")}
                           </Link>
                         )}
-                        {order && (
-                          <Link to={`/orders/${order.id}`}>
-                            {t("View demo order")}{" "}
+                        {proposal.status === "accepted" && (
+                          <Link to="/student/orders">
+                            {t("View your orders")}{" "}
                             <ArrowRight size={16} aria-hidden="true" />
                           </Link>
                         )}
@@ -229,15 +219,13 @@ function ProposalList() {
                       <StudentProposalActions
                         proposal={proposal}
                         projectTitle={title}
-                        session={session}
-                        onWithdraw={() =>
+                        projectOpen={project?.status === "open"}
+                        onWithdraw={() => {
                           setNotice(
-                            t(
-                              "Proposal for {title} withdrawn. No notification sent.",
-                              { title },
-                            ),
-                          )
-                        }
+                            t("Proposal for {title} withdrawn.", { title }),
+                          );
+                          remote.retry();
+                        }}
                       />
                     </div>
                     <dl className="student-proposals__offer">
@@ -272,7 +260,17 @@ function ProposalList() {
   );
 }
 
-export default function StudentProposals() {
+export default function StudentProposals({ proposals }) {
+  const { t } = useLanguage();
   const { session } = useAuth();
-  return <ProposalList key={session.user.id} />;
+  if (session.status !== "authenticated" || session.user?.role !== "student")
+    return (
+      <main className="project-create">
+        <div className="project-create__container project-create__brief">
+          <h1>{t("My proposals")}</h1>
+          <p>{t("An active student session is required.")}</p>
+        </div>
+      </main>
+    );
+  return <ProposalList key={session.user.id} proposals={proposals} />;
 }
