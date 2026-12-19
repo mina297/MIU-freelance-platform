@@ -40,10 +40,21 @@ test("public service details render one shell, related packages/extras and safe 
           React.createElement(AuthProvider, null, React.createElement(Router)),
         ),
       );
-    const html = route("service_001");
-    assert.equal((html.match(/<main\b/g) ?? []).length, 1);
-    assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
-    assert.equal((html.match(/<footer\b/g) ?? []).length, 1);
+    const shell = route("service_001");
+    assert.equal((shell.match(/<main\b/g) ?? []).length, 1);
+    assert.equal((shell.match(/<h1\b/g) ?? []).length, 1);
+    assert.equal((shell.match(/<footer\b/g) ?? []).length, 1);
+    // The route loads the listing from the API, so its first render is the loading state.
+    assert.match(shell, /Loading service details/);
+    const render = (props) =>
+      renderToStaticMarkup(
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(Details, { serviceId: "service_001", ...props }),
+        ),
+      );
+    const html = render({ data });
     for (const text of [
       "Responsive landing page design",
       "Salma Farid",
@@ -73,8 +84,8 @@ test("public service details render one shell, related packages/extras and safe 
       matchRoutes(routeConfig, "/services/service_001").at(-1).route.title,
       "Service details",
     );
-    const paused = route("service_004");
-    const missing = route("not-a-service");
+    const paused = render({ serviceId: "service_004", data });
+    const missing = render({ serviceId: "not-a-service", data });
     for (const blocked of [paused, missing]) {
       assert.match(blocked, /Service unavailable/);
       assert.doesNotMatch(
@@ -82,14 +93,6 @@ test("public service details render one shell, related packages/extras and safe 
         /Create a student event poster|Poster concept|Compare the packages/,
       );
     }
-    const render = (props) =>
-      renderToStaticMarkup(
-        React.createElement(
-          MemoryRouter,
-          null,
-          React.createElement(Details, { serviceId: "service_001", ...props }),
-        ),
-      );
     const empty = render({
       data: {
         ...data,
