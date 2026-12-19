@@ -161,34 +161,15 @@ test("service-order configuration is client-only and summaries expose saved term
       serviceStore.getSnapshot,
     );
     assert.equal(result.ok, true);
+    // /orders/:orderId now loads the order from the API (participants only, enforced by
+    // the server); its content is covered in features/orders/OrdersList.test.js.
     const orderPath = `/orders/${result.order.id}`;
     for (const session of [client, student]) {
       const summary = render(orderPath, session);
-      assert.match(summary, /Your service order/);
-      assert.match(summary, /Awaiting payment/);
-      assert.match(summary, /2,200/);
-      assert.match(summary, /9 days; work has not started/);
-      assert.match(summary, /Saved package terms: Landing page/);
-      assert.match(summary, /Additional section/);
+      assert.match(summary, /Loading order/);
       assert.equal((summary.match(/<main\b/g) ?? []).length, 1);
-      if (session.user.role === "client")
-        assert.ok(summary.includes(`href="/payments/${result.order.id}"`));
-      else assert.doesNotMatch(summary, /href="\/payments\//);
-      assert.doesNotMatch(summary, /Pay now|Fund escrow/);
+      assert.doesNotMatch(summary, /Saved package terms|Additional section/);
     }
-    for (const session of [
-      { ...client, user: { ...client.user, id: "other-client" } },
-      { ...student, user: { ...student.user, id: "student_002" } },
-    ]) {
-      const forbidden = render(orderPath, session);
-      assert.match(forbidden, /Order unavailable/);
-      assert.doesNotMatch(
-        forbidden,
-        /2,200|Saved package terms|Additional section/,
-      );
-    }
-    assert.match(render("/orders/order_002"), /no historical package snapshot/);
-    assert.match(render("/orders/order_001"), /Your project/);
     assert.equal(orderStore.getSnapshot().length, before.length + 1);
   } finally {
     await vite.close();
