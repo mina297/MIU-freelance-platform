@@ -14,7 +14,7 @@ const egp = piastresToEgp;
 // and the student's earnings. Everything is sandbox: it moves no real money. Each change
 // is one guarded database write inside a transaction together with its history row and
 // audit event, so a repeat or a race can never move money twice.
-function createEscrowService({ prisma, orders, cases, audit }) {
+function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
   async function loadOrder(user, orderId) {
     if (!UUID.test(orderId)) throw notFound();
     const order = await orders.getForPayment(prisma, orderId);
@@ -89,6 +89,9 @@ function createEscrowService({ prisma, orders, cases, audit }) {
       await prisma.$transaction(async (tx) => {
         const escrow = await tx.escrowRecord.findUnique({ where: { orderId } });
         if (!escrow) {
+          if (await tx.payment.findFirst({ where: { orderId, provider: "STRIPE_TEST", status: "FAILED" } })) {
+            throw new AppError(409, "PAYMENT_IN_PROGRESS", "A retryable Stripe payment is reserved for this order.");
+          }
           if (await tx.payment.findFirst({ where: { orderId, status: "PENDING" } })) {
             throw new AppError(409, "PAYMENT_IN_PROGRESS", "A payment is still pending for this order.");
           }
@@ -101,6 +104,7 @@ function createEscrowService({ prisma, orders, cases, audit }) {
           throw new AppError(409, "CANCEL_NOT_ALLOWED", "Work has been delivered or the escrow has moved on. Open a dispute instead.");
         }
         assertTransition("HELD", "REFUNDED");
+        if (refundOrder) await refundOrder(tx, orderId);
         const { count } = await tx.escrowRecord.updateMany({ where: { orderId, status: "HELD" }, data: { status: "REFUNDED", refundedPiastres: escrow.amountPiastres } });
         if (count !== 1 || (await orders.cancelByClient(tx, orderId, user.id, ["IN_PROGRESS"])) !== 1) throw conflict();
         await addEvent(tx, { orderId, type: "REFUNDED", actorId: user.id, amountPiastres: escrow.amountPiastres, note: "Cancelled before delivery." });
@@ -167,6 +171,7 @@ function createEscrowService({ prisma, orders, cases, audit }) {
         if (escrow.status === target && escrow.disputedAt) return; // the same decision again changes nothing
         if (escrow.status !== "DISPUTED") throw new AppError(409, "NOT_DISPUTED", "Only a disputed escrow needs a decision.");
         assertTransition("DISPUTED", target);
+        if (decision === "REFUND" && refundOrder) await refundOrder(tx, orderId);
 
         const data = decision === "RELEASE"
           ? { status: "RELEASED", ...releaseAmounts(escrow.amountPiastres), releasedAt: new Date() }

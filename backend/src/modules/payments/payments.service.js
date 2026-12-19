@@ -66,13 +66,14 @@ function createPaymentsService({ prisma, provider, orders, cases, audit }) {
   // The single place a final outcome is applied, used by both the immediate result of a
   // charge and later provider events. Everything is one database transaction, so a
   // payment can never be final without its ledger row, escrow and order transition.
-  // Replays are harmless: the event id is unique, and only a PENDING payment can change.
-  async function settle({ paymentId, eventId, eventType, outcome, failureCode = null }) {
+  // Replays are harmless: the event id is unique and settlement guards source status.
+  // Stripe also permits a retryable FAILED card attempt to succeed on the same intent.
+  async function settle({ paymentId, eventId, eventType, outcome, failureCode = null, settlementDetails = {}, fromStatuses = ["PENDING"] }) {
     return prisma.$transaction(async (tx) => {
       const recorded = await tx.providerEvent.createMany({ data: [{ providerEventId: eventId, paymentId, type: eventType }], skipDuplicates: true });
       if (recorded.count === 0) return "duplicate";
 
-      const { count } = await tx.payment.updateMany({ where: { id: paymentId, status: "PENDING" }, data: { status: outcome, failureCode } });
+      const { count } = await tx.payment.updateMany({ where: { id: paymentId, status: { in: fromStatuses } }, data: { status: outcome, failureCode, ...settlementDetails } });
       if (count === 0) {
         // Already final: a late or conflicting event changes nothing, but a person should look at it.
         if (cases) {
@@ -125,6 +126,7 @@ function createPaymentsService({ prisma, provider, orders, cases, audit }) {
   }
 
   return {
+    settle,
     // Returns { payment, created }. A repeated request with the same Idempotency-Key
     // returns the same attempt and never charges twice.
     async checkout(user, body, headerKey) {

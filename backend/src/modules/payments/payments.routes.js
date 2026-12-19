@@ -1,7 +1,7 @@
 const express = require("express");
 const { requireAuth, requireRole } = require("../../middleware/authorize");
 
-function createPaymentsRouter(service, escrow) {
+function createPaymentsRouter(service, escrow, { stripeOnly = false } = {}) {
   const router = express.Router();
   const client = [requireAuth, requireRole("CLIENT")];
   const student = [requireAuth, requireRole("STUDENT")];
@@ -11,12 +11,14 @@ function createPaymentsRouter(service, escrow) {
   const send = (status, fn) => async (req, res) => res.status(status).json({ data: await fn(req) });
 
   router.post("/payments/checkout", ...client, async (req, res) => {
+    if (stripeOnly) return res.status(410).json({ error: { code: "USE_STRIPE", message: "Open the Stripe checkout for this order." } });
     const { payment, created } = await service.checkout(req.user, req.body, req.get("Idempotency-Key"));
     res.status(created ? 201 : 200).json({ data: payment });
   });
 
   // Called by the provider, not a signed-in user: authenticated by its signature.
   router.post("/payments/provider-events", async (req, res) => {
+    if (stripeOnly) return res.status(410).json({ error: { code: "USE_STRIPE", message: "Use the signed Stripe webhook." } });
     res.status(200).json({ data: await service.handleProviderEvent(req.body, req.get("X-Provider-Signature")) });
   });
 

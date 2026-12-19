@@ -4,8 +4,11 @@ import ThemeToggle from "../../theme/ThemeToggle.jsx";
 import LanguageControl from "../../i18n/LanguageControl.jsx";
 import "./catalogueHeader.css";
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { mergeProjects, projectStore } from "./projectStore.js";
+import { useMemo, useState } from "react";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { loadOpenProjects } from "../../api/projectsApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import {
   ArrowRight,
   Bookmark,
@@ -24,7 +27,6 @@ import {
   categoryNames,
   disciplineFilter,
   matchesBudget,
-  openProjects as fixtureOpenProjects,
   skillNames,
 } from "./catalogueModel.js";
 import CategoryCard from "./CategoryCard.jsx";
@@ -37,21 +39,18 @@ export default function ProjectsCatalogue({
   onCreateProject,
   initialCategoryId = "",
   initialQuery = "",
+  projects: suppliedProjects,
 }) {
   const applicationShell = useContext(ApplicationShellContext);
   const { t, count } = useLanguage();
 
-  const demoProjects = useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getSnapshot,
-    projectStore.getSnapshot,
-  );
+  const remote = useRemoteData(suppliedProjects, loadOpenProjects, "open-projects");
   const openProjects = useMemo(
     () =>
-      mergeProjects(fixtureOpenProjects, demoProjects).filter(
+      (remote.data ?? []).filter(
         (project) => project.status === PROJECT_STATUS.OPEN,
       ),
-    [demoProjects],
+    [remote.data],
   );
   const [expandedDisciplines, setExpandedDisciplines] = useState(() =>
     categories.slice(4).some(({ keyword }) => keyword === initialQuery),
@@ -96,7 +95,9 @@ export default function ProjectsCatalogue({
       .sort((a, b) => {
         if (sort === "budget_low") return a.budgetEGP - b.budgetEGP;
         if (sort === "budget_high") return b.budgetEGP - a.budgetEGP;
-        return b.createdAt.localeCompare(a.createdAt);
+        return String(b.publishedAt ?? b.createdAt).localeCompare(
+          String(a.publishedAt ?? a.createdAt),
+        );
       });
   }, [
     query,
@@ -476,7 +477,18 @@ export default function ProjectsCatalogue({
                   </button>
                 </div>
               )}
-              {results.length ? (
+              {remote.state === "loading" ? (
+                <div className="mt-6">
+                  <LoadingState message={t("Loading projects…")} />
+                </div>
+              ) : remote.state === "error" ? (
+                <div className="mt-6">
+                  <ErrorState
+                    title={t("Projects could not be loaded")}
+                    onRetry={remote.retry}
+                  />
+                </div>
+              ) : results.length ? (
                 <div className="mt-6 space-y-4">
                   {results.map((project, index) => (
                     <ProjectCard
@@ -528,7 +540,7 @@ export default function ProjectsCatalogue({
               )}
               <p className="mt-5 text-xs leading-5 text-[color:var(--theme-muted-text,#968c91)]">
                 {t(
-                  "Fictional Phase 1 listings. Saved projects stay only while this preview is open.",
+                  "Open projects from clients. Saved projects stay only while this page is open.",
                 )}
               </p>
             </section>

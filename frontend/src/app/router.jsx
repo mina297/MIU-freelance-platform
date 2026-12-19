@@ -73,6 +73,7 @@ import VerifyStatusPage from "../features/verification/VerifyStatusPage.jsx";
 import CommitteeVerificationPage from "../features/verification/CommitteeVerificationPage.jsx";
 import PaymentsPage from "../features/payments/PaymentsPage.jsx";
 import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
+import StripeCheckoutPage from "../features/payments/StripeCheckoutPage.jsx";
 
 const layouts = {
   onboarding: <Outlet />,
@@ -124,6 +125,7 @@ const featurePages = {
   "/committee/verification": <CommitteeVerificationPage />,
   "/payments": <PaymentsPage />,
   "/payments/:orderId": <PaymentDetailPage />,
+  "/payments/:orderId/checkout": <StripeCheckoutPage />,
   "/client/dashboard": <ClientDashboard />,
   "/student/dashboard": <StudentDashboard />,
   "/students/:studentId": <StudentProfileRoute />,

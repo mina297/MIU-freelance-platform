@@ -277,6 +277,14 @@ export const routeConfig = [
     roles: [ROLES.CLIENT, ROLES.STUDENT],
     showInNavigation: false,
   },
+    {
+      path: "/payments/:orderId/checkout",
+      title: "Stripe checkout",
+      layout: "app",
+      access: "roles",
+      roles: [ROLES.CLIENT],
+      showInNavigation: false,
+    },
   {
     path: "/admin",
     title: "Super Admin dashboard",

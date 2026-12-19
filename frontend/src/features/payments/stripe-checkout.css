@@ -1,0 +1,77 @@
+.stripe-checkout {
+  max-width: 1120px;
+}
+.stripe-checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.stripe-checkout-form,
+.stripe-checkout-form fieldset {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.stripe-checkout-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.stripe-checkout-form legend {
+  font-size: 20px;
+  font-weight: 600;
+  margin-block-end: 18px;
+}
+.stripe-card-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.stripe-field {
+  display: grid;
+  gap: 8px;
+  font-weight: 500;
+}
+.stripe-element {
+  padding: 14px;
+  min-height: 48px;
+  border: 1px solid var(--ink-secondary, #777);
+  border-radius: 10px;
+  background: #fff;
+}
+.stripe-element.StripeElement--focus {
+  outline: 2px solid var(--theme-accent, #c0001a);
+  outline-offset: 2px;
+}
+.stripe-checkout-form fieldset:disabled {
+  opacity: 0.65;
+  pointer-events: none;
+}
+.stripe-summary {
+  display: grid;
+  gap: 18px;
+}
+.stripe-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stripe-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+.stripe-summary-items {
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+.stripe-checkout p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .stripe-checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

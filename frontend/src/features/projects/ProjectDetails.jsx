@@ -13,7 +13,10 @@ import { getClientProfileById } from "../profiles/utils/getClientProfile.js";
 import { formatDate } from "../../utils/formatDate.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { PROJECT_STATUS } from "../marketplace/constants.js";
-import { getProjectById } from "../marketplace/selectors.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { getProject } from "../../api/projectsApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import { categoryNames, clientNames, skillNames } from "./catalogueModel.js";
 
 function BackButton({ onBack }) {
@@ -30,10 +33,35 @@ function BackButton({ onBack }) {
   );
 }
 
-export default function ProjectDetails({ projectId, onBack, onPropose }) {
-  const { t, locale } = useLanguage();
+/** Loads a published project (or the client's own draft) and shows it. */
+export default function ProjectDetails({ projectId, onBack, onPropose, project: supplied }) {
+  const { t } = useLanguage();
+  const remote = useRemoteData(supplied, () => getProject(projectId), projectId);
+  // project={null} (tests, previews) shows the not-found state without a request.
+  if (supplied === null) return <ProjectDetailsView project={null} onBack={onBack} />;
+  if (remote.state === "loading" || (remote.state === "error" && remote.reason !== "not_found"))
+    return (
+      <main className="grid min-h-screen place-items-center bg-[color:var(--theme-subtle-surface,#eee9ed)] px-5 text-center">
+        <div className="max-w-md rounded-2xl border-2 border-[color:var(--theme-border,#c9bac1)] bg-[var(--theme-surface,#fff)] p-8 shadow-lg">
+          <h1 id="project-details-heading" tabIndex={-1} className="text-2xl font-bold">
+            {t("Project details")}
+          </h1>
+          {remote.state === "loading" ? (
+            <LoadingState message={t("Loading project…")} />
+          ) : (
+            <ErrorState title={t("This project could not be loaded")} onRetry={remote.retry} />
+          )}
+          <div className="mt-5">
+            <BackButton onBack={onBack} />
+          </div>
+        </div>
+      </main>
+    );
+  return <ProjectDetailsView project={remote.data} onBack={onBack} onPropose={onPropose} />;
+}
 
-  const project = getProjectById(projectId);
+function ProjectDetailsView({ project, onBack, onPropose }) {
+  const { t, locale } = useLanguage();
 
   if (!project) {
     return (
@@ -52,7 +80,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
             {t("Project not found")}
           </h1>
           <p className="mt-2 text-sm text-[color:var(--theme-muted-text,#6b6066)]">
-            {t("This project may have been removed from the preview.")}
+            {t("This project is unavailable or is not published.")}
           </p>
           <div className="mt-5">
             <BackButton onBack={onBack} />
@@ -179,7 +207,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
               )}
               {!hasDetailedBrief && (
                 <p className="mt-3 text-sm text-[color:var(--theme-muted-text,#796a71)]">
-                  {t("No additional brief has been provided in this preview.")}
+                  {t("No additional brief has been provided.")}
                 </p>
               )}
               <div className="mt-7 border-t border-[color:var(--theme-border,#d9cbd2)] pt-6">
@@ -254,7 +282,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
                   />{" "}
                   {isOpen
                     ? t(
-                        "Verified students can submit a simulated proposal on the next screen. No client is contacted in this preview.",
+                        "Students can send one proposal for this project on the next screen. The client sees it with your price, delivery time and message.",
                       )
                     : t("This project is not accepting proposals.")}
                 </div>
@@ -300,7 +328,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose }) {
                     <p className="font-bold">{clientName}</p>
                   )}
                   <p className="text-xs text-[color:var(--theme-muted-text,#7e6c75)]">
-                    {t("Fictional client")}
+                    {t("Project client")}
                   </p>
                 </div>
               </div>
