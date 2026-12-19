@@ -26,6 +26,44 @@ function setup(status = "IN_PROGRESS") {
 }
 
 describe("acceptance tells payments", () => {
+  test("a payments retry preserves the committed completion notification without duplicating it", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    const alerts = [];
+    let signals = 0;
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "DELIVERED" });
+    const deliveries = createDeliveriesService({
+      prisma, orders,
+      notifications: { prepare: async () => async (_tx, event) => alerts.push(event) },
+      onAccepted: async () => {
+        assert.equal(prisma.orders.get(order.id).status, "COMPLETED");
+        assert.equal(alerts.length, 1);
+        if (++signals === 1) throw new Error("payments down");
+      },
+    });
+    await assert.rejects(deliveries.complete(client, order.id), /payments down/);
+    assert.equal((await deliveries.complete(client, order.id)).changed, false);
+    assert.equal(signals, 2);
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].eventKey, `order:${order.id}:completed`);
+    assert.equal(alerts[0].userId, student.id);
+  });
+
+  test("a failed completion notification rolls back acceptance and does not signal payments", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    let signals = 0;
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "DELIVERED" });
+    const deliveries = createDeliveriesService({
+      prisma, orders,
+      notifications: { prepare: async () => async () => { throw new Error("notification down"); } },
+      onAccepted: async () => { signals++; },
+    });
+    await assert.rejects(deliveries.complete(client, order.id), /notification down/);
+    assert.equal(prisma.orders.get(order.id).status, "DELIVERED");
+    assert.equal(signals, 0);
+  });
+
   test("accepting a delivery signals payments, and repeating it signals again so an interrupted accept can finish", async () => {
     const prisma = createFakeDeliveryPrisma();
     const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
