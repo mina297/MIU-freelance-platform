@@ -30,7 +30,7 @@ const PROJECTS = [
 // Projects use the real serialized field name (requiredSkillIds); a stub with the wrong
 // name once hid a crash that only the real-database run caught.
 // Stub catalogue that applies the same filters the real narrow methods ask the database for.
-function setup() {
+function setup({ publicIds } = {}) {
   const calls = [];
   const filter = (items, { categoryId, skillIds = [] }) => items.filter((x) =>
     (!categoryId || x.categoryId === categoryId) && (!skillIds.length || (x.skillIds ?? x.requiredSkillIds).some((id) => skillIds.includes(id))));
@@ -45,12 +45,21 @@ function setup() {
   const projects = { findOpenCandidates: async (args) => { calls.push(args); return filter(PROJECTS, args); } };
   const taxonomy = { listCategories: async () => CATEGORIES, listSkills: async () => SKILLS };
   const users = { getDisplayNames: async (ids) => new Map(ids.filter((id) => NAMES.has(id)).map((id) => [id, NAMES.get(id)])) };
+  if (publicIds) users.getPublicStudentIds = async (ids) => new Set(ids.filter((id) => publicIds.includes(id)));
   return { calls, discovery: createDiscoveryService({ projects, services, taxonomy, users }) };
 }
 
 const rejects400 = (promise, field) => assert.rejects(promise, (e) => e.status === 400 && e.code === "VALIDATION_ERROR" && (!field || e.details.some((d) => d.field === field)));
 
 describe("freelancer directory", () => {
+  test("only students with a public profile get a profile link", async () => {
+    const { discovery: withoutRule } = setup();
+    assert.ok((await withoutRule.listFreelancers({})).data.every((p) => p.hasPublicProfile === false));
+    const { discovery } = setup({ publicIds: ["s-salma"] });
+    const page = await discovery.listFreelancers({});
+    assert.deepEqual(page.data.map((p) => [p.id, p.hasPublicProfile]), [["s-hana", false], ["s-omar", false], ["s-salma", true]]);
+  });
+
   test("groups published services by student, alphabetically, with first name and initial", async () => {
     const { discovery } = setup();
     const page = await discovery.listFreelancers({});

@@ -76,6 +76,8 @@ test("a backend provider becomes the card shape, with each service's starting pa
   assert.deepEqual(person.services[0].package, { priceEGP: 1500, deliveryDays: 4 });
   assert.equal(toFreelancer({ ...PERSON, services: [{ ...PERSON.services[0], startingPriceEGP: null }] }).services[0].package, null);
   assert.equal(toFreelancer(null), null);
+  assert.equal(person.hasPublicProfile, false);
+  assert.equal(toFreelancer({ ...PERSON, hasPublicProfile: true }).hasPublicProfile, true);
 });
 
 test("the directory reads every page and passes the filters", async () => {

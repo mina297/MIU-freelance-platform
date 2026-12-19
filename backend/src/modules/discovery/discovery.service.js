@@ -82,6 +82,11 @@ function createDiscoveryService({ projects, services, taxonomy, users }) {
         minPricePiastres: query.minPricePiastres, maxPricePiastres: query.maxPricePiastres, limit: MAX_CANDIDATES,
       });
       const nameOf = await providerNames(listings);
+      // Link a card to /students/:id only when that profile is public, so the directory
+      // never sends a visitor to "Profile not found".
+      const publicIds = users.getPublicStudentIds
+        ? await users.getPublicStudentIds([...new Set(listings.map((s) => s.providerId))])
+        : new Set();
       const needle = query.q ? query.q.toLocaleLowerCase() : "";
       const providers = new Map();
       for (const s of listings) {
@@ -97,6 +102,7 @@ function createDiscoveryService({ projects, services, taxonomy, users }) {
         return {
           id: p.id,
           displayName: p.displayName,
+          hasPublicProfile: publicIds.has(p.id),
           startingPriceEGP: prices.length ? Math.min(...prices) : null,
           skills: skillIds.map((id) => ({ id, label: names.skill.get(id) ?? id })),
           services: p.services.map(serviceSummary).sort((a, b) => byText(a.title, b.title) || a.id.localeCompare(b.id)),
