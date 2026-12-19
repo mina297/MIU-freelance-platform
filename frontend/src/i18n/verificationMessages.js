@@ -1,5 +1,16 @@
 // Arabic wording for the identity-verification screens (draft; team approval pending).
 export default {
+  "Up to 3 total attempts. Further resubmission requests go to senior review. Evidence is deleted 30 days after the final decision.": "حتى ٣ محاولات إجمالًا. طلب إعادة التقديم بعدها يُصعَّد لمراجعة أعلى. تُحذف الأدلة بعد ٣٠ يومًا من القرار النهائي.",
+  "Evidence was deleted under the 30-day retention policy.": "حُذفت الأدلة وفق سياسة الاحتفاظ لمدة ٣٠ يومًا.",
+  "Requesting another submission on attempt 3 escalates this case to senior review.": "طلب إعادة التقديم في المحاولة الثالثة يُصعّد الحالة إلى مراجعة أعلى.",
+  "MIU ID card": "كارنيه MIU",
+  "Your connection to MIU": "علاقتك بجامعة MIU",
+  "Choose your connection to MIU.": "اختَر علاقتك بجامعة MIU.",
+  "I am connected to MIU": "أنا من جامعة MIU",
+  "I am outside MIU": "أنا من خارج جامعة MIU",
+  "This is your declaration. It does not automatically prove MIU affiliation.": "هذا تصريح منك، ولا يُثبت الانتماء لجامعة MIU تلقائيًا.",
+  "Client declares a connection to MIU": "العميل يصرّح بانتمائه لجامعة MIU",
+  "Client declares no connection to MIU": "العميل يصرّح بأنه من خارج جامعة MIU",
   "Identity verification": "التحقق من الهوية",
   "Verify your identity": "تحقق من هويتك",
   "A reviewer from the Verification Committee checks your submission. Restricted actions open once you are approved.":

@@ -7,7 +7,9 @@ const NOTIFICATION_KEYS = [
   "Profile verification updates", "Platform announcements",
   "In-app notifications", "Email notifications",
 ];
-const KINDS = { MESSAGE_RECEIVED: "New messages", ORDER_CREATED: "New orders", ORDER_UPDATED: "Order updates", VERIFICATION_UPDATED: "Profile verification updates" };
+const KINDS = { MESSAGE_RECEIVED: "New messages", MESSAGE_REMINDER: "Unread message reminders", ORDER_CREATED: "New orders", ORDER_UPDATED: "Order updates", VERIFICATION_UPDATED: "Profile verification updates" };
+const deliveryCapabilities = () => ({ emailDeliveryAvailable: process.env.NOTIFICATION_EMAIL_ENABLED === "true" && !!process.env.RESEND_API_KEY && !!process.env.MAIL_FROM,
+  remindersAvailable: process.env.NOTIFICATION_REMINDERS_ENABLED === "true" });
 function notificationPreferences(profile) {
   const stored = profile?.data?.settings?.notifications;
   return Object.fromEntries(NOTIFICATION_KEYS.map(key => [key, typeof stored?.[key] === "boolean" ? stored[key] : true]));
@@ -23,9 +25,11 @@ async function emitNotification(tx, { userId, kind, eventKey, orderId = null }) 
     throw new TypeError("Invalid internal notification event.");
   const recipient = await tx.user.findUnique({ where: { id: userId }, select: { accountStatus: true, profile: { select: { data: true } } } });
   const preferences = notificationPreferences(recipient?.profile);
-  if (!recipient || recipient.accountStatus !== "ACTIVE" || !preferences["In-app notifications"] || !preferences[KINDS[kind]]) return null;
-  return tx.notification.upsert({ where: { userId_eventKey: { userId, eventKey } },
-    create: { userId, kind, eventKey, orderId }, update: {}, select: { id: true } });
+  if (!recipient || recipient.accountStatus !== "ACTIVE" || !preferences[KINDS[kind]]) return null;
+  if (deliveryCapabilities().emailDeliveryAvailable && preferences["Email notifications"]) await tx.notificationEmail.upsert({ where: { userId_eventKey: { userId, eventKey } },
+    create: { userId, kind, eventKey, orderId }, update: {} });
+  return preferences["In-app notifications"] ? tx.notification.upsert({ where: { userId_eventKey: { userId, eventKey } },
+    create: { userId, kind, eventKey, orderId }, update: {}, select: { id: true } }) : null;
 }
 // Existing domains remain usable before this additive migration is deployed.
 // Readiness is checked before entering their transaction (a missing-table error
@@ -64,7 +68,7 @@ function createNotificationsService({ prisma }) {
     },
     async preferences(user) {
       const profile = await prisma.profile.findUnique({ where: { userId: user.id }, select: { data: true } });
-      return { data: notificationPreferences(profile), emailDeliveryAvailable: false, remindersAvailable: false };
+      return { data: notificationPreferences(profile), ...deliveryCapabilities() };
     },
     async savePreferences(user, patch) {
       if (!validateNotificationPreferences(patch) || !Object.keys(patch).length) throw new AppError(422, "VALIDATION_ERROR", "Send supported notification preferences.");
@@ -78,9 +82,9 @@ function createNotificationsService({ prisma }) {
           const changed = await tx.profile.updateMany({ where: { userId: user.id, version: current.version }, data: { data, version: { increment: 1 } } });
           if (changed.count !== 1) throw new AppError(409, "CONFLICT", "Preferences changed. Reload and retry.");
         } else await tx.profile.create({ data: { userId: user.id, data, version: 1 } });
-        return { data: notifications, emailDeliveryAvailable: false, remindersAvailable: false };
+        return { data: notifications, ...deliveryCapabilities() };
       });
     },
   };
 }
-module.exports = { NOTIFICATION_KEYS, validateNotificationPreferences, notificationPreferences, emitNotification, notificationEvents, createNotificationsService };
+module.exports = { NOTIFICATION_KEYS, KINDS, deliveryCapabilities, validateNotificationPreferences, notificationPreferences, emitNotification, notificationEvents, createNotificationsService };

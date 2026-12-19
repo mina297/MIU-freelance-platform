@@ -7,6 +7,20 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Member 1 provider/policy follow-up — current
+
+Grok chatbot/participant translation integration is implemented but awaits the
+user's API key/model for live inference. Mail outbox, independent email/in-app
+channels, unread-message reminders, MIU-connected client declaration and the
+approved three-attempt/30-day evidence policy are implemented. Both migrations
+are deployed. Earlier OD-18/OD-19 and statements that all notification delivery
+is unimplemented are superseded by
+[the latest handover](MEMBER1_PROVIDERS_AND_POLICY.md). The user confirmed the
+recovery email reached their inbox; reset-link use/password change remains
+user-operated. No actual biometric provider/real evidence handling is enabled.
+Other event producers/deadline reminders, mail webhooks, real Grok acceptance
+and a full native-device/screen-reader review remain outside validated results.
+
 ## Phase 2 Member 1 Task 6 — 18 December 2026
 
 Participant messages/private uploads and in-app notifications/unread/preferences

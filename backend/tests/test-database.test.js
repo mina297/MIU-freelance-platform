@@ -13,6 +13,9 @@ test("test setup replaces both runtime and migration URLs with the local test ta
     assert.equal(env.DATABASE_URL, target);
     assert.equal(env.DIRECT_URL, target);
     assert.equal(env.NODE_ENV, "test");
+    assert.equal(env.AI_PROVIDER, "canned");
+    assert.equal(env.RESEND_API_KEY, "");
+    assert.equal(env.NOTIFICATION_EMAIL_ENABLED, "false");
   } finally {
     for (const key of Object.keys(process.env)) {
       if (!(key in previous)) delete process.env[key];
