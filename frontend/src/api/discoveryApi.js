@@ -48,6 +48,7 @@ export function toFreelancer(person) {
   return {
     id: person.id,
     displayName: person.displayName ?? "Student",
+    hasPublicProfile: person.hasPublicProfile === true,
     startingPriceEGP: person.startingPriceEGP ?? null,
     skills: list(person.skills),
     services: list(person.services).map((service) => ({
