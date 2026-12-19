@@ -9,7 +9,7 @@ tags: [MIU, issues, decisions]
 
 ## Member 1 provider/policy follow-up — current
 
-Grok chatbot/participant translation integration is implemented but awaits the
+Groq chatbot/participant translation integration is implemented but awaits the
 user's API key/model for live inference. Mail outbox, independent email/in-app
 channels, unread-message reminders, MIU-connected client declaration and the
 approved three-attempt/30-day evidence policy are implemented. Both migrations
@@ -18,7 +18,7 @@ is unimplemented are superseded by
 [the latest handover](MEMBER1_PROVIDERS_AND_POLICY.md). The user confirmed the
 recovery email reached their inbox; reset-link use/password change remains
 user-operated. No actual biometric provider/real evidence handling is enabled.
-Other event producers/deadline reminders, mail webhooks, real Grok acceptance
+Other event producers/deadline reminders, mail webhooks, real Groq acceptance
 and a full native-device/screen-reader review remain outside validated results.
 
 ## Phase 2 Member 1 Task 6 — 18 December 2026

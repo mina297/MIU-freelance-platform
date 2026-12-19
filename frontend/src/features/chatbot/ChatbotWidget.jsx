@@ -19,6 +19,7 @@ import {
   Maximize2,
   CirclePlus,
   CircleHelp,
+  LoaderCircle,
 } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useAuth } from "../../hooks/useAuth.js";
@@ -26,7 +27,6 @@ import Button from "../../components/ui/Button.jsx";
 import Input from "../../components/ui/Input.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Dropdown from "../../components/ui/Dropdown.jsx";
-import Checkbox from "../../components/ui/Checkbox.jsx";
 import { assistantApi } from "./assistantApi.js";
 import portrait from "./assets/miu-assistant-character.jpg";
 import AssistantCharacter from "./AssistantCharacter.jsx";
@@ -67,7 +67,7 @@ export function ChatbotMessages({ messages }) {
             author === "user"
               ? "You"
               : automated
-                ? "AI assistant (Grok)"
+                ? "AI assistant (Groq)"
                 : "Simulated assistant",
           )}
         </span>
@@ -98,15 +98,14 @@ export default function ChatbotWidget() {
   const { t, language } = useLanguage();
   const { session } = useAuth();
   const [stored, setConversation] = useState(createConversation);
-  const [grokAvailable, setGrokAvailable] = useState(false);
-  const [aiConsent, setAiConsent] = useState(false);
+  const [groqAvailable, setGroqAvailable] = useState(false);
   const [sending, setSending] = useState(false);
   const pending = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
     void assistantApi.config(controller.signal).then((result) => {
       if (!controller.signal.aborted)
-        setGrokAvailable(result.ok && result.data.available);
+        setGroqAvailable(result.ok && result.data.available);
     });
     return () => controller.abort();
   }, []);
@@ -114,7 +113,6 @@ export default function ChatbotWidget() {
   if (conversation !== stored) {
     setConversation(conversation);
     setSending(false);
-    setAiConsent(false);
   }
   useEffect(() => {
     pending.current?.abort();
@@ -176,7 +174,7 @@ export default function ChatbotWidget() {
   useEffect(() => {
     if (conversation.open && transcript.current)
       transcript.current.scrollTop = transcript.current.scrollHeight;
-  }, [conversation.open, conversation.messages]);
+  }, [conversation.open, conversation.messages, sending]);
 
   const capture = useCallback((event) => {
     previousPosition.current = mascot.current?.getBoundingClientRect();
@@ -206,7 +204,7 @@ export default function ChatbotWidget() {
   }, [conversation.open, minimize]);
   async function send(value, options) {
     if (pending.current) return;
-    if (!grokAvailable || options?.suggested) {
+    if (!groqAvailable || options?.suggested) {
       setConversation((state) => sendMessage(state, value, options));
       return;
     }
@@ -214,13 +212,6 @@ export default function ChatbotWidget() {
       setConversation((state) => ({
         ...state,
         error: "Write a message of up to 500 characters.",
-      }));
-      return;
-    }
-    if (!aiConsent) {
-      setConversation((state) => ({
-        ...state,
-        error: "Agree to send your chat text to Grok first.",
       }));
       return;
     }
@@ -290,7 +281,7 @@ export default function ChatbotWidget() {
       data-open={conversation.open}
       data-collapsed={conversation.collapsed}
       aria-label={t(
-        grokAvailable ? "AI assistant (Grok)" : "Simulated platform assistant",
+        groqAvailable ? "AI assistant (Groq)" : "Simulated platform assistant",
       )}
     >
       <Card
@@ -352,7 +343,6 @@ export default function ChatbotWidget() {
                       pending.current?.abort();
                       pending.current = null;
                       setSending(false);
-                      setAiConsent(false);
                       setConversation((state) => ({
                         ...createConversation(state.accountId),
                         open: true,
@@ -404,8 +394,8 @@ export default function ChatbotWidget() {
             <h3>{t("Questions? I’m here to help.")}</h3>
             <p>
               {t(
-                grokAvailable
-                  ? "AI assistant · Powered by Grok"
+                groqAvailable
+                  ? "AI assistant · Powered by Groq"
                   : "Demo assistant · Predefined replies",
               )}
             </p>
@@ -421,7 +411,33 @@ export default function ChatbotWidget() {
           tabIndex={0}
         >
           <ChatbotMessages messages={conversation.messages} />
-          {conversation.messages.length === 1 && (
+          {sending && (
+            <div
+              className="chatbot-message chatbot-message--assistant"
+              role="status"
+            >
+              <img
+                className="chatbot-message-avatar"
+                src={portrait}
+                alt=""
+                width="28"
+                height="28"
+              />
+              <div className="chatbot-message-content">
+                <div className="chatbot-bubble">
+                  <p className="flex items-center gap-2">
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                    {t("Groq is replying…")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          {conversation.messages.length === 1 && !sending && (
             <div
               className="chatbot-suggestions"
               role="group"
@@ -481,21 +497,13 @@ export default function ChatbotWidget() {
             </button>
           </form>
           <span className="chatbot-sr-only" role="status">
-            {t(sending ? "Grok is replying…" : conversation.error)}
+            {t(conversation.error)}
           </span>
           {conversation.error && <p role="alert">{t(conversation.error)}</p>}
-          {sending && <p role="status">{t("Grok is replying…")}</p>}
-          {grokAvailable && (
-            <Checkbox
-              label="I agree to send my chat text to xAI/Grok. Do not include sensitive information."
-              checked={aiConsent}
-              onChange={(event) => setAiConsent(event.target.checked)}
-            />
-          )}
           <p id={`${panelId}-notice`} className="chatbot-notice">
             {t(
-              grokAvailable
-                ? "AI replies can be wrong. FAQs use predefined guidance."
+              groqAvailable
+                ? "Messages are sent to Groq. AI replies can be wrong."
                 : "Demo replies · Not a real AI service",
             )}{" "}
             <Link to="/support/contact">{t("Contact support")}</Link>
