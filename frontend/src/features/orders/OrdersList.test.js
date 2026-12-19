@@ -108,7 +108,10 @@ test("order lists and the order page render API orders with loading, empty, erro
     assert.doesNotMatch(studentView, /Accept delivery|Request changes|Submit delivery/);
     const inProgress = page({ ...ORDERS[1], status: "revision_requested" }, student, delivered);
     assert.match(inProgress, /Submit delivery/);
-    const completed = page({ ...ORDERS[1], status: "completed" }, client, { ...delivered, review: null });
+    const unpaid = page({ ...ORDERS[1], status: "completed", reviewEligible: false }, client, { ...delivered, review: null });
+    assert.doesNotMatch(unpaid, /Publish review/);
+    assert.match(unpaid, /Pay the remaining balance before reviewing this order/);
+    const completed = page({ ...ORDERS[1], status: "completed", reviewEligible: true }, client, { ...delivered, review: null });
     assert.match(completed, /Publish review/);
     const reviewed = page({ ...ORDERS[1], status: "completed" }, student, {
       ...delivered,
