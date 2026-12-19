@@ -35,19 +35,9 @@ test("services render in the public shell without fabricated destinations; loadi
     );
     assert.equal((route.match(/<main\b/g) ?? []).length, 1);
     assert.equal((route.match(/<h1\b/g) ?? []).length, 1);
-    assert.match(route, /Services to explore/);
-    assert.match(route, /3 services found/);
-    assert.match(route, /EGP/);
-    assert.match(route, /Salma Farid/);
-    assert.match(route, /Omar Nabil/);
-    assert.match(route, /Preview starting package/);
-    assert.match(route, /href="\/services\/service_001"/);
-    assert.match(route, /href="\/services\/service_002"/);
-    assert.match(route, /aria-controls="service-filters"/);
-    assert.doesNotMatch(
-      route,
-      /Create a student event poster|routing placeholder only|href="\/services\/service_004|href="\/students\/|Buy now/,
-    );
+    // The route loads listings from the API, so its first render is the loading state.
+    assert.match(route, /Loading service listings/);
+    assert.doesNotMatch(route, /service-card__body/);
     const render = (props) =>
       renderToStaticMarkup(
         React.createElement(
@@ -56,13 +46,28 @@ test("services render in the public shell without fabricated destinations; loadi
           React.createElement(Catalogue, props),
         ),
       );
+    const ready = render({ data });
+    assert.match(ready, /Services to explore/);
+    assert.match(ready, /3 services found/);
+    assert.match(ready, /EGP/);
+    assert.match(ready, /Salma Farid/);
+    assert.match(ready, /Omar Nabil/);
+    assert.match(ready, /Preview starting package/);
+    assert.match(ready, /href="\/services\/service_001"/);
+    assert.match(ready, /href="\/services\/service_002"/);
+    assert.match(ready, /aria-controls="service-filters"/);
+    assert.doesNotMatch(
+      ready,
+      /Create a student event poster|routing placeholder only|href="\/services\/service_004|href="\/students\/|Buy now/,
+    );
     const loading = render({ state: "loading" });
     assert.match(loading, /Loading service listings/);
     assert.doesNotMatch(loading, /service-card__body/);
     const error = render({ state: "error" });
     assert.match(error, /Services are unavailable/);
-    assert.doesNotMatch(error, /service-card__body|Try again/);
-    assert.match(render({ state: "error", onRetry: () => {} }), /Try again/);
+    assert.doesNotMatch(error, /service-card__body/);
+    // A failed load can always be retried.
+    assert.match(error, /Try again/);
     const empty = render({ data: { ...data, services: [] } });
     assert.match(empty, /No published services yet/);
     assert.doesNotMatch(empty, /service-card__body/);
