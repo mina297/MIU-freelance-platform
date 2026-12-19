@@ -55,6 +55,14 @@ describe("submitting a review", () => {
     }
   });
 
+  test("completed orders cannot be reviewed until the full balance is released", async () => {
+    const { reviews, order, prisma } = setup();
+    prisma.escrows.set(order.id, { status: "RELEASE_PENDING", amountPiastres: 100000, refundedPiastres: 0 });
+    await rejects(reviews.submit(client, order.id, { rating: 5 }), 409, "ORDER_NOT_PAID");
+    prisma.escrows.set(order.id, { status: "RELEASED", amountPiastres: 200000, refundedPiastres: 0 });
+    assert.equal((await reviews.submit(client, order.id, { rating: 5 })).rating, 5);
+  });
+
   test("only the order's own client can review; strangers get 404, the student 403", async () => {
     const { reviews, order } = setup();
     await rejects(reviews.submit(student, order.id, { rating: 5 }), 403, "FORBIDDEN");
