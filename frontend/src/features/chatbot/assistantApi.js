@@ -22,7 +22,7 @@ export function createAssistantApi({ fetchImpl, timeoutMs = 23000 } = {}) {
         response.ok &&
         (body
           ? typeof data?.data?.text === "string" &&
-            data.data.provider === "grok"
+            data.data.provider === "groq"
           : typeof data?.available === "boolean")
       )
         return { ok: true, data };
@@ -32,13 +32,13 @@ export function createAssistantApi({ fetchImpl, timeoutMs = 23000 } = {}) {
         error:
           response.status === 429
             ? "Too many AI requests. Please wait and try again."
-            : "Grok is unavailable. Your text is preserved; try again or contact support.",
+            : "Groq is unavailable. Your text is preserved; try again or contact support.",
       };
     } catch {
       return {
         ok: false,
         error:
-          "Grok is unavailable. Your text is preserved; try again or contact support.",
+          "Groq is unavailable. Your text is preserved; try again or contact support.",
       };
     } finally {
       clearTimeout(timer);
