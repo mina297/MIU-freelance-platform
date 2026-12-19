@@ -70,6 +70,7 @@ model User {
   verificationCases    VerificationCase[]
   sentOrderMessages    OrderMessage[]
   notifications        Notification[]
+  notificationEmails   NotificationEmail[]
 }
 
 model Session {
@@ -658,6 +659,7 @@ model ReviewCaseEvent {
 
 enum VerificationDocumentType {
   MIU_STUDENT_ID
+  MIU_ID
   GOVERNMENT_ID
 }
 
@@ -674,6 +676,8 @@ model VerificationCase {
   reviewerId        String?                  @db.Uuid
   decisionReason    String?
   reviewedAt        DateTime?
+  evidenceDeleteAfter DateTime?
+  evidenceDeletedAt DateTime?
   createdAt         DateTime                 @default(now())
   updatedAt         DateTime                 @updatedAt
 
@@ -739,4 +743,27 @@ model Notification {
 
   @@unique([userId, eventKey])
   @@index([userId, readAt, createdAt])
+}
+
+// Durable transactional mail queue. Private payload is frozen at first dispatch
+// so provider retries use the same body and idempotency key.
+model NotificationEmail {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           String
+  eventKey       String
+  orderId        String?  @db.Uuid
+  status         String   @default("PENDING")
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  leaseUntil     DateTime?
+  firstAttemptAt DateTime?
+  sentAt         DateTime?
+  providerId     String?
+  payload        Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, eventKey])
+  @@index([status, nextAttemptAt])
 }

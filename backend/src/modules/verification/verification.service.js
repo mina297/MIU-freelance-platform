@@ -1,11 +1,13 @@
 const { randomUUID } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
 const { checkAssessment, createMockProvider } = require("./provider");
-const { DOCUMENT_BY_ROLE, PROVISIONAL_DOCUMENT_ROLES, PROVISIONAL_NOTE, CONSENT_VERSION, DECISION_OUTCOMES, REVIEWER_OUTCOMES, UUID, parseSubmit, parseDecision } = require("./verification.validation");
+const { DOCUMENT_BY_ROLE, CONSENT_VERSION, DECISION_OUTCOMES, REVIEWER_OUTCOMES, UUID, parseSubmit, parseDecision } = require("./verification.validation");
 
 const COMMITTEE = "VERIFICATION";
 const SUBJECT = "VerificationCase";
 const ACTIVE = ["PENDING", "ESCALATED"];
+const MAX_ATTEMPTS = 3;
+const EVIDENCE_RETENTION_DAYS = 30;
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Verification case not found.");
 const conflict = () => new AppError(409, "CONFLICT", "The case changed. Reload and try again.");
@@ -44,6 +46,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
       if (latest && latest.status !== "RESUBMISSION_REQUESTED") {
         throw new AppError(409, "RESUBMISSION_NOT_REQUESTED", "A reviewer must request a resubmission before you can submit again.");
       }
+      if (latest?.attempt >= MAX_ATTEMPTS) throw new AppError(409, "ATTEMPT_LIMIT_REACHED", "The attempt limit was reached. Human review is required.");
       const id = randomUUID();
       const attempt = (latest?.attempt ?? 0) + 1;
       const now = new Date();
@@ -58,6 +61,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
           consentAcceptedAt: now,
           evidence: {
             simulated: assessment.simulated,
+            ...(user.role === "CLIENT" ? { clientAffiliation: input.clientAffiliation ?? null, affiliationMethod: input.clientAffiliation ? "SELF_DECLARED" : null } : {}),
             provider: assessment.provider,
             faceAndDocumentInFrame: input.faceAndDocumentInFrame,
             signals: assessment.signals,
@@ -90,9 +94,11 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
     const now = new Date();
     const moved = await tx.verificationCase.updateMany({
       where: { id: vc.id, status: final ? "ESCALATED" : "PENDING" },
-      data: { status: outcome, reviewerId: actor.id, decisionReason: escalating ? null : reason, reviewedAt: escalating ? null : now },
+      data: { status: outcome, reviewerId: actor.id, decisionReason: escalating ? null : reason, reviewedAt: escalating ? null : now,
+        evidenceDeleteAfter: ["APPROVED", "REJECTED"].includes(outcome) ? new Date(now.getTime() + EVIDENCE_RETENTION_DAYS * 86400000) : null },
     });
     if (moved.count !== 1) throw conflict();
+    if (["APPROVED", "REJECTED"].includes(outcome)) await tx.verificationCase.updateMany({ where: { userId: vc.userId, evidenceDeletedAt: null }, data: { evidenceDeleteAfter: new Date(now.getTime() + EVIDENCE_RETENTION_DAYS * 86400000) } });
     await tx.user.updateMany({ where: { id: vc.userId }, data: { verificationStatus: outcome } });
     const action = escalating ? "escalated" : final ? "final_decision" : "resolved";
     await tx.reviewCaseEvent.create({ data: { caseId: reviewCase.id, actorId: actor.id, action, fromStatus: fromReview, toStatus: escalating ? "ESCALATED" : "RESOLVED", reason: `${outcome}: ${reason}` } });
@@ -131,10 +137,10 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
         applicant: { name: `${applicant.firstName} ${applicant.lastName}`.trim(), role: applicant.role },
         // No approved method distinguishes an MIU-connected client from an external one, and
         // a visual match does not prove university affiliation. Never claim either.
-        affiliation: { method: null, note: "Affiliation is not established by this review." },
+        affiliation: { method: vc.evidence.affiliationMethod ?? null, declared: vc.evidence.clientAffiliation ?? null, verified: false, note: "Self-declaration is not proof of MIU affiliation." },
         // Reported by the provider that produced it. Only a simulated provider carries the notice.
-        evidence: { ...vc.evidence, ...(vc.evidence.simulated ? { notice: "Simulated capture. No real document, face or biometric data exists." } : {}) },
-        documentPath: documentPath(applicant.role),
+        evidence: { ...vc.evidence, ...(vc.evidenceDeletedAt ? { deletedAt: vc.evidenceDeletedAt, notice: "Evidence was deleted under the 30-day retention policy." } : vc.evidence.simulated ? { notice: "Simulated capture. No real document, face or biometric data exists." } : {}) },
+        documentPath: documentPath(applicant.role, vc.documentType),
         previousAttempts: attempts.map((a) => ({ attempt: a.attempt, status: a.status, decisionReason: a.decisionReason ?? null, reviewedAt: a.reviewedAt ?? null })),
       },
       history: events.map((e) => ({ action: e.action, from: e.fromStatus, to: e.toStatus, reason: e.reason, at: e.createdAt })),
@@ -143,7 +149,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
   }
 
   // The client route is a stopgap: see PROVISIONAL_NOTE. Students are not provisional.
-  const documentPath = (role) => ({ requiredDocumentType: DOCUMENT_BY_ROLE[role], provisional: PROVISIONAL_DOCUMENT_ROLES.includes(role), note: PROVISIONAL_DOCUMENT_ROLES.includes(role) ? PROVISIONAL_NOTE : null });
+  const documentPath = (role, type) => ({ requiredDocumentType: type ?? DOCUMENT_BY_ROLE[role], allowedDocumentTypes: role === "CLIENT" ? ["MIU_ID", "GOVERNMENT_ID"] : ["MIU_STUDENT_ID"], requiresClientAffiliation: role === "CLIENT", provisional: false, note: null });
 
   return {
     // Applicant: create the next attempt, or return the one already active (a retry or a
@@ -151,7 +157,9 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
     async submit(user, body) {
       const input = parseSubmit(body);
       if (DOCUMENT_BY_ROLE[user.role] === undefined) throw new AppError(403, "FORBIDDEN", "You do not have access to this resource.");
-      if (input.documentType !== DOCUMENT_BY_ROLE[user.role]) {
+      const expected = user.role === "CLIENT" ? (input.clientAffiliation === "MIU" ? "MIU_ID" : "GOVERNMENT_ID") : DOCUMENT_BY_ROLE[user.role];
+      if (user.role === "STUDENT" && input.clientAffiliation !== undefined) throw new AppError(422, "VALIDATION_ERROR", "Client affiliation is not accepted for students.");
+      if (input.documentType !== expected) {
         throw new AppError(422, "DOCUMENT_TYPE_NOT_ALLOWED", `This account must present ${DOCUMENT_BY_ROLE[user.role]}.`);
       }
       if (input.faceAndDocumentInFrame !== true) throw new AppError(422, "CAPTURE_INCOMPLETE", "Show your face and the document together in one view.");
@@ -183,11 +191,12 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
           accountVerificationStatus: account?.verificationStatus ?? user.verificationStatus,
           requiredDocumentType: DOCUMENT_BY_ROLE[user.role],
           documentPath: documentPath(user.role),
-          canSubmit: !approved && (!latest || latest.status === "RESUBMISSION_REQUESTED"),
+          canSubmit: !approved && (!latest || latest.status === "RESUBMISSION_REQUESTED") && (latest?.attempt ?? 0) < MAX_ATTEMPTS,
+          policy: { maxAttempts: MAX_ATTEMPTS, evidenceRetentionDays: EVIDENCE_RETENTION_DAYS, attemptsRemaining: Math.max(0, MAX_ATTEMPTS - (latest?.attempt ?? 0)) },
           // Only the reason a reviewer chose to share with the applicant, never reviewer ids.
           decisionReason: latest && ["REJECTED", "RESUBMISSION_REQUESTED"].includes(latest.status) ? latest.decisionReason : null,
           attempts: rows.map(present),
-          affiliation: { method: null, note: "No approved method exists yet to establish MIU affiliation." },
+          affiliation: { method: latest?.evidence?.affiliationMethod ?? null, declared: latest?.evidence?.clientAffiliation ?? null, verified: false, note: "Self-declaration is not proof of MIU affiliation." },
         },
         simulated: provider.simulated,
       };
@@ -209,11 +218,12 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
 
     // Assigned reviewer: approve, reject, request resubmission, or escalate.
     async decide(user, id, body) {
-      const { outcome, reason } = parseDecision(body, { allowed: REVIEWER_OUTCOMES });
+      const { outcome: requestedOutcome, reason } = parseDecision(body, { allowed: REVIEWER_OUTCOMES });
       const notify = notifications ? await notifications.prepare(prisma) : null;
       return prisma.$transaction(async (tx) => {
         const reviewCase = await cases.loadAssigned(tx, user, COMMITTEE, id);
         const vc = await loadVerificationCase(tx, reviewCase);
+        const outcome = requestedOutcome === "RESUBMISSION_REQUESTED" && vc.attempt >= MAX_ATTEMPTS ? "ESCALATED" : requestedOutcome;
         const done = outcome === "ESCALATED" ? reviewCase.status === "ESCALATED" : reviewCase.status === "RESOLVED" && reviewCase.outcome === outcome;
         if (done && vc.status === outcome) return { data: { id: reviewCase.id, status: vc.status, attempt: vc.attempt } };
         if (reviewCase.status !== "ASSIGNED" || vc.status !== "PENDING") throw new AppError(409, "INVALID_STATE", "Only an assigned, pending case can be decided.");
@@ -231,6 +241,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
         const reviewCase = await tx.reviewCase.findUnique({ where: { id } });
         if (!reviewCase || reviewCase.committee !== COMMITTEE) throw notFound();
         const vc = await loadVerificationCase(tx, reviewCase);
+        if (outcome === "RESUBMISSION_REQUESTED" && vc.attempt >= MAX_ATTEMPTS) throw new AppError(409, "ATTEMPT_LIMIT_REACHED", "Choose a final decision after the attempt limit.");
         if (reviewCase.status === "RESOLVED" && reviewCase.decidedById === actor.id && vc.status === outcome) return { data: { id: reviewCase.id, status: vc.status, attempt: vc.attempt } };
         if (reviewCase.status !== "ESCALATED" || vc.status !== "ESCALATED") throw new AppError(409, "INVALID_STATE", "Only escalated cases need a Super Admin decision.");
         await applyDecision(tx, { actor, reviewCase, vc, outcome, reason, final: true, notify });
