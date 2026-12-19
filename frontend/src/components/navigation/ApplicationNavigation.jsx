@@ -48,6 +48,7 @@ import useScrollHeader from "./useScrollHeader.js";
 import AccountAvatar from "./AccountAvatar.jsx";
 import SettingsSectionLink from "./SettingsSectionLink.jsx";
 import { settingsSectionHeadings } from "../../features/profiles/freelancerSettingsModel.js";
+import { useNotifications } from "../../features/communication/useNotifications.js";
 
 const PAYMENTS_PATH = "/payments";
 const DASHBOARD_THEME_ROLES = new Set(["student", "client", "super_admin"]);
@@ -93,6 +94,7 @@ function iconFor(path) {
   return BriefcaseBusiness;
 }
 export default function ApplicationNavigation({ children }) {
+  const notifications = useNotifications();
   const { session, logout } = useAuth();
   const { t, language, setLanguage } = useLanguage();
   const location = useLocation();
@@ -195,7 +197,7 @@ export default function ApplicationNavigation({ children }) {
           }
         >
           <Icon size={21} aria-hidden="true" />
-          <span>{t(label)}</span>
+          <span>{t(label)}{to === "/notifications" && notifications.unreadCount > 0 ? ` (${notifications.unreadCount})` : ""}</span>
         </Link>
       );
     });
