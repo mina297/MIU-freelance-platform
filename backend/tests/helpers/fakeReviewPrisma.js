@@ -4,12 +4,13 @@
 const { randomUUID } = require("node:crypto");
 
 function createFakeReviewPrisma() {
-  const orders = new Map(), reviews = new Map();
+  const orders = new Map(), reviews = new Map(), escrows = new Map();
   const copy = (r) => (r ? { ...r } : null);
   const rows = (where = {}) => [...reviews.values()].filter((r) => Object.entries(where).every(([k, v]) => r[k] === v));
-  const prisma = { orders, reviews };
+  const prisma = { orders, reviews, escrows };
 
   prisma.order = { findUnique: async ({ where }) => copy(orders.get(where.id)) };
+  prisma.escrowRecord = { findUnique: async ({ where }) => copy(escrows.get(where.orderId)) };
   prisma.review = {
     findUnique: async ({ where }) => copy(rows({ orderId: where.orderId })[0]),
     create: async ({ data }) => {
@@ -29,8 +30,9 @@ function createFakeReviewPrisma() {
     },
   };
   prisma.seedOrder = (fields) => {
-    const row = { id: randomUUID(), status: "COMPLETED", ...fields };
+    const row = { id: randomUUID(), status: "COMPLETED", agreedAmountPiastres: 200000, ...fields };
     orders.set(row.id, row);
+    escrows.set(row.id, { status: "RELEASED", amountPiastres: row.agreedAmountPiastres, refundedPiastres: 0 });
     return row;
   };
   return prisma;

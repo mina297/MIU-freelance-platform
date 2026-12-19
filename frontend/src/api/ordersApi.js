@@ -27,6 +27,7 @@ export function toOrderView(order) {
     source,
     sourceId: source === "project" ? order.projectId : order.serviceId,
     status: String(order.status ?? "").toLowerCase(),
+    reviewEligible: order.reviewEligible === true,
     title: typeof order.title === "string" && order.title ? order.title : null,
     clientId: order.clientId,
     studentId: order.studentId,
