@@ -12,6 +12,7 @@
     "format": "prettier --write src"
   },
   "dependencies": {
+    "@stripe/stripe-js": "^10.5.1",
     "@tailwindcss/vite": "^4.3.3",
     "gsap": "^3.15.1",
     "lucide-react": "^1.52.0",

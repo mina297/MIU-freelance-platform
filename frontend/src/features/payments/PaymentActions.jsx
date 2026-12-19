@@ -1,80 +1,23 @@
-import { useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Modal from "../../components/ui/Modal.jsx";
-import RadioGroup from "../../components/ui/RadioGroup.jsx";
 import Textarea from "../../components/ui/Textarea.jsx";
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { formatEGP } from "../../utils/formatEGP.js";
-import { newIdempotencyKey } from "../../api/apiClient.js";
-import { cancelOrder, openDispute, payOrder } from "../../api/paymentsApi.js";
-import { DISPUTE_MAX, DISPUTE_MIN, SANDBOX_OUTCOMES, actionErrorMessage } from "./paymentsModel.js";
+import { cancelOrder, openDispute } from "../../api/paymentsApi.js";
+import { DISPUTE_MAX, DISPUTE_MIN, actionErrorMessage } from "./paymentsModel.js";
 
-/**
- * Runs one escrow action. `onDone` receives the API result so the page can refetch;
- * definitive answers (success or a server refusal) end the attempt, but a network
- * failure keeps the same idempotency key so a retry cannot charge twice.
- */
-export function PayPanel({ escrow, onDone }) {
+/** Open the dedicated checkout for the currently due instalment. */
+export function PayPanel({ escrow }) {
   const { t, locale } = useLanguage();
-  const [outcome, setOutcome] = useState("success");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
-  const key = useRef(null);
-  const next = escrow.nextPayment;
-  if (!next) return null;
-  const label = next.installment === 1 ? t("First 50%") : t("Final 50%");
-
-  async function pay() {
-    setBusy(true);
-    setMessage(null);
-    key.current ??= newIdempotencyKey();
-    const result = await payOrder({
-      orderId: escrow.orderId,
-      amountEGP: next.amountEGP,
-      testScenario: outcome,
-      idempotencyKey: key.current,
-    });
-    setBusy(false);
-    if (!result.ok && result.reason === "unavailable") {
-      setMessage({ kind: "error", text: actionErrorMessage(result) });
-      return; // keep the key: retrying the same attempt is safe
-    }
-    key.current = null;
-    const declined = result.ok && result.data?.status === "FAILED";
-    setMessage(
-      result.ok
-        ? { kind: declined ? "error" : "success", text: declined ? t("The sandbox payment was declined. Nothing was charged. You can try again.") : t("Payment received in the sandbox and held in escrow.") }
-        : { kind: "error", text: t(actionErrorMessage(result)) },
-    );
-    onDone(result);
-  }
-
-  return (
-    <Card as="section" className="payments-pay" aria-labelledby="pay-title">
-      <h2 id="pay-title">{t("Pay {part}", { part: label })}</h2>
-      <p className="payments-due">{formatEGP(next.amountEGP, locale)}</p>
-      <p className="payments-simulated">
-        <ShieldCheck size={16} aria-hidden="true" />
-        {t("Sandbox only. No card details are collected. Choose the result you want to test.")}
-      </p>
-      <RadioGroup
-        name="sandbox-outcome"
-        label={t("Sandbox result")}
-        options={SANDBOX_OUTCOMES.map((o) => ({ value: o.value, label: t(o.label) }))}
-        value={outcome}
-        onChange={(event) => setOutcome(event.target?.value ?? event)}
-        disabled={busy}
-      />
-      <Button onClick={pay} loading={busy} disabled={busy}>
-        {t("Pay {amount}", { amount: formatEGP(next.amountEGP, locale) })}
-      </Button>
-      {message && (
-        <p role="status" className={`payments-message is-${message.kind}`}>{message.text}</p>
-      )}
-    </Card>
-  );
+  if (!escrow.nextPayment) return null;
+  return <Card as="section" className="payments-pay">
+    <h2>{t(escrow.nextPayment.installment === 1 ? "First 50%" : "Final 50%")}</h2>
+    <p className="payments-due">{formatEGP(escrow.nextPayment.amountEGP, locale)}</p>
+    <Link className="payments-row-link" to={'/payments/' + escrow.orderId + '/checkout'}>{t("Continue to Stripe checkout")}</Link>
+  </Card>;
 }
 
 export function CancelAction({ escrow, onDone }) {

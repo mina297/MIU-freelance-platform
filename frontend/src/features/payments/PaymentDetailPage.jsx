@@ -167,7 +167,7 @@ function Details({ escrow, isClient, money, notice, onPaid, onCancelled, onDispu
         )}
       </Card>
 
-      {isClient && escrow.actions.canPay && <PayPanel escrow={escrow} onDone={onPaid} />}
+      {isClient && escrow.nextPayment && <PayPanel escrow={escrow} onDone={onPaid} />}
 
       <Card as="section" aria-labelledby="payments-steps-title">
         <h2 id="payments-steps-title">{t("Where the money is")}</h2>
