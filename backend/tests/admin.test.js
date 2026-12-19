@@ -20,17 +20,27 @@ const valid = { firstName: "Nour", lastName: "Hassan", email: "Nour.Hassan@Examp
 function fakePrisma() {
   const db = { users: new Map(), accounts: new Map(), events: [] };
   const withUser = (a) => ({ ...a, user: { ...db.users.get(a.userId) } });
+  const matchUsers = (where) =>
+    [...db.users.values()].filter((u) => {
+      if (where.role && u.role !== where.role) return false;
+      if (where.accountStatus && u.accountStatus !== where.accountStatus) return false;
+      if (!where.OR) return true;
+      return where.OR.some((c) => Object.entries(c).some(([k, v]) => String(u[k]).toLowerCase().includes(v.contains.toLowerCase())));
+    });
   const fake = {
     db,
     failAuditWrites: false,
     user: {
       create: async ({ data }) => {
         if ([...db.users.values()].some((u) => u.email === data.email)) throw Object.assign(new Error("unique"), { code: "P2002" });
-        const row = { id: randomUUID(), accountStatus: "ACTIVE", ...data };
+        const row = { id: randomUUID(), accountStatus: "ACTIVE", verificationStatus: "PENDING", createdAt: new Date(), ...data };
         db.users.set(row.id, row);
         return { ...row };
       },
+      findUnique: async ({ where }) => (db.users.has(where.id) ? { ...db.users.get(where.id) } : null),
       update: async ({ where, data }) => Object.assign(db.users.get(where.id), data),
+      findMany: async ({ where, skip, take }) => matchUsers(where).slice(skip, skip + take),
+      count: async ({ where }) => matchUsers(where).length,
     },
     committeeAccount: {
       create: async ({ data }) => {
@@ -163,6 +173,95 @@ describe("committee account management", () => {
   });
 });
 
+describe("user directory", () => {
+  let prisma, service;
+  beforeEach(async () => {
+    prisma = fakePrisma();
+    service = createAdminService({ prisma, audit: createAuditWriter() });
+    await prisma.user.create({ data: { firstName: "Sara", lastName: "Ali", email: "sara@example.test", role: "STUDENT", passwordHash: "secret-hash" } });
+    await prisma.user.create({ data: { firstName: "Omar", lastName: "Said", email: "omar@example.test", role: "CLIENT", passwordHash: "secret-hash", accountStatus: "SUSPENDED" } });
+    await prisma.user.create({ data: { firstName: "Root", lastName: "Admin", email: "root@example.test", role: "ADMIN", passwordHash: "secret-hash" } });
+  });
+
+  test("lists every account with paging and never exposes credentials", async () => {
+    const result = await service.listUsers({});
+    assert.equal(result.meta.total, 3);
+    assert.equal(result.data.length, 3);
+    assert.deepEqual(Object.keys(result.data[0]).sort(), ["accountStatus", "createdAt", "email", "id", "name", "role", "verificationStatus"]);
+    assert.equal(JSON.stringify(result).includes("secret-hash"), false);
+    const page = await service.listUsers({ pageSize: "2", page: "2" });
+    assert.equal(page.data.length, 1);
+    assert.equal(page.meta.totalPages, 2);
+  });
+
+  test("filters by role, status and search text", async () => {
+    assert.deepEqual((await service.listUsers({ role: "STUDENT" })).data.map((u) => u.name), ["Sara Ali"]);
+    assert.deepEqual((await service.listUsers({ status: "SUSPENDED" })).data.map((u) => u.name), ["Omar Said"]);
+    assert.deepEqual((await service.listUsers({ search: "ROOT@" })).data.map((u) => u.name), ["Root Admin"]);
+    assert.equal((await service.listUsers({ search: "nobody" })).meta.total, 0);
+  });
+
+  test("rejects invalid filters per field", async () => {
+    await assert.rejects(service.listUsers({ role: "OWNER", status: "GONE", pageSize: "500" }), (e) => e.code === "VALIDATION_ERROR" && ["role", "status", "pageSize"].every((f) => e.details.some((d) => d.field === f)));
+    await assert.rejects(service.listUsers({ search: "x".repeat(101) }), (e) => e.details.some((d) => d.field === "search"));
+  });
+});
+
+describe("account status changes", () => {
+  let prisma, service, sara, omar, root;
+  beforeEach(async () => {
+    prisma = fakePrisma();
+    service = createAdminService({ prisma, audit: createAuditWriter() });
+    sara = await prisma.user.create({ data: { firstName: "Sara", lastName: "Ali", email: "sara@example.test", role: "STUDENT", passwordHash: "secret-hash" } });
+    omar = await prisma.user.create({ data: { firstName: "Omar", lastName: "Said", email: "omar@example.test", role: "CLIENT", passwordHash: "secret-hash" } });
+    root = await prisma.user.create({ data: { firstName: "Root", lastName: "Admin", email: "root@example.test", role: "ADMIN", passwordHash: "secret-hash" } });
+  });
+  const actions = () => prisma.db.events.map((e) => e.action);
+
+  test("suspending, reactivating and banning need a reason and are each audited", async () => {
+    await assert.rejects(service.setUserStatus(admin, sara.id, { status: "SUSPENDED" }), (e) => e.details.some((d) => d.field === "reason"));
+    assert.equal(prisma.db.users.get(sara.id).accountStatus, "ACTIVE");
+    const suspended = await service.setUserStatus(admin, sara.id, { status: "SUSPENDED", reason: "Spam reports" });
+    assert.equal(suspended.accountStatus, "SUSPENDED");
+    assert.equal(JSON.stringify(suspended).includes("secret-hash"), false);
+    assert.equal((await service.setUserStatus(admin, sara.id, { status: "ACTIVE", reason: "Cleared" })).accountStatus, "ACTIVE");
+    assert.equal((await service.setUserStatus(admin, sara.id, { status: "BANNED", reason: "Fraud" })).accountStatus, "BANNED");
+    assert.deepEqual(actions(), ["user.suspended", "user.reactivated", "user.banned"]);
+    assert.equal(prisma.db.events[0].actorId, admin.id);
+    assert.equal(prisma.db.events[0].targetType, "User");
+    assert.equal(prisma.db.events[0].targetId, sara.id);
+    assert.equal(prisma.db.events[0].reason, "Spam reports");
+  });
+
+  test("a banned account is final, and a deactivated one is not the admin to change", async () => {
+    await service.setUserStatus(admin, sara.id, { status: "BANNED", reason: "Fraud" });
+    await rejects(service.setUserStatus(admin, sara.id, { status: "ACTIVE", reason: "Sorry" }), 409, "INVALID_STATE");
+    prisma.db.users.get(omar.id).accountStatus = "DEACTIVATED";
+    await rejects(service.setUserStatus(admin, omar.id, { status: "ACTIVE", reason: "Back" }), 409, "INVALID_STATE");
+    assert.equal(prisma.db.users.get(sara.id).accountStatus, "BANNED");
+  });
+
+  test("Super Admin accounts and the caller own account cannot be changed", async () => {
+    await rejects(service.setUserStatus(admin, root.id, { status: "SUSPENDED", reason: "No" }), 409, "INVALID_STATE");
+    await rejects(service.setUserStatus({ ...admin, id: sara.id }, sara.id, { status: "SUSPENDED", reason: "No" }), 409, "INVALID_STATE");
+    assert.equal(prisma.db.events.length, 0);
+  });
+
+  test("repeating the current status changes and audits nothing; bad input and unknown ids are rejected", async () => {
+    await service.setUserStatus(admin, sara.id, { status: "ACTIVE", reason: "Same" });
+    assert.equal(prisma.db.events.length, 0);
+    await assert.rejects(service.setUserStatus(admin, sara.id, { status: "DEACTIVATED", reason: "x" }), (e) => e.details.some((d) => d.field === "status"));
+    await rejects(service.setUserStatus(admin, "nope", { status: "ACTIVE", reason: "x" }), 404, "NOT_FOUND");
+    await rejects(service.setUserStatus(admin, uuid(9), { status: "ACTIVE", reason: "x" }), 404, "NOT_FOUND");
+  });
+
+  test("if the audit write fails the status is not changed", async () => {
+    prisma.failAuditWrites = true;
+    await assert.rejects(service.setUserStatus(admin, sara.id, { status: "SUSPENDED", reason: "x" }));
+    assert.equal(prisma.db.users.get(sara.id).accountStatus, "ACTIVE");
+  });
+});
+
 describe("audit search", () => {
   test("filters by action and actor, validates input, and returns the empty list when nothing matches", async () => {
     const prisma = fakePrisma();
@@ -194,7 +293,7 @@ describe("admin HTTP access control", () => {
   after(() => new Promise((resolve) => server.close(resolve)));
   const call = (path, method = "GET", body) =>
     fetch(`${url}${path}`, { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
-  const routes = [["GET", "/admin/committee-accounts"], ["POST", "/admin/committee-accounts", valid], ["PATCH", `/admin/committee-accounts/${uuid(9)}`, { status: "ACTIVE", reason: "x" }], ["GET", "/admin/audit-events"]];
+  const routes = [["GET", "/admin/committee-accounts"], ["POST", "/admin/committee-accounts", valid], ["PATCH", `/admin/committee-accounts/${uuid(9)}`, { status: "ACTIVE", reason: "x" }], ["GET", "/admin/audit-events"], ["GET", "/admin/users"], ["PATCH", `/admin/users/${uuid(9)}/status`, { status: "SUSPENDED", reason: "x" }]];
 
   test("visitors get 401", async () => {
     currentUser = undefined;
@@ -219,5 +318,14 @@ describe("admin HTTP access control", () => {
     const audit = await (await call("/admin/audit-events?targetType=CommitteeAccount")).json();
     assert.equal(audit.meta.total, 2);
     assert.equal((await call("/admin/audit-events?page=0")).status, 400);
+    const users = await (await call("/admin/users?role=COMMITTEE")).json();
+    assert.equal(users.meta.total, 1);
+    assert.equal((await call("/admin/users?role=NOPE")).status, 400);
+    const userId = (await (await call("/admin/committee-accounts")).json()).data[0].userId;
+    const changed = await call(`/admin/users/${userId}/status`, "PATCH", { status: "BANNED", reason: "Policy" });
+    assert.equal(changed.status, 200);
+    assert.equal((await changed.json()).data.accountStatus, "BANNED");
+    assert.equal((await call(`/admin/users/${userId}/status`, "PATCH", { status: "ACTIVE", reason: "Again" })).status, 409);
+    assert.equal((await call(`/admin/users/${userId}/status`, "PATCH", { status: "ACTIVE" })).status, 400);
   });
 });
