@@ -615,9 +615,10 @@ test("public project routes render marketplace screens, not placeholders", async
       catalogue("/projects?q=Tutoring", { initialQuery: "Tutoring" }),
       /No matching projects/i,
     );
+    // The freelancer directory filters on the server (see features/freelancers tests).
     const webTalent = renderRoute("/freelancers?category=web_development");
-    assert.match(webTalent, /Omar Nabil/);
-    assert.doesNotMatch(webTalent, /Salma Farid/);
+    assert.match(webTalent, /Loading student service providers/);
+    assert.doesNotMatch(webTalent, /Omar Nabil|Salma Farid/);
     assert.match(detailsHtml, /Scope of work/i);
     assert.match(detailsHtml, /Expected deliverables/i);
     assert.match(detailsHtml, /Browse projects/i);
