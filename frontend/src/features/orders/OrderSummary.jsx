@@ -10,6 +10,7 @@ import {
 } from "./orderApiModel.js";
 import { getOrder, getOrderWork } from "../../api/ordersApi.js";
 import OrderWork from "./OrderWork.jsx";
+import RemoteOrderCollaboration from "../communication/RemoteOrderCollaboration.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 import LoadingState from "../../components/feedback/LoadingState.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
@@ -231,6 +232,13 @@ export default function OrderSummary({ data }) {
           </div>
         </section>
         <OrderWork order={order} role={role} work={work} onChanged={loaded.reload} />
+        {/* Requirements, private messages with attachments, delivery history and progress
+            (communication module). The delivery actions above stay with the order page. */}
+        <RemoteOrderCollaboration
+          key={`${order.id}:${session.user.id}:${order.status}`}
+          order={order}
+          session={session}
+        />
       </div>
     </main>
   );

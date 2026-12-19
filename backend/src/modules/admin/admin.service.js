@@ -1,6 +1,6 @@
 const { randomBytes } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
-const { UUID, parseCreateInput, parseUpdateInput, parseCommitteeListQuery, parseAuditQuery } = require("./admin.validation");
+const { UUID, parseCreateInput, parseUpdateInput, parseCommitteeListQuery, parseUserListQuery, parseUserStatusInput, parseAuditQuery } = require("./admin.validation");
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Committee account not found.");
 
@@ -13,6 +13,16 @@ const USER_FIELDS = { select: { id: true, firstName: true, lastName: true, email
 
 // Super Admin operations on committee accounts and audit search. The route layer
 // restricts these to ADMIN; the actor passed in is only used to record the audit event.
+const userRow = (u) => ({
+  id: u.id,
+  name: `${u.firstName} ${u.lastName}`.trim(),
+  email: u.email,
+  role: u.role,
+  accountStatus: u.accountStatus,
+  verificationStatus: u.verificationStatus,
+  createdAt: u.createdAt,
+});
+
 function createAdminService({ prisma, audit }) {
   const serialize = (account) => ({
     id: account.id,
@@ -93,6 +103,56 @@ function createAdminService({ prisma, audit }) {
           await audit.record(tx, { actorId: actor.id, action: "committee_account.committee_changed", targetType: "CommitteeAccount", targetId: id, reason: `${from} to ${input.committee}: ${input.reason}` });
         }
         return serialize(account);
+      });
+    },
+
+    // Read-only directory of every account, for the Super Admin. Credentials, tokens and
+    // identity documents are never selected.
+    async listUsers(query) {
+      const q = parseUserListQuery(query);
+      const where = {
+        ...(q.role && { role: q.role }),
+        ...(q.status && { accountStatus: q.status }),
+        ...(q.search && {
+          OR: [
+            { firstName: { contains: q.search, mode: "insensitive" } },
+            { lastName: { contains: q.search, mode: "insensitive" } },
+            { email: { contains: q.search, mode: "insensitive" } },
+          ],
+        }),
+      };
+      const [rows, total] = await Promise.all([
+        prisma.user.findMany({
+          where,
+          select: { id: true, firstName: true, lastName: true, email: true, role: true, accountStatus: true, verificationStatus: true, createdAt: true },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          skip: (q.page - 1) * q.pageSize,
+          take: q.pageSize,
+        }),
+        prisma.user.count({ where }),
+      ]);
+      return paged(rows.map(userRow), total, q);
+    },
+
+    // Suspend, ban or reactivate any account except Super Admin accounts and the caller
+    // own. A banned account is final, and a deactivated one is the user own choice, so
+    // neither can be changed here. The change and its audit event commit together.
+    async setUserStatus(actor, id, body) {
+      const input = parseUserStatusInput(body);
+      if (!UUID.test(id)) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (id === actor.id) throw new AppError(409, "INVALID_STATE", "You cannot change your own account status.");
+      return prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({ where: { id }, select: { id: true, firstName: true, lastName: true, email: true, role: true, accountStatus: true, verificationStatus: true, createdAt: true } });
+        if (!user) throw new AppError(404, "NOT_FOUND", "Account not found.");
+        if (user.role === "ADMIN") throw new AppError(409, "INVALID_STATE", "Super Admin accounts cannot be changed here.");
+        if (user.accountStatus !== input.status) {
+          if (!["ACTIVE", "SUSPENDED"].includes(user.accountStatus)) throw new AppError(409, "INVALID_STATE", "This account cannot be changed here.");
+          const updated = await tx.user.update({ where: { id }, data: { accountStatus: input.status }, select: { accountStatus: true } });
+          user.accountStatus = updated.accountStatus;
+          const action = input.status === "BANNED" ? "user.banned" : input.status === "SUSPENDED" ? "user.suspended" : "user.reactivated";
+          await audit.record(tx, { actorId: actor.id, action, targetType: "User", targetId: id, reason: input.reason });
+        }
+        return userRow(user);
       });
     },
 

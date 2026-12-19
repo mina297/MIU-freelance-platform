@@ -88,25 +88,24 @@ test("order lists and the order page render API orders with loading, empty, erro
     assert.match(failed, /Try again/);
     assert.match(render("/client/orders", student, React.createElement(List, { role: "client", orders: ORDERS })), /Order list unavailable/);
 
-    const page = (order, session, work = { requirements: [], deliveries: [], review: null }) =>
+    const page = (order, session, work = { deliveries: [], review: null }) =>
       render(`/orders/${order.id}`, session, React.createElement(Summary, { data: { order, work } }), "/orders/:orderId");
     const service = page(ORDERS[0], client);
-    for (const text of ["Fictional landing page", "Awaiting payment", "Saved package terms:", "Extra section", "Pay the first 50% (sandbox)", "Add a requirement note", "Work starts after the first payment"])
+    for (const text of ["Fictional landing page", "Awaiting payment", "Saved package terms:", "Extra section", "Pay the first 50% (sandbox)", "Work starts after the first payment", "Order workspace sections"])
       assert.ok(service.includes(text), text);
     assert.match(service, /href="\/payments\/order-a"/);
     assert.doesNotMatch(service, /Submit delivery|Accept delivery/);
 
     const delivered = {
-      requirements: [{ id: "n1", note: "Use the <b>blue</b> palette", createdAt: "2026-12-12T11:00:00.000Z" }],
-      deliveries: [{ id: "d1", number: 1, message: "First draft", createdAt: "2026-12-13T10:00:00.000Z", revisionRequest: null }],
+      deliveries: [{ id: "d1", number: 1, message: "Draft with <b>blue</b> palette", createdAt: "2026-12-13T10:00:00.000Z", revisionRequest: null }],
       review: null,
     };
     const clientView = page(ORDERS[1], client, delivered);
-    for (const text of ["Agreed brief", "Accepted proposal:", "Delivery 1", "First draft", "Accept delivery and complete order", "Request changes"])
+    for (const text of ["Agreed brief", "Accepted proposal:", "Delivery 1", "Accept delivery and complete order", "Request changes"])
       assert.ok(clientView.includes(text), text);
     assert.match(clientView, /&lt;b&gt;blue&lt;\/b&gt;/);
     const studentView = page(ORDERS[1], student, delivered);
-    assert.doesNotMatch(studentView, /Accept delivery|Request changes|Add a requirement note|Submit delivery/);
+    assert.doesNotMatch(studentView, /Accept delivery|Request changes|Submit delivery/);
     const inProgress = page({ ...ORDERS[1], status: "revision_requested" }, student, delivered);
     assert.match(inProgress, /Submit delivery/);
     const completed = page({ ...ORDERS[1], status: "completed" }, client, { ...delivered, review: null });

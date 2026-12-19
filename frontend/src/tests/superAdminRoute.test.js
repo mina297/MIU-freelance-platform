@@ -53,6 +53,22 @@ test("SuperAdmin preview renders its full shell on direct and case-variant URLs"
   }
 });
 
+test("the user directory waits for the server instead of reading browser accounts", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  try {
+    const { default: Section } = await vite.ssrLoadModule("/src/features/dashboards/governance/AdminUsersSection.jsx");
+    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Section)));
+    assert.match(html, /User directory/);
+    assert.match(html, /Loading accounts/);
+    assert.match(html, /Account status/);
+    assert.match(html, /Suspended/);
+    assert.doesNotMatch(html, /temporary preview values/);
+    assert.doesNotMatch(html, /read-only/, "the list can now change an account");
+  } finally {
+    await vite.close();
+  }
+});
+
 test("the financial overview shows the backend's totals and no recorded-checkout wording", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   try {

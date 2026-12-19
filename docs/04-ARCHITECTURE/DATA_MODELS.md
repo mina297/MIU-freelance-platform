@@ -8,6 +8,14 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+Current M1 additions: VerificationDocumentType.MIU_ID; per-case
+evidenceDeleteAfter/evidenceDeletedAt; client self-declaration in simulated
+evidence JSON; and private NotificationEmail outbox (unique user/event key,
+status/attempts, next attempt/claim lease, frozen payload and provider acceptance
+metadata). Email payload excludes message/evidence content. Groq translations
+and chat text are not persisted by the application. See
+[policy/provider handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 Settings restoration follow-up: `Profile.data.settings` privately stores the
 original account fields (`username`, `phone`, `country`, `city`, optional
 `dateOfBirth`), original workspace preferences and boolean visibility choices.
@@ -435,6 +443,16 @@ Suggested attributes:
 
 Protected evidence should be managed separately from public profile information.
 
+**Implemented (Phase 2, simulated evidence):** one row per attempt. Fields: `id`,
+`userId`, `attempt` (unique with `userId`), `documentType` (`MIU_STUDENT_ID` |
+`GOVERNMENT_ID`), `status` (the `VerificationStatus` enum), `consentVersion`,
+`consentAcceptedAt`, `evidence` (a simulated descriptor, never image data), `reviewerId`,
+`decisionReason`, `reviewedAt`, timestamps. A partial unique index allows one
+`PENDING`/`ESCALATED` row per user. Review, assignment and escalation use a `ReviewCase`
+with `subjectType = "VerificationCase"`. No client affiliation field exists because no
+approved method distinguishes MIU-connected from external clients (OD-18). Details:
+[Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md).
+
 ## 11. CommitteeCase
 
 Suggested attributes:
@@ -526,6 +544,22 @@ only; no marketplace screen, persistence, payment, or escrow is implemented
 by this foundation.
 
 ## Related Documents
+
+### Phase 2 Task 6 communication persistence
+
+- OrderMessage: order/sender, per-order sequence, text, request key/fingerprint,
+  creation time; unique order/sequence and order/sender/key.
+- OrderAttachment: order/owner, unique PrivateFile, optional bound message,
+  upload key/fingerprint/time; private bytes use purpose ORDER_ATTACHMENT.
+- OrderMessageRead: order/user composite key, last displayed sequence/time;
+  monotonic cursor.
+- Notification: recipient, kind, unique recipient/event key, optional order,
+  creation/read time. No message body or evidence.
+- Profile.data.settings.notifications: private validated Boolean values,
+  omitted from public profile/summary serialization.
+
+The additive migration enables RLS/revokes direct browser grants on all four
+tables. See [Task 6](../07-HANDOVER/MEMBER1_BACKEND_TASK6.md#persistence-and-rollout).
 
 - [SRS](../01-PROJECT/SRS.md)
 - [Business Rules](../02-REQUIREMENTS/BUSINESS_RULES.md)

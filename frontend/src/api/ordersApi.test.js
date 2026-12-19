@@ -72,5 +72,5 @@ test("filters search title, person, package and reference; actions follow status
   assert.equal(orderActions(orders[0], "client").complete, false);
   assert.equal(orderActions(orders[1], "client").complete, true);
   assert.equal(orderActions(orders[1], "student").deliver, false);
-  assert.equal(orderActions({ status: "completed" }, "client").addNote, false);
+  assert.equal(orderActions({ status: "completed" }, "client").review, true);
 });

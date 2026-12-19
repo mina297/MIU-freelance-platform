@@ -73,5 +73,6 @@ export function platformCounts(summary) {
     students: num(summary.users?.byRole?.STUDENT),
     openProjects: num(summary.projects?.byStatus?.OPEN),
     escrowVolumeEGP: escrowVolume(summary.finance),
+    pendingCases: num(summary.cases?.byStatus?.OPEN) + num(summary.cases?.byStatus?.ASSIGNED) + num(summary.cases?.byStatus?.ESCALATED),
   };
 }
