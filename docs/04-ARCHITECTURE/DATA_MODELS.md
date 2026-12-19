@@ -12,7 +12,7 @@ Current M1 additions: VerificationDocumentType.MIU_ID; per-case
 evidenceDeleteAfter/evidenceDeletedAt; client self-declaration in simulated
 evidence JSON; and private NotificationEmail outbox (unique user/event key,
 status/attempts, next attempt/claim lease, frozen payload and provider acceptance
-metadata). Email payload excludes message/evidence content. Grok translations
+metadata). Email payload excludes message/evidence content. Groq translations
 and chat text are not persisted by the application. See
 [policy/provider handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
 

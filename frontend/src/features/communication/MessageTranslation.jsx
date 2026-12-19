@@ -30,7 +30,7 @@ export default function MessageTranslation({ orderId, messageId }) {
     <div>
       <p>
         {t(
-          "Translation sends this message text to xAI/Grok. The original stays above.",
+          "Translation sends this message text to Groq. The original stays above.",
         )}
       </p>
       <Button
@@ -38,7 +38,7 @@ export default function MessageTranslation({ orderId, messageId }) {
         onClick={() => void translate()}
         loading={state.phase === "loading"}
       >
-        {t("Translate with Grok")}
+        {t("Translate with Groq")}
       </Button>
       {state.phase === "error" && <p role="alert">{t(state.error)}</p>}
       {state.phase === "ready" && (

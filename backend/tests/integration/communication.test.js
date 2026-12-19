@@ -19,7 +19,7 @@ const store = { write: async (key, body) => objects.set(key, Buffer.from(body)),
 async function start() {
   const app = createDatabaseTestApp(prisma, { getPrisma: () => prisma, secureCookies: false, allowedOrigins: ["http://communication.test"], objectStore: store,
     readObject: async key => objects.get(key), googleClientId: "", aiProvider: { configured: true, generate: async (instructions,input) => {
-      aiRequests.push({instructions,input});return {text:"Fictional translated text",provider:"grok",automated:true};
+      aiRequests.push({instructions,input});return {text:"Fictional translated text",provider:"groq",automated:true};
     } } });
   server = app.listen(0, "127.0.0.1"); await once(server, "listening"); base = `http://127.0.0.1:${server.address().port}/api/v1`;
 }
@@ -180,7 +180,7 @@ test("message translation uses server text, needs consent and refuses outsiders 
   assert.equal((await call("student","POST",route,{...body,consentAccepted:false})).status,422);
   assert.equal((await call("student","POST",route,{...body,text:"spoofed"})).status,422);
   const translated=await call("student","POST",route,body);assert.equal(translated.status,200);
-  assert.equal(translated.json().data.provider,"grok");
+  assert.equal(translated.json().data.provider,"groq");
   assert.equal(aiRequests.at(-1).input[0].content,firstMessage.text);
   assert.equal((await prisma.orderMessage.findUnique({where:{id:firstMessage.id}})).body,firstMessage.text);
 });

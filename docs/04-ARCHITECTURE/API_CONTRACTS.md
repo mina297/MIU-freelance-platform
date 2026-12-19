@@ -18,7 +18,7 @@ IP/account/global budgets apply; no key/model yields safe 503.
 `POST /api/v1/orders/:id/messages/:messageId/translation` accepts only
 targetLanguage en/ar and consentAccepted:true; it authenticates an active
 participant and loads the original server-side. Success is `{data:{text,
-provider:"grok",automated:true,...}}`; no original is replaced or response ID
+provider:"groq",automated:true,...}}`; no original is replaced or response ID
 exposed. Verification submissions accept optional clientAffiliation MIU/EXTERNAL
 matching MIU_ID/GOVERNMENT_ID. Third-attempt resubmission decisions return the
 effective ESCALATED status. Notification preference capability flags reflect
