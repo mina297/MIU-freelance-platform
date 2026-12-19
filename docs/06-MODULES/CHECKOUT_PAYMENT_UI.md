@@ -1,5 +1,11 @@
 # Freelance Checkout and Escrow UI
 
+> **Superseded.** The `/Checkout`, `/checkout/:orderId`, `/client/payments` and
+> `/escrow/:orderId` screens described below were removed and replaced by the backend-wired
+> Payments & escrow pages (`/payments`, `/payments/:orderId`). See
+> [Pages and routes](../03-DESIGN/PAGES_AND_ROUTES.md) and
+> [Payments and escrow](PAYMENTS_AND_ESCROW.md). Kept for history only.
+
 Frontend demonstration of FR-C08, FR-C09, FR-C11, FR-C13 and NFR-07, NFR-10,
 NFR-13, NFR-14 and NFR-18. This is not production payment processing.
 

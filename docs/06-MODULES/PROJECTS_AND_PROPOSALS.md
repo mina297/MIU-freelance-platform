@@ -15,6 +15,14 @@ Clients publish projects and student freelancers compete through proposals.
 
 **SRS references:** FR-S04–FR-S06, FR-C04–FR-C06.
 
+### Backend implementation (Phase 2, 18 December 2026)
+
+The `projects` and `proposals` backend modules are implemented: project drafts, publishing, edits, close and cancel; one proposal per student per project; edit and withdraw; client shortlist, unshortlist and reject; and acceptance, which creates the order in the same transaction. Endpoints, statuses and rules: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
+
+The React screens described below still run on the Phase 1 demonstration data; connecting them to these endpoints is the next frontend step, so the demo notes stay valid until then.
+
+Still open (not implemented): verification before proposing, automatic rejection of the other proposals on acceptance, and price limits.
+
 ## 2. Client Project Management
 
 ### Current creation demo (24 October 2026; FR-C04 / P-16)
