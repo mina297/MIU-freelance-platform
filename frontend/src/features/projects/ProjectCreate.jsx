@@ -1,5 +1,5 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -27,7 +27,29 @@ import {
   normalizeProject,
   validateProject,
 } from "./projectCreation.js";
-import { projectStore } from "./projectStore.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import {
+  fieldErrors,
+  getProject,
+  projectFailure,
+  projectToFormValues,
+  publishProjectBrief,
+  saveProjectDraft,
+  updateProject,
+} from "../../api/projectsApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+
+const FIELDS = [
+  "title",
+  "description",
+  "categoryId",
+  "requiredSkillIds",
+  "scope",
+  "deliverables",
+  "budgetEGP",
+  "deadline",
+];
 import "./project-create.css";
 
 function ProjectBrief({ values }) {
@@ -75,7 +97,9 @@ function ProjectCreateForm({ record }) {
   const { t } = useLanguage();
 
   const { session } = useAuth();
-  const [values, setValues] = useState(() => projectFormValues(record));
+  const [values, setValues] = useState(() =>
+    record ? projectToFormValues(record) : projectFormValues(null),
+  );
   const [isPublished] = useState(record?.status === "open");
   const [savedId, setSavedId] = useState(
     record?.status === "draft" ? record.id : null,
@@ -84,7 +108,7 @@ function ProjectCreateForm({ record }) {
   const [step, setStep] = useState("edit");
   const [errors, setErrors] = useState({});
   const [published, setPublished] = useState(null);
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const [saving, setSaving] = useState(false);
   const [minimumDeadline] = useState(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -120,6 +144,10 @@ function ProjectCreateForm({ record }) {
   function report(nextErrors) {
     setErrors(nextErrors);
   }
+  /** Server errors → the form's fields, with the overall message in `session`. */
+  function reportFailure(result) {
+    report({ ...fieldErrors(result, FIELDS), session: projectFailure(result) });
+  }
   function preview(event) {
     event.preventDefault();
     const access = clientEligibility(session);
@@ -130,35 +158,33 @@ function ProjectCreateForm({ record }) {
     report(nextErrors);
     if (!Object.keys(nextErrors).length) setStep("preview");
   }
-  function publish() {
-    const result =
-      record || savedId
-        ? projectStore.update(values, session, record?.id ?? savedId)
-        : projectStore.publish(values, session, submissionId);
+  async function publish() {
+    if (saving) return;
+    setSaving(true);
+    const result = isPublished
+      ? await updateProject(record.id, values)
+      : await publishProjectBrief(savedId, values);
+    setSaving(false);
+    if (result.draftId) setSavedId(result.draftId);
     if (result.ok) {
-      setPublished(result.project);
+      setPublished(result.data);
       setStep("success");
     } else {
       setStep("edit");
-      report(result.errors);
+      reportFailure(result);
     }
   }
-  function saveDraft() {
-    const result = projectStore.saveDraft(
-      values,
-      session,
-      submissionId,
-      savedId,
-    );
+  async function saveDraft() {
+    if (saving) return;
+    setSaving(true);
+    const result = await saveProjectDraft(savedId, values);
+    setSaving(false);
     if (result.ok) {
-      setSavedId(result.project.id);
+      setSavedId(result.data.id);
       setErrors({});
-      setNotice(
-        "Draft saved for this demo session. You can reopen it from My projects. Refreshing clears it.",
-      );
-    } else report(result.errors);
+      setNotice("Draft saved. You can reopen it from My projects.");
+    } else reportFailure(result);
   }
-  const verificationIssue = clientEligibility(session, true);
   return (
     <div className="project-create">
       <main>
@@ -209,7 +235,7 @@ function ProjectCreateForm({ record }) {
             {[
               ["edit", "Write your brief"],
               ["preview", "Review the details"],
-              ["success", isPublished ? "Save changes" : "Publish demo"],
+              ["success", isPublished ? "Save changes" : "Publish"],
             ].map(([id, title], index) => (
               <li key={id} aria-current={step === id ? "step" : undefined}>
                 <span>
@@ -244,8 +270,8 @@ function ProjectCreateForm({ record }) {
                       : step === "preview"
                         ? t("One last look before publishing")
                         : isPublished
-                          ? t("Changes saved — simulation")
-                          : t("Published — simulation")}
+                          ? t("Changes saved")
+                          : t("Published")}
                   </h2>
                 </div>
               </div>
@@ -255,8 +281,10 @@ function ProjectCreateForm({ record }) {
                     <p role="status">{t(notice)}</p>
                     {Object.keys(errors).length > 0 && (
                       <p role="alert" className="project-create__alert">
-                        {errors.session ??
-                          "Check the highlighted fields before continuing."}
+                        {t(
+                          errors.session ??
+                            "Check the highlighted fields before continuing.",
+                        )}
                       </p>
                     )}
                     <Input
@@ -356,8 +384,12 @@ function ProjectCreateForm({ record }) {
                   </div>
                   <div className="project-create__actions">
                     {!isPublished && (
-                      <Button variant="outline" onClick={saveDraft}>
-                        {t("Save draft")}
+                      <Button
+                        variant="outline"
+                        disabled={saving}
+                        onClick={saveDraft}
+                      >
+                        {saving ? t("Saving…") : t("Save draft")}
                       </Button>
                     )}
                     <Button type="submit">
@@ -379,13 +411,12 @@ function ProjectCreateForm({ record }) {
                     >
                       {t("Edit brief")}
                     </Button>
-                    <Button
-                      onClick={publish}
-                      disabled={Boolean(verificationIssue)}
-                    >
-                      {isPublished
-                        ? t("Save demo changes")
-                        : t("Publish demo project")}{" "}
+                    <Button onClick={publish} disabled={saving}>
+                      {saving
+                        ? t("Saving…")
+                        : isPublished
+                          ? t("Save changes")
+                          : t("Publish project")}{" "}
                       <ArrowRight size={17} aria-hidden="true" />
                     </Button>
                   </div>
@@ -393,9 +424,11 @@ function ProjectCreateForm({ record }) {
               ) : (
                 <div className="project-create__brief">
                   <p role="status">
-                    {t(
-                      "Your fictional project is now in this browser’s demo catalogue. No students were contacted. Refreshing clears the record.",
-                    )}
+                    {isPublished
+                      ? t("Your changes are saved and visible to students.")
+                      : t(
+                          "Your project is published. Students can now find it and send proposals.",
+                        )}
                   </p>
                   <h3>{published.title}</h3>
                   <div className="project-create__success-links">
@@ -432,18 +465,12 @@ function ProjectCreateForm({ record }) {
                 </ul>
               </div>
               <div className="project-create__disclosure">
-                <strong>{t("A safe space to try it")}</strong>
+                <strong>{t("Take your time")}</strong>
                 <p>
                   {t(
-                    "This is a simulated frontend workflow. Use fictional information. Save a draft to reopen it later. Saved drafts and published changes remain in memory until refresh. Unsaved changes clear when you leave.",
+                    "Save a draft whenever you need a break; only you can see it. Unsaved changes clear when you leave.",
                   )}
                 </p>
-                {verificationIssue && (
-                  <p>
-                    {verificationIssue}{" "}
-                    {t("You can still write and preview your brief.")}
-                  </p>
-                )}
               </div>
             </aside>
           </div>
@@ -453,38 +480,71 @@ function ProjectCreateForm({ record }) {
   );
 }
 
-export default function ProjectCreate() {
+function Unavailable() {
+  const { t } = useLanguage();
+  return (
+    <main className="project-create">
+      <div className="project-create__container project-create__brief">
+        <h1 className="text-3xl font-bold">
+          {t("Project unavailable for editing")}
+        </h1>
+        <p className="mt-4">
+          {t(
+            "You can edit only your own drafts and open projects. This project may be unavailable or no longer editable.",
+          )}
+        </p>
+        <Link
+          className="mt-6 inline-flex min-h-11 items-center text-[var(--theme-accent,var(--color-miu-red))] underline"
+          to="/client/projects"
+        >
+          {t("Return to My projects")}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+const missing = () => Promise.resolve({ ok: true, data: null });
+
+/** On the edit route the project loads from the API; `project` skips that (tests). */
+export default function ProjectCreate({ project: suppliedProject }) {
   const { t } = useLanguage();
 
   const { session } = useAuth();
   const { projectId } = useParams();
-  useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getWorkspaceSnapshot,
-    projectStore.getWorkspaceSnapshot,
+  const remote = useRemoteData(
+    projectId ? suppliedProject : { none: true },
+    projectId ? () => getProject(projectId) : missing,
+    projectId ?? "new",
   );
-  const record = projectId ? projectStore.findOwned(projectId, session) : null;
-  if (projectId && (!record || !["draft", "open"].includes(record.status)))
+  if (projectId && remote.state === "loading")
     return (
       <main className="project-create">
         <div className="project-create__container project-create__brief">
-          <h1 className="text-3xl font-bold">
-            {t("Project unavailable for editing")}
-          </h1>
-          <p className="mt-4">
-            {t(
-              "You can edit only your own drafts and open projects. This project may be unavailable or no longer editable.",
-            )}
-          </p>
-          <Link
-            className="mt-6 inline-flex min-h-11 items-center text-[var(--theme-accent,var(--color-miu-red))] underline"
-            to="/client/projects"
-          >
-            {t("Return to My projects")}
-          </Link>
+          <LoadingState message={t("Loading project…")} />
         </div>
       </main>
     );
+  if (projectId && remote.state === "error")
+    return ["not_found", "forbidden"].includes(remote.reason) ? (
+      <Unavailable />
+    ) : (
+      <main className="project-create">
+        <div className="project-create__container project-create__brief">
+          <ErrorState
+            title={t("This project could not be loaded")}
+            onRetry={remote.retry}
+          />
+        </div>
+      </main>
+    );
+  const record = projectId ? remote.data : null;
+  if (
+    projectId &&
+    (record?.clientId !== session.user?.id ||
+      !["draft", "open"].includes(record?.status))
+  )
+    return <Unavailable />;
   return (
     <ProjectCreateForm
       key={`${session.user?.id ?? "anonymous"}:${projectId ?? "new"}`}

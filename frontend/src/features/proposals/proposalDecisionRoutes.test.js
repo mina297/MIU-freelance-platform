@@ -6,7 +6,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 
-test("decisions connect review, student confirmation, participant order access and cancellation safeguards", async () => {
+const proposal = {
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  projectId: "11111111-1111-4111-8111-111111111111",
+  studentId: "student_002",
+  studentName: "Omar Nabil",
+  priceEGP: 6200,
+  deliveryDays: 14,
+  coverMessage: "Fictional accepted approach",
+  attachmentIds: [],
+  status: "submitted",
+  submittedAt: "2026-12-02T08:00:00Z",
+  updatedAt: "2026-12-02T08:00:00Z",
+};
+
+test("decisions are offered only while they can succeed, and order pages stay participant-only", async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL("../../../", import.meta.url)),
     server: { middlewareMode: true, hmr: false },
@@ -14,23 +28,10 @@ test("decisions connect review, student confirmation, participant order access a
     logLevel: "silent",
   });
   try {
-    const { default: AppRouter } = await vite.ssrLoadModule(
-      "/src/app/router.jsx",
-    );
-    const { AuthContext } = await vite.ssrLoadModule(
-      "/src/contexts/AuthContext.js",
-    );
-    const { proposalStore } = await vite.ssrLoadModule(
-      "/src/features/proposals/proposalStore.js",
-    );
-    const { projectStore } = await vite.ssrLoadModule(
-      "/src/features/projects/projectStore.js",
-    );
-    const { orderStore } = await vite.ssrLoadModule(
-      "/src/features/orders/orderStore.js",
-    );
-    const { getOrderById } = await vite.ssrLoadModule(
-      "/src/features/marketplace/selectors.js",
+    const { default: AppRouter } = await vite.ssrLoadModule("/src/app/router.jsx");
+    const { AuthContext } = await vite.ssrLoadModule("/src/contexts/AuthContext.js");
+    const { default: Decisions } = await vite.ssrLoadModule(
+      "/src/features/proposals/ProposalDecisionActions.jsx",
     );
     const client = {
       status: "authenticated",
@@ -42,15 +43,28 @@ test("decisions connect review, student confirmation, participant order access a
         verificationStatus: "approved",
       },
     };
-    const student = {
-      ...client,
-      user: {
-        ...client.user,
-        id: "student_002",
-        displayName: "Omar Nabil",
-        role: "student",
-      },
-    };
+    const decisions = (proposalStatus, projectStatus) =>
+      renderToStaticMarkup(
+        React.createElement(Decisions, {
+          proposal: { ...proposal, status: proposalStatus },
+          project: { status: projectStatus },
+          onResult: () => {},
+        }),
+      );
+    for (const status of ["submitted", "shortlisted"]) {
+      const html = decisions(status, "open");
+      assert.match(html, /Accept offer/);
+      assert.match(html, /Reject offer/);
+    }
+    for (const [proposalStatus, projectStatus] of [
+      ["accepted", "selected"],
+      ["rejected", "open"],
+      ["withdrawn", "open"],
+      ["submitted", "closed"],
+      ["submitted", "cancelled"],
+    ])
+      assert.doesNotMatch(decisions(proposalStatus, projectStatus), /Accept offer|Reject offer/);
+
     const render = (path, session = client) =>
       renderToStaticMarkup(
         React.createElement(
@@ -63,69 +77,14 @@ test("decisions connect review, student confirmation, participant order access a
           ),
         ),
       );
-    const reviewPath = "/client/projects/project_001/proposals";
-    assert.match(render(reviewPath), /Accept offer/);
-    assert.match(render(reviewPath), /Keep proposal unchanged/);
-    assert.match(render(reviewPath), /Confirm rejection/);
-    assert.equal(
-      proposalStore.decide("proposal_001", client, "reject").ok,
-      true,
-    );
-    assert.match(render(reviewPath), /Rejected/);
-    const submitted = proposalStore.submit(
-      {
-        priceEGP: "6200",
-        deliveryDays: "14",
-        coverMessage: "Fictional accepted approach",
-        attachmentIds: [],
-      },
-      "project_001",
-      student,
-    );
-    assert.equal(submitted.ok, true);
-    const result = proposalStore.decide(
-      submitted.proposal.id,
-      client,
-      "accept",
-    );
-    assert.equal(result.ok, true);
-    const count = orderStore.getSnapshot().length;
-    assert.equal(
-      proposalStore.decide(submitted.proposal.id, client, "accept").order.id,
-      result.order.id,
-    );
-    assert.equal(orderStore.getSnapshot().length, count);
-    assert.equal(getOrderById(result.order.id), result.order);
-    const orderPath = `/orders/${result.order.id}`;
-    assert.match(render(reviewPath), /View order/);
-    // The order page loads from the API (the server limits it to participants).
+    // The order page loads from the API, and the server limits it to participants.
+    const orderPath = "/orders/55555555-5555-4555-8555-555555555555";
     assert.match(render(orderPath), /Loading order/);
-    assert.match(render(orderPath, student), /Loading order/);
-    const confirmation = render("/projects/project_001/propose", student);
-    assert.match(confirmation, /Accepted/);
-    assert.match(confirmation, /View order/);
-    assert.doesNotMatch(
-      render("/projects"),
-      /Build a responsive event website/,
-    );
-    assert.equal(
-      projectStore.transition("project_001", client, "cancel").ok,
-      false,
-    );
-    assert.equal(projectStore.update({}, client, "project_001").ok, false);
-    for (const session of [
-      { ...client, user: { ...client.user, id: "other_client" } },
-      { ...student, user: { ...student.user, id: "student_001" } },
-    ]) {
-      const blocked = render(orderPath, session);
-      assert.doesNotMatch(blocked, /6,200|Fictional accepted approach/);
-    }
     for (const session of [
       { status: "anonymous", user: null },
       { ...client, status: "expired" },
     ])
-      assert.doesNotMatch(render(orderPath, session), /6,200/);
-    assert.match(render("/orders/missing"), /Loading order/);
+      assert.doesNotMatch(render(orderPath, session), /Loading order|6,200/);
   } finally {
     await vite.close();
   }

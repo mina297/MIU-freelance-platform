@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createServer } from "vite";
 import {
   filterLandingJobs,
@@ -441,7 +441,7 @@ test("public website routes render real pages in one shell with safe destination
   }
 });
 
-test("proposal routes render eligible, unverified, missing, closed, and submitted states", async () => {
+test("proposal routes render eligible, missing, closed, and submitted states", async () => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
     appType: "custom",
@@ -453,8 +453,11 @@ test("proposal routes render eligible, unverified, missing, closed, and submitte
     const { AuthContext } = await vite.ssrLoadModule(
       "/src/contexts/AuthContext.js",
     );
-    const { proposalStore } = await vite.ssrLoadModule(
-      "/src/features/proposals/proposalStore.js",
+    const { default: ProposalEntry } = await vite.ssrLoadModule(
+      "/src/features/proposals/ProposalEntry.jsx",
+    );
+    const { projects } = await vite.ssrLoadModule(
+      "/src/data/fixtures/marketplace.js",
     );
     const student = {
       id: "render_test_student",
@@ -463,63 +466,73 @@ test("proposal routes render eligible, unverified, missing, closed, and submitte
       accountStatus: "active",
       verificationStatus: "approved",
     };
-    const renderRoute = (id, user = student) =>
+    const withSession = (user, child, id) =>
       renderToStaticMarkup(
         React.createElement(
           MemoryRouter,
           { initialEntries: [`/projects/${id}/propose`] },
           React.createElement(
             AuthContext.Provider,
-            {
-              value: { session: { status: "authenticated", user } },
-            },
-            React.createElement(AppRouter),
+            { value: { session: { status: "authenticated", user } } },
+            child,
           ),
         ),
       );
-    const open = renderRoute("project_001");
+    // Through the router the page loads the project from the API.
+    assert.match(
+      withSession(student, React.createElement(AppRouter), "project_001"),
+      /Loading project/,
+    );
+    const entry = (id, data, user = student) =>
+      withSession(
+        user,
+        React.createElement(
+          Routes,
+          null,
+          React.createElement(Route, {
+            path: "/projects/:projectId/propose",
+            element: React.createElement(ProposalEntry, { data }),
+          }),
+        ),
+        id,
+      );
+    const project = (id) => projects.find((item) => item.id === id);
+    const open = entry("project_001", { project: project("project_001"), proposal: null });
     assert.match(open, /Prepare your proposal/);
-    assert.match(open, /Submit proposal/);
-    assert.match(open, /Sample attachments \(optional\)/);
-    assert.match(open, /File contents are not uploaded or stored/);
-    assert.match(open, /Sample portfolio\.pdf/);
-    assert.match(open, /Sample project plan\.pdf/);
+    assert.match(open, /Send proposal/);
     for (const id of ["proposal-price", "proposal-days", "proposal-cover"]) {
       assert.ok(open.includes(`for="${id}"`));
       assert.ok(open.includes(`id="${id}"`));
     }
-    assert.match(
-      renderRoute("project_001", { ...student, verificationStatus: "pending" }),
-      /Student verification is required/,
-    );
-    const missing = renderRoute("missing");
+    assert.doesNotMatch(open, /Sample attachments|Sample portfolio\.pdf/);
+    const missing = entry("missing", { project: null, proposal: null });
     assert.match(missing, /Project not found/);
     assert.doesNotMatch(missing, /<form/);
-    const closed = renderRoute("project_002");
+    const closed = entry("project_002", { project: project("project_002"), proposal: null });
     assert.match(closed, /Proposals are closed/);
     assert.doesNotMatch(closed, /<form/);
-    const result = proposalStore.submit(
-      {
-        priceEGP: "5500",
-        deliveryDays: "14",
+    const submitted = entry("project_001", {
+      project: project("project_001"),
+      proposal: {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        projectId: "project_001",
+        studentId: student.id,
+        priceEGP: 5500,
+        deliveryDays: 14,
         coverMessage: "<script>fictional</script>",
-        attachmentIds: ["demo_attachment_plan"],
+        attachmentIds: [],
+        status: "submitted",
+        submittedAt: "2026-12-02T08:00:00Z",
+        updatedAt: "2026-12-02T08:00:00Z",
       },
-      "project_001",
-      { status: "authenticated", user: student },
-    );
-    assert.equal(result.ok, true);
-    const submitted = renderRoute("project_001");
-    assert.match(submitted, /Proposal submitted/);
-    assert.match(submitted, /No notification was sent to the client/);
-    assert.match(submitted, /Sample project plan\.pdf/);
-    assert.match(submitted, /No files have been uploaded/);
+    });
+    assert.match(submitted, /Proposal sent/);
     assert.match(submitted, /&lt;script&gt;fictional/);
     assert.doesNotMatch(submitted, /<form/);
-    assert.match(
-      renderRoute("project_001", { ...student, id: "other_student" }),
-      /<form/,
-    );
+    const client = { ...student, id: "client_001", role: "client" };
+    const asClient = entry("project_001", { project: project("project_001"), proposal: null }, client);
+    assert.match(asClient, /Sign in with a student account/);
+    assert.doesNotMatch(asClient, /<form/);
   } finally {
     await vite.close();
   }
@@ -550,8 +563,39 @@ test("public project routes render marketplace screens, not placeholders", async
           ),
         ),
       );
-    const catalogueHtml = renderRoute("/projects");
-    const detailsHtml = renderRoute("/projects/project_001");
+    const { default: ProjectsCatalogue } = await vite.ssrLoadModule(
+      "/src/features/projects/ProjectsCatalogue.jsx",
+    );
+    const { default: ProjectDetails } = await vite.ssrLoadModule(
+      "/src/features/projects/ProjectDetails.jsx",
+    );
+    const { projects } = await vite.ssrLoadModule(
+      "/src/data/fixtures/marketplace.js",
+    );
+    // Through the router both pages load from the API.
+    assert.match(renderRoute("/projects"), /Loading/);
+    const routedDetails = renderRoute("/projects/project_001");
+    assert.match(routedDetails, /Loading project/);
+    assert.match(routedDetails, /<header[^>]*class="public-header scroll-header"/);
+    const page = (path, element) =>
+      renderToStaticMarkup(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: [path] },
+          React.createElement(AuthProvider, null, element),
+        ),
+      );
+    const catalogue = (path, filters = {}) =>
+      page(path, React.createElement(ProjectsCatalogue, { projects, ...filters }));
+    const catalogueHtml = catalogue("/projects");
+    const detailsHtml = page(
+      "/projects/project_001",
+      React.createElement(ProjectDetails, {
+        projectId: "project_001",
+        project: projects.find((item) => item.id === "project_001"),
+        onBack: () => {},
+      }),
+    );
 
     assert.match(catalogueHtml, /The project marketplace/i);
     assert.match(catalogueHtml, /Projects to explore/i);
@@ -561,12 +605,14 @@ test("public project routes render marketplace screens, not placeholders", async
       assert.ok(catalogueHtml.includes(`href="/projects?${filter}"`), filter);
     }
     assert.match(catalogueHtml, /Build a responsive event website/i);
-    const designProjects = renderRoute("/projects?category=graphic_design");
+    const designProjects = catalogue("/projects?category=graphic_design", {
+      initialCategoryId: "graphic_design",
+    });
     assert.match(designProjects, /Create a student club brand kit/i);
     const designResults = designProjects.split('id="project-results"')[1];
     assert.doesNotMatch(designResults, /Build a responsive event website/i);
     assert.match(
-      renderRoute("/projects?q=Tutoring"),
+      catalogue("/projects?q=Tutoring", { initialQuery: "Tutoring" }),
       /No matching projects/i,
     );
     const webTalent = renderRoute("/freelancers?category=web_development");
@@ -575,7 +621,6 @@ test("public project routes render marketplace screens, not placeholders", async
     assert.match(detailsHtml, /Scope of work/i);
     assert.match(detailsHtml, /Expected deliverables/i);
     assert.match(detailsHtml, /Browse projects/i);
-    assert.match(detailsHtml, /<header[^>]*class="public-header scroll-header"/);
     assert.doesNotMatch(detailsHtml, />Explore opportunities<|>Phase 1 preview</i);
     for (const html of [catalogueHtml, detailsHtml]) {
       assert.doesNotMatch(html, /routing placeholder only/i);
