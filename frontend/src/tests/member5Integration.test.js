@@ -138,7 +138,9 @@ test("M5 routes preserve canonical identities, session ownership and actual comp
       ).ok,
       true,
     );
-    assert.match(render("/orders/order_001", client), /Review completed order/);
+    // /orders/:orderId loads from the API now; review eligibility on that page is
+    // covered in features/orders/OrdersList.test.js.
+    assert.match(render("/orders/order_001", client), /Loading order/);
     assert.match(
       render("/reviews/new?orderId=order_001", client),
       /Written feedback/,
