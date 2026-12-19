@@ -42,7 +42,7 @@ What changed from the Phase 1 demonstration:
 - Publishing a project and accepting an offer no longer require approved client verification; the frontend follows the backend, where any active client may do both. Verification before publishing, proposing or accepting is a pending team decision.
 - Wording about simulations and "resets on refresh" was removed from these screens; accepting an offer notes that payments run in sandbox mode.
 
-Not connected yet: the recommendations page, the Super Admin dashboard counts and the review form still read the Phase 1 `projectStore` and `proposalStore`, which also stay for the older integration tests.
+Not connected yet: the Super Admin dashboard counts and the review form still read the Phase 1 `projectStore` and `proposalStore`, which also stay for the older integration tests. The recommendations page uses the matching API (see [Freelancer Discovery](FREELANCER_DISCOVERY.md)).
 
 The Phase 1 notes below describe the earlier demonstration and stay as history.
 
