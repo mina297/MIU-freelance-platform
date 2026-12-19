@@ -27,7 +27,7 @@ function termsView(value) {
 // into the order, so later listing edits cannot change them. Data access, the other
 // modules and the eligibility policy are injected so every rule is testable without
 // PostgreSQL.
-function createOrdersService({ prisma, projects, proposals, quotes, canOrder = () => true }) {
+function createOrdersService({ prisma, projects, proposals, quotes, canOrder = () => true, notifications = null }) {
   // What a participant needs to recognise an order: the listing title and both
   // names (participants already see each other's names on the payments pages).
   const DISPLAY = {
@@ -84,18 +84,21 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
       proposal: { id: proposal.id, pricePiastres: proposal.pricePiastres, deliveryDays: proposal.deliveryDays },
     };
 
+    const notify = notifications ? await notifications.prepare(prisma) : async () => null;
     try {
       const order = await prisma.$transaction(async (tx) => {
         // Both guarded writes and the insert commit together or not at all.
         if ((await projects.selectForOrder(tx, { projectId: project.id, clientId: user.id })) !== 1) throw new LostRace();
         if ((await proposals.acceptForOrder(tx, { proposalId, projectId: project.id })) !== 1) throw new LostRace();
-        return tx.order.create({
+        const created = await tx.order.create({
           data: {
             source: "PROJECT", clientId: user.id, studentId: proposal.studentId,
             projectId: project.id, proposalId, agreedAmountPiastres: proposal.pricePiastres,
             deliveryDays: proposal.deliveryDays, terms,
           },
         });
+        await notify(tx, { userId: proposal.studentId, kind: "ORDER_CREATED", eventKey: `order:${created.id}:created`, orderId: created.id });
+        return created;
       });
       return { order, created: true };
     } catch (error) {
@@ -136,8 +139,10 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
       totalPiastres: quote.totalPiastres,
       deliveryDays: quote.deliveryDays,
     };
+    const notify = notifications ? await notifications.prepare(prisma) : async () => null;
     try {
-      const order = await prisma.order.create({
+      const write = async db => {
+      const order = await db.order.create({
         data: {
           source: "SERVICE", clientId: user.id, studentId: quote.providerId,
           serviceId: quote.serviceId, servicePackageId: pkg.id,
@@ -145,6 +150,10 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
           terms, requestKey, requestFingerprint,
         },
       });
+      await notify(db, { userId: quote.providerId, kind: "ORDER_CREATED", eventKey: `order:${order.id}:created`, orderId: order.id });
+      return order;
+      };
+      const order = notifications ? await prisma.$transaction(write) : await write(prisma);
       return { order, created: true };
     } catch (error) {
       if (error.code !== "P2002") throw error;

@@ -1,5 +1,5 @@
-// Orders (M2): order list and details, requirement notes, deliveries, revisions,
-// completion and the client's review. Payments are in paymentsApi.js (sandbox).
+// Orders (M2): order list and details, deliveries, revisions, completion and the
+// client's review. Requirement notes and messages are in features/communication/api.js. Payments are in paymentsApi.js (sandbox).
 import { apiRequest, withQuery } from "./apiClient.js";
 
 const id = (value) => encodeURIComponent(String(value ?? "").trim());
@@ -68,29 +68,22 @@ export async function getOrder(orderId, options) {
   return view(await apiRequest(`/orders/${id(orderId)}`, options));
 }
 
-/** Requirement notes, deliveries (each with its revision request) and the review, together. */
+/** Deliveries (each with its revision request) and the review, together. */
 export async function getOrderWork(orderId, options) {
-  const [requirements, deliveries, review] = await Promise.all([
-    apiRequest(`/orders/${id(orderId)}/requirements`, options),
+  const [deliveries, review] = await Promise.all([
     apiRequest(`/orders/${id(orderId)}/deliveries`, options),
     apiRequest(`/orders/${id(orderId)}/review`, options),
   ]);
-  if (!requirements.ok) return requirements;
   if (!deliveries.ok) return deliveries;
   // No review yet is a 404; anything else is a real failure.
   if (!review.ok && review.reason !== "not_found") return review;
-  if (!Array.isArray(requirements.data) || !Array.isArray(deliveries.data)) return UNUSABLE;
+  if (!Array.isArray(deliveries.data)) return UNUSABLE;
   return {
     ok: true,
-    requirements: requirements.data,
     deliveries: [...deliveries.data].sort((a, b) => a.number - b.number),
     review: review.ok ? review.data : null,
   };
 }
-
-/** Client only, before completion. */
-export const addRequirement = (orderId, note, options) =>
-  apiRequest(`/orders/${id(orderId)}/requirements`, { ...options, method: "POST", json: { note } });
 
 /** Student only, while in progress or after a revision request. */
 export const submitDelivery = (orderId, message, options) =>

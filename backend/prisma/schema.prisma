@@ -67,6 +67,10 @@ model User {
   profile              Profile?
   files                PrivateFile[]
   portfolioItems       PortfolioItem[]
+  verificationCases    VerificationCase[]
+  sentOrderMessages    OrderMessage[]
+  notifications        Notification[]
+  notificationEmails   NotificationEmail[]
 }
 
 model Session {
@@ -129,6 +133,7 @@ model PrivateFile {
   createdAt DateTime  @default(now())
   owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   portfolioItem PortfolioItem?
+  orderAttachment OrderAttachment?
 
   @@index([ownerId])
 }
@@ -420,6 +425,10 @@ model Order {
   deliveries           Delivery[]
   revisionRequests     RevisionRequest[]
   review               Review?
+  messages             OrderMessage[]
+  messageAttachments   OrderAttachment[]
+  messageReadStates    OrderMessageRead[]
+  notifications        Notification[]
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -680,4 +689,123 @@ model ReviewCaseEvent {
   createdAt  DateTime    @default(now())
 
   @@index([caseId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Identity verification (Member 1). One row per submission attempt, so the history of
+// attempts is kept. Evidence is a simulated descriptor only (no image bytes, no real
+// biometric data) until privacy and provider decisions are approved. The migration adds
+// a partial unique index so a user can never hold two active (PENDING/ESCALATED) cases.
+// Review, assignment and escalation reuse ReviewCase (subjectType "VerificationCase").
+// ---------------------------------------------------------------------------
+
+enum VerificationDocumentType {
+  MIU_STUDENT_ID
+  MIU_ID
+  GOVERNMENT_ID
+}
+
+model VerificationCase {
+  id                String                   @id @default(uuid()) @db.Uuid
+  userId            String                   @db.Uuid
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  attempt           Int
+  documentType      VerificationDocumentType
+  status            VerificationStatus       @default(PENDING)
+  consentVersion    String
+  consentAcceptedAt DateTime
+  evidence          Json
+  reviewerId        String?                  @db.Uuid
+  decisionReason    String?
+  reviewedAt        DateTime?
+  evidenceDeleteAfter DateTime?
+  evidenceDeletedAt DateTime?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([userId, attempt])
+  @@index([userId, createdAt])
+}
+
+// M1 communication: message retries and notification events have durable unique keys.
+model OrderMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @db.Uuid
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  senderId    String   @db.Uuid
+  sender      User     @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  sequence    Int
+  body        String
+  requestKey  String
+  fingerprint String
+  attachments OrderAttachment[]
+  createdAt   DateTime @default(now())
+
+  @@unique([orderId, sequence])
+  @@unique([orderId, senderId, requestKey])
+}
+
+model OrderAttachment {
+  id          String        @id @default(uuid()) @db.Uuid
+  orderId     String        @db.Uuid
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  ownerId     String        @db.Uuid
+  fileId      String        @unique @db.Uuid
+  file        PrivateFile   @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  messageId   String?       @db.Uuid
+  message     OrderMessage? @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  requestKey  String
+  fingerprint String
+  createdAt   DateTime      @default(now())
+
+  @@unique([orderId, ownerId, requestKey])
+  @@index([orderId, messageId])
+}
+
+model OrderMessageRead {
+  orderId             String   @db.Uuid
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId              String   @db.Uuid
+  lastReadSequence    Int      @default(0)
+  updatedAt           DateTime @updatedAt
+
+  @@id([orderId, userId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  eventKey  String
+  orderId   String?   @db.Uuid
+  order     Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, eventKey])
+  @@index([userId, readAt, createdAt])
+}
+
+// Durable transactional mail queue. Private payload is frozen at first dispatch
+// so provider retries use the same body and idempotency key.
+model NotificationEmail {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           String
+  eventKey       String
+  orderId        String?  @db.Uuid
+  status         String   @default("PENDING")
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  leaseUntil     DateTime?
+  firstAttemptAt DateTime?
+  sentAt         DateTime?
+  providerId     String?
+  payload        Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, eventKey])
+  @@index([status, nextAttemptAt])
 }

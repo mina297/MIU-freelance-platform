@@ -27,6 +27,13 @@ function loadTestDatabaseEnv() {
     NODE_ENV: "test",
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     DIRECT_URL: process.env.TEST_DATABASE_URL,
+    // Test apps must never inherit live external-provider credentials/settings.
+    AI_PROVIDER: "canned",
+    GROQ_API_KEY: "",
+    RESEND_API_KEY: "",
+    MAIL_FROM: "",
+    NOTIFICATION_EMAIL_ENABLED: "false",
+    NOTIFICATION_REMINDERS_ENABLED: "false",
   };
 }
 

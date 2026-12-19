@@ -2,11 +2,48 @@
 ---
 title: Identity Verification Module
 type: module
-status: planned
+status: backend partially implemented (simulated)
 tags: [MIU, verification, identity]
 ---
 
 # Identity Verification Module
+
+### Approved client/resubmission/retention follow-up
+
+Clients may declare MIU/external affiliation; MIU_ID and GOVERNMENT_ID paths
+are supported without granting verified affiliation from a declaration.
+Three total attempts are allowed. Requesting resubmission at the third attempt
+escalates to senior review. Final decisions schedule all attempt evidence for
+redaction after 30 days, retaining decisions/audit history. Current evidence
+is still simulated JSON only. See
+[policy and validation](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
+> **Phase 2 status.** The backend for submission, attempt history, committee review,
+> escalation and the BR-06 eligibility helper is implemented with **simulated evidence
+> only**. The frontend screens `/verify`, `/verify/pending` and `/committee/verification`
+> are implemented and connected to the simulated workflow. See
+> [Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md). Real capture,
+> recognition, liveness and provider integration remain planned.
+
+### Browser acceptance follow-up — 18 December 2026
+
+The existing screen layouts and shared navigation are preserved. Request results
+now update React state from promise callbacks; starting/retrying requests sets
+loading only from user actions, avoiding redundant effect-driven renders.
+Reviewer detail is keyed by case ID, so selecting another case resets its draft
+through remounting. Date formatting lives in the presentation model, leaving
+the shared JSX file with component-only exports for Fast Refresh.
+
+Local browser acceptance uses unique fictional accounts on the existing guarded
+test database, not a global verification reset. Preparation and cleanup are in
+`backend/scripts/verification-journey.js`; the cleanup checks fixture IDs/email/
+role and verifies that pre-existing account verification statuses are unchanged.
+See the handover for environment setup and verified scenarios. Environments
+without the migration still show unavailable feedback. After local acceptance,
+the user authorized activation and the verification migration was applied to
+Supabase on 18 December 2026. Migration completion, indexes, RLS, browser-role
+access denial and a read-only status-service call were verified. Existing error
+screens should retry/reload. Real identity processing remains disabled.
 
 ## 1. Purpose
 

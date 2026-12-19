@@ -28,6 +28,7 @@ import StudentProposals from "../features/proposals/StudentProposals.jsx";
 import StudentProposalEdit from "../features/proposals/StudentProposalEdit.jsx";
 import OrderSummary from "../features/orders/OrderSummary.jsx";
 import OrdersList from "../features/orders/OrdersList.jsx";
+import NotificationsPage from "../features/communication/NotificationsPage.jsx";
 import FreelancersCatalogue from "../features/freelancers/FreelancersCatalogue.jsx";
 import {
   StudentProfileRoute,
@@ -67,6 +68,9 @@ import TermsPage from "../features/public/TermsPage.jsx";
 import PrivacyPage from "../features/public/PrivacyPage.jsx";
 import LoadingDemoPage from "../features/public/LoadingDemoPage.jsx";
 import ErrorDemoPage from "../features/public/ErrorDemoPage.jsx";
+import VerifyPage from "../features/verification/VerifyPage.jsx";
+import VerifyStatusPage from "../features/verification/VerifyStatusPage.jsx";
+import CommitteeVerificationPage from "../features/verification/CommitteeVerificationPage.jsx";
 import PaymentsPage from "../features/payments/PaymentsPage.jsx";
 import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
 
@@ -115,6 +119,9 @@ const featurePages = {
   "/profile/setup": <ProfileSetupPage />,
   "/SuperAdmin": <SuperAdminDashboard />,
   "/admin": <SuperAdminDashboard />,
+  "/verify/pending": <VerifyStatusPage />,
+  "/verify": <VerifyPage />,
+  "/committee/verification": <CommitteeVerificationPage />,
   "/payments": <PaymentsPage />,
   "/payments/:orderId": <PaymentDetailPage />,
   "/client/dashboard": <ClientDashboard />,
@@ -162,6 +169,7 @@ const featurePages = {
   "/orders/:orderId": <OrderSummary />,
   "/client/orders": <OrdersList role="client" />,
   "/student/orders": <OrdersList role="student" />,
+  "/notifications": <NotificationsPage />,
   "/client/projects/:projectId/edit": <ProjectCreate />,
   "/projects/:projectId": <ProjectDetailsRoute />,
   "/login": <LoginPage />,

@@ -13,6 +13,8 @@ const { createAuthLimits } = require("./features/auth/authLimits");
 const { createPostgresRateLimitStore } = require("./features/auth/rateLimitStore");
 const { trustedProxySetting } = require("./features/auth/trustedProxy");
 const { attachSessionUser } = require("./features/auth/attachSessionUser");
+const { createCommunicationRouter } = require("./modules/communication/routes");
+const { createAssistantRouter } = require("./modules/assistant/routes");
 const routes = require("./routes");
 const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
@@ -35,10 +37,12 @@ function createApp({
   objectStore = createSupabaseObjectStore(),
   googleClientId = process.env.GOOGLE_CLIENT_ID,
   verifyGoogleCredential,
+  aiProvider,
 } = {}) {
   const app = express();
   app.set("trust proxy", trustedProxySetting(trustedProxies));
-  const authLimits = createAuthLimits({ store: rateLimitStore ?? createPostgresRateLimitStore(getPrisma), secret: rateLimitSecret, loginLimit });
+  const sharedRateLimitStore = rateLimitStore ?? createPostgresRateLimitStore(getPrisma);
+  const authLimits = createAuthLimits({ store: sharedRateLimitStore, secret: rateLimitSecret, loginLimit });
 
   app.get("/api/v1/health", (req, res) => {
     res.status(200).json({
@@ -62,6 +66,12 @@ function createApp({
   const moduleApi = express.Router();
   moduleApi.use(attachSessionUser({ getPrisma, secureCookies, allowedOrigins }));
   moduleApi.use(express.json());
+  const lazyCommunicationPrisma = new Proxy({}, { get: (_, key) => {
+    const client = getPrisma(); const value = client[key];
+    return typeof value === "function" ? value.bind(client) : value;
+  } });
+  moduleApi.use(createCommunicationRouter({ prisma: lazyCommunicationPrisma, objectStore, readObject }));
+  moduleApi.use(createAssistantRouter({ prisma: lazyCommunicationPrisma, allowedOrigins, rateLimitStore: sharedRateLimitStore, rateLimitSecret, provider: aiProvider }));
   moduleApi.use(routes);
   moduleApi.use(notFoundHandler);
   moduleApi.use(moduleErrorHandler);
