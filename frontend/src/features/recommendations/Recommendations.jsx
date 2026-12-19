@@ -1,10 +1,9 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
-import { marketplaceData } from "../../data/fixtures/marketplace.js";
-import { mergeProjects, projectStore } from "../projects/projectStore.js";
-import { useServiceData } from "../services/useServiceData.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { loadTaxonomy, matchMarketplace } from "../../api/discoveryApi.js";
 import Button from "../../components/ui/Button.jsx";
 import Select from "../../components/ui/Select.jsx";
 import Checkbox from "../../components/ui/Checkbox.jsx";
@@ -13,10 +12,7 @@ import LoadingState from "../../components/feedback/LoadingState.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
 import EmptyState from "../../components/feedback/EmptyState.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
-import {
-  emptyPreferences,
-  recommendMarketplace,
-} from "./recommendationModel.js";
+import { emptyPreferences } from "./recommendationModel.js";
 import "../services/services-catalogue.css";
 import "./recommendations.css";
 
@@ -31,6 +27,11 @@ export function RecommendationCard({ item }) {
       {item.serviceTitle && (
         <p className="recommendation-card__service">
           {t("Through:")} {item.serviceTitle}
+        </p>
+      )}
+      {item.providerName && (
+        <p className="recommendation-card__service">
+          {t("Offered by:")} {item.providerName}
         </p>
       )}
       <p>{item.description}</p>
@@ -92,7 +93,11 @@ export function RecommendationCard({ item }) {
       </div>
       <p className="recommendation-card__feedback-note" role="status">
         {feedback
-          ? `Marked ${feedback} for this preview only. Feedback is not sent or used to train a model.`
+          ? t(
+              feedback === "helpful"
+                ? "Marked helpful on this page only. Feedback is not sent or used to train a model."
+                : "Marked not relevant on this page only. Feedback is not sent or used to train a model.",
+            )
           : t(
               "Feedback stays in this preview and resets when results change or you leave.",
             )}
@@ -101,33 +106,51 @@ export function RecommendationCard({ item }) {
   );
 }
 
+const noMatches = () => Promise.resolve({ ok: true, data: { items: [], total: 0 } });
+
+/**
+ * Explained suggestions from the server's rule-based matching (GET /matching/*).
+ * Tests and previews pass `taxonomy`, `initialPreferences` and `matches`
+ * ({ items, total }) to skip the requests.
+ */
 export default function Recommendations({
-  data: suppliedData,
-  state = "ready",
-  onRetry,
+  taxonomy: suppliedTaxonomy,
+  matches: suppliedMatches,
+  initialPreferences,
 }) {
   const { t } = useLanguage();
 
-  const serviceData = useServiceData();
-  const changedProjects = useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getSnapshot,
-    projectStore.getSnapshot,
-  );
-  const data = suppliedData ?? {
-    ...serviceData,
-    projects: mergeProjects(marketplaceData.projects, changedProjects),
-  };
-  const [preferences, setPreferences] = useState({
+  const [preferences, setPreferences] = useState(() => ({
     ...emptyPreferences,
-    skillIds: [],
-  });
-  const ready = state === "ready";
+    ...initialPreferences,
+    skillIds: [...(initialPreferences?.skillIds ?? [])],
+  }));
   const hasPreferences = Boolean(
     preferences.categoryId || preferences.skillIds.length,
   );
-  const results = ready ? recommendMarketplace(preferences, data) : [];
   const signature = JSON.stringify(preferences);
+  const labels = useRemoteData(suppliedTaxonomy, loadTaxonomy, "taxonomy");
+  const found = useRemoteData(
+    suppliedMatches,
+    hasPreferences && labels.data
+      ? () => matchMarketplace(preferences, labels.data)
+      : noMatches,
+    `${signature}:${labels.state}`,
+  );
+  const data = labels.data ?? { categories: [], skills: [] };
+  const ready = labels.state === "ready";
+  const state =
+    labels.state === "error" || (hasPreferences && found.state === "error")
+      ? "error"
+      : labels.state === "loading"
+        ? "loading"
+        : "ready";
+  const onRetry = () => {
+    if (labels.state === "error") labels.retry();
+    if (found.state === "error") found.retry();
+  };
+  const matching = hasPreferences && found.state === "loading";
+  const results = ready && found.state === "ready" ? found.data?.items ?? [] : [];
   const reset = () => setPreferences({ ...emptyPreferences, skillIds: [] });
   return (
     <div className="services-catalogue recommendations-page">
@@ -260,16 +283,16 @@ export default function Recommendations({
                 "Simulated matching: category restricts results; at least one selected skill must overlap. More shared selected skills appear first, then names alphabetically. A provider is matched through one published service. Prices do not affect ranking. This is not a quality rating or a prediction of success.",
               )}
             </p>
-            {ready && hasPreferences && (
+            {ready && hasPreferences && found.state === "ready" && (
               <p className="recommendations-count" role="status">
                 {results.length}{" "}
                 {results.length === 1 ? t("suggestion") : t("suggestions")}{" "}
                 {t("based on your choices")}
               </p>
             )}
-            {state === "loading" ? (
+            {state === "loading" || matching ? (
               <LoadingState message={t("Loading simulated suggestions…")} />
-            ) : !ready ? (
+            ) : state === "error" ? (
               <ErrorState
                 title={t("Suggestions are unavailable")}
                 description={t(

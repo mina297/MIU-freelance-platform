@@ -264,7 +264,8 @@ test("service flow connects drafts, provider discovery, recommendations, package
     assert.doesNotMatch(render("/freelancers"), /Integration Provider/);
     assert.equal(serviceStore.transition(id, provider, "publish").ok, true);
     assert.match(catalogue(), /Integration service offer/);
-    assert.match(render("/freelancers"), /Integration Provider/);
+    // The freelancer directory loads from the API now (see features/freelancers tests).
+    assert.match(render("/freelancers"), /Loading student service providers/);
     assert.ok(
       recommendMarketplace(
         { kind: "freelancers", skillIds: ["react"] },
