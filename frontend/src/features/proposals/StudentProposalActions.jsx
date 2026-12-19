@@ -3,40 +3,43 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button.jsx";
 import Modal from "../../components/ui/Modal.jsx";
-import { proposalStore } from "./proposalStore.js";
+import { projectFailure, withdrawProposal } from "../../api/projectsApi.js";
+
+const CHANGE_RULE =
+  "Only submitted or shortlisted offers on an open project without commitments can be changed.";
 
 export default function StudentProposalActions({
   proposal,
   projectTitle,
-  session,
+  projectOpen,
   onWithdraw,
 }) {
   const { t } = useLanguage();
 
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const keepButton = useRef(null);
-  const editError = proposalStore.studentActionError(
-    proposal.id,
-    session,
-    "edit",
-  );
-  const withdrawError = proposalStore.studentActionError(
-    proposal.id,
-    session,
-    "withdraw",
-  );
+  // The server rechecks; this only decides which buttons to offer.
+  const changeable =
+    projectOpen && ["submitted", "shortlisted"].includes(proposal.status);
+  const editError = changeable ? null : CHANGE_RULE;
+  const withdrawError = editError;
   function dismiss() {
+    if (busy) return;
     setOpen(false);
     setError("");
   }
-  function confirm() {
-    const result = proposalStore.withdraw(proposal.id, session);
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    const result = await withdrawProposal(proposal.id);
+    setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(projectFailure(result));
       return;
     }
-    dismiss();
+    setOpen(false);
     onWithdraw();
   }
   return (
@@ -55,7 +58,7 @@ export default function StudentProposalActions({
       </div>
       {(withdrawError || editError) && (
         <p className="project-create__action-help">
-          {withdrawError ?? editError}
+          {t(withdrawError ?? editError)}
         </p>
       )}
       <Modal
@@ -64,7 +67,7 @@ export default function StudentProposalActions({
         initialFocusRef={keepButton}
         title={t("Withdraw this proposal?")}
         description={t(
-          "The client will see it as withdrawn. Resubmission and undo are not supported in this demo.",
+          "The client will see it as withdrawn. A withdrawn proposal cannot be sent again for this project.",
         )}
         className="project-create__dialog"
         actions={
@@ -72,18 +75,13 @@ export default function StudentProposalActions({
             <Button ref={keepButton} variant="outline" onClick={dismiss}>
               {t("Keep proposal unchanged")}
             </Button>
-            <Button variant="destructive" onClick={confirm}>
+            <Button variant="destructive" onClick={confirm} disabled={busy}>
               {t("Confirm withdrawal")}
             </Button>
           </>
         }
       >
         <p className="font-semibold">{projectTitle}</p>
-        <p className="mt-3 text-sm">
-          {t(
-            "Simulation only. No notification is sent. Your record remains visible and resets to fixture state on refresh.",
-          )}
-        </p>
         {error && (
           <p role="alert" className="project-create__alert mt-4">
             {t(error)}

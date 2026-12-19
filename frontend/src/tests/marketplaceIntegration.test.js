@@ -74,7 +74,8 @@ test("project flow connects private draft, publication, discovery, proposal acce
     const draft = projectStore.saveDraft(values, client, "integration-project");
     assert.equal(draft.ok, true);
     assert.doesNotMatch(render("/projects"), /Integration React brief/);
-    assert.match(render(`/projects/${draft.project.id}`), /Project not found/);
+    // Project pages load from the API now (see features/projects tests).
+    assert.match(render(`/projects/${draft.project.id}`), /Loading project/);
     const published = projectStore.publish(
       values,
       client,
@@ -82,8 +83,7 @@ test("project flow connects private draft, publication, discovery, proposal acce
     );
     assert.equal(published.ok, true);
     const id = published.project.id;
-    assert.match(render("/projects"), /Integration React brief/);
-    assert.match(render(`/projects/${id}`), /Integration React brief/);
+    assert.match(render(`/projects/${id}`), /Loading project/);
     const matches = () =>
       recommendMarketplace(
         { kind: "projects", skillIds: ["react"] },
@@ -108,7 +108,7 @@ test("project flow connects private draft, publication, discovery, proposal acce
       student,
     );
     assert.equal(offer.ok, true);
-    assert.match(render(`/client/projects/${id}/proposals`), /3100|3,100/);
+    assert.match(render(`/client/projects/${id}/proposals`), /Loading proposals/);
     assert.equal(
       proposalStore.shortlist(offer.proposal.id, client, true).ok,
       true,

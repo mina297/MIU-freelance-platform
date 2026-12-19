@@ -1,7 +1,7 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
-import { proposalLabel, studentName } from "./clientProposalModel.js";
+import { proposalLabel, proposalStudentName } from "./clientProposalModel.js";
 import { Link } from "react-router-dom";
 
 export default function ProposalComparison({ proposals }) {
@@ -32,7 +32,7 @@ export default function ProposalComparison({ proposals }) {
             {proposals.map((proposal) => (
               <th key={proposal.id} scope="col">
                 <Link to={`/students/${proposal.studentId}`}>
-                  {studentName(proposal.studentId)}
+                  {proposalStudentName(proposal)}
                 </Link>
               </th>
             ))}
@@ -41,7 +41,7 @@ export default function ProposalComparison({ proposals }) {
         <tbody>
           {[
             ["Price", (proposal) => formatEGP(proposal.priceEGP, locale)],
-            ["Delivery time", (proposal) => `${proposal.deliveryDays} days`],
+            ["Delivery time", (proposal) => `${proposal.deliveryDays} ${t("days")}`],
             ["Status", (proposal) => proposalLabel(proposal.status)],
             [
               "Submitted",

@@ -7,6 +7,7 @@ import { createServer } from "vite";
 
 let vite;
 let ProjectDetails;
+let marketplaceProjects;
 
 before(async () => {
   vite = await createServer({
@@ -18,6 +19,9 @@ before(async () => {
   ({ default: ProjectDetails } = await vite.ssrLoadModule(
     "/src/features/projects/ProjectDetails.jsx",
   ));
+  ({ projects: marketplaceProjects } = await vite.ssrLoadModule(
+    "/src/data/fixtures/marketplace.js",
+  ));
 });
 
 after(async () => {
@@ -25,12 +29,21 @@ after(async () => {
 });
 
 function renderProject(projectId) {
+  const project = marketplaceProjects.find((item) => item.id === projectId) ?? null;
   return renderToStaticMarkup(
-    createElement(ProjectDetails, { projectId, onBack: () => {} }),
+    createElement(ProjectDetails, { projectId, project, onBack: () => {} }),
   );
 }
 
-test("open project shows a distinct scope, deliverables, EGP budget, and preview notice", () => {
+test("without supplied data the page loads the project from the API", () => {
+  const html = renderToStaticMarkup(
+    createElement(ProjectDetails, { projectId: "project_001", onBack: () => {} }),
+  );
+  assert.match(html, /Loading project/);
+  assert.doesNotMatch(html, /Build a responsive event website/);
+});
+
+test("open project shows a distinct scope, deliverables, EGP budget, and proposal notice", () => {
   const html = renderProject("project_001");
 
   assert.match(html, /Build a responsive event website/);
@@ -41,8 +54,7 @@ test("open project shows a distinct scope, deliverables, EGP budget, and preview
   assert.match(html, /6,000/);
   assert.match(html, /EGP/);
   assert.match(html, /Open for proposals/);
-  assert.match(html, /Verified students can prepare a proposal/);
-  assert.match(html, /Notifications are not sent/);
+  assert.match(html, /Students can send one proposal for this project/);
 });
 
 test("selected project clearly says it is unavailable for proposals", () => {
