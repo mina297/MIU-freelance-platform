@@ -1,6 +1,7 @@
 const { AppError } = require("../../shared/errors");
 const { publicName } = require("../../shared/names");
 const { UUID, parseReviewInput, parseListQuery } = require("./reviews.validation");
+const { canReviewOrder } = require("../../shared/reviewEligibility");
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Review not found.");
 
@@ -29,6 +30,10 @@ function createReviewsService({ prisma, orders, users }) {
       const order = await orders.getOrderForParticipant(user, orderId);
       if (order.clientId !== user.id) throw new AppError(403, "FORBIDDEN", "Only the client of this order can review it.");
       if (order.status !== "COMPLETED") throw new AppError(409, "ORDER_NOT_COMPLETED", "An order can only be reviewed after it is completed.");
+      const escrow = await prisma.escrowRecord.findUnique({ where: { orderId: order.id } });
+      if (!canReviewOrder(order, escrow)) {
+        throw new AppError(409, "ORDER_NOT_PAID", "Pay the remaining balance before reviewing this order.");
+      }
       try {
         const review = await prisma.review.create({
           data: { orderId: order.id, clientId: order.clientId, studentId: order.studentId, ...input },
