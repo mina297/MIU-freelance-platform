@@ -8,6 +8,17 @@ tags: [MIU, AI, matching, chatbot]
 
 # AI Features
 
+## Phase 2 Grok integration — current
+
+The user selected Grok for the existing chatbot and message translation.
+Server-only Responses integration, sharing consent, recoverable failures,
+bounded context and shared request budgets are implemented. Actual inference
+is disabled without a configured user key/model; canned FAQs remain available.
+Translation rechecks order ownership and preserves original messages. No tools,
+private account context or automated account/verification/payment actions are
+available. See [Grok setup](../05-DEVELOPMENT/GROK_SETUP.md) and
+[executed validation](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 ## 1. Purpose
 
 Describe planned AI-assisted platform capabilities and related human oversight.

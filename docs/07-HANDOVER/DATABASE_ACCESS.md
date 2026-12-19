@@ -7,6 +7,19 @@ tags: [MIU, database, supabase, backend]
 
 # Shared Database Access (Supabase)
 
+### Member 1 provider/policy follow-up
+
+`20261219100000_notification_delivery_verification_policy` and
+`20261219101000_verification_attempt_retention` were applied using guarded
+`prisma migrate deploy` after local tests/browser checks. Checksums and the two
+remote-only M3 finance migrations were preserved; no reset/seed was used.
+Postchecks confirmed MIU_ID, both retention columns, email-queue RLS and no
+direct browser grants. Initial connections exceeded the runtime five-second
+budget; deployment used a dedicated 20-second connection budget. DIRECT_URL
+must use verify-full and the same trusted Supabase CA as DATABASE_URL, rather
+than a missing/disabled certificate check. See
+[provider/policy handover](MEMBER1_PROVIDERS_AND_POLICY.md).
+
 The backend uses one shared hosted PostgreSQL database (Supabase) through Prisma 7.
 
 > **The database password is NOT stored in this repository.** Get it privately from

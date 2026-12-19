@@ -12,12 +12,15 @@ const { hashPassword } = require("../../src/features/auth/passwords");
 const { createMessagesService } = require("../../src/modules/communication/messages");
 const actors = {}, cookies = {}, orderIds = [randomUUID(), randomUUID()];
 const objects = new Map();
+const aiRequests = [];
 let server, base, upload, firstMessage;
 const textBytes = Buffer.from("Fictional order attachment. No personal information.", "utf8");
 const store = { write: async (key, body) => objects.set(key, Buffer.from(body)), remove: async key => objects.delete(key) };
 async function start() {
   const app = createDatabaseTestApp(prisma, { getPrisma: () => prisma, secureCookies: false, allowedOrigins: ["http://communication.test"], objectStore: store,
-    readObject: async key => objects.get(key), googleClientId: "" });
+    readObject: async key => objects.get(key), googleClientId: "", aiProvider: { configured: true, generate: async (instructions,input) => {
+      aiRequests.push({instructions,input});return {text:"Fictional translated text",provider:"grok",automated:true};
+    } } });
   server = app.listen(0, "127.0.0.1"); await once(server, "listening"); base = `http://127.0.0.1:${server.address().port}/api/v1`;
 }
 async function call(actor, method, route, body, extra = {}) {
@@ -166,6 +169,55 @@ test("communication tables enforce row security with no direct browser policies"
     WHERE n.nspname = 'public' AND c.relname IN ('OrderMessage', 'OrderAttachment', 'OrderMessageRead', 'Notification')`;
   assert.equal(rows.length, 4);
   for (const row of rows) { assert.equal(row.relrowsecurity, true); assert.equal(row.policies, 0); }
+});
+
+test("message translation uses server text, needs consent and refuses outsiders without calling AI", async () => {
+  const route=`/orders/${orderIds[0]}/messages/${firstMessage.id}/translation`;
+  const body={targetLanguage:"ar",consentAccepted:true};
+  assert.equal((await call(null,"POST",route,body)).status,401);
+  assert.equal((await call("outsider","POST",route,body)).status,404);
+  assert.equal(aiRequests.length,0);
+  assert.equal((await call("student","POST",route,{...body,consentAccepted:false})).status,422);
+  assert.equal((await call("student","POST",route,{...body,text:"spoofed"})).status,422);
+  const translated=await call("student","POST",route,body);assert.equal(translated.status,200);
+  assert.equal(translated.json().data.provider,"grok");
+  assert.equal(aiRequests.at(-1).input[0].content,firstMessage.text);
+  assert.equal((await prisma.orderMessage.findUnique({where:{id:firstMessage.id}})).body,firstMessage.text);
+});
+
+test("email queue is transactional, respects channel preferences and retries a frozen payload; reminders deduplicate", async () => {
+  const {emitNotification}=require("../../src/modules/communication/notifications");
+  const {createDeliveryWorker}=require("../../src/modules/communication/deliveryWorker");
+  const previous=process.env.NOTIFICATION_EMAIL_ENABLED;process.env.NOTIFICATION_EMAIL_ENABLED="true";
+  const previousKey=process.env.RESEND_API_KEY,previousFrom=process.env.MAIL_FROM;
+  process.env.RESEND_API_KEY="fictional-test-key";process.env.MAIL_FROM="test@example.test";
+  try {
+    await call("student","PATCH","/notifications/preferences",{"In-app notifications":false,"Email notifications":true});
+    const event={userId:actors.student.id,kind:"MESSAGE_RECEIVED",eventKey:`test-email:${randomUUID()}`,orderId:orderIds[1]};
+    await assert.rejects(prisma.$transaction(async tx=>{await emitNotification(tx,event);throw new Error("EXPECTED_ROLLBACK");}),/EXPECTED_ROLLBACK/);
+    assert.equal(await prisma.notificationEmail.count({where:{userId:event.userId,eventKey:event.eventKey}}),0);
+    await prisma.$transaction(async tx=>{await emitNotification(tx,event);await emitNotification(tx,event);});
+    assert.equal(await prisma.notification.count({where:{userId:event.userId,eventKey:event.eventKey}}),0,"email does not require enabling in-app alerts");
+    assert.equal(await prisma.notificationEmail.count({where:{userId:event.userId,eventKey:event.eventKey}}),1);
+    let clock=new Date(),requests=[];
+    const mailer={payload:(job,email)=>({to:[email],text:"Fictional update"}),send:async job=>{requests.push({id:job.id,payload:structuredClone(job.payload)});if(requests.length===1)throw new Error("EXPECTED_RETRY");return "fictional-provider-id";}};
+    const worker=createDeliveryWorker({prisma,userId:actors.student.id,mailer,now:()=>clock,emailEnabled:()=>true,remindersEnabled:()=>true});
+    await worker.dispatch();
+    let job=await prisma.notificationEmail.findUnique({where:{userId_eventKey:{userId:event.userId,eventKey:event.eventKey}}});
+    assert.equal(job.status,"PENDING");assert.ok(job.payload);
+    clock=new Date(clock.getTime()+61000);await worker.dispatch();
+    job=await prisma.notificationEmail.findUnique({where:{id:job.id}});assert.equal(job.status,"SENT");
+    assert.equal(requests[0].id,requests[1].id);assert.deepEqual(requests[0].payload,requests[1].payload);
+    await prisma.orderMessage.updateMany({where:{orderId:orderIds[1]},data:{createdAt:new Date(clock.getTime()-25*3600000)}});
+    await worker.reminders();await worker.reminders();
+    assert.equal(await prisma.notificationEmail.count({where:{userId:actors.student.id,kind:"MESSAGE_REMINDER"}}),1);
+    await call("student","PATCH","/notifications/preferences",{"Email notifications":false});
+    await worker.dispatch();
+    assert.equal((await prisma.notificationEmail.findFirst({where:{userId:actors.student.id,kind:"MESSAGE_REMINDER"}})).status,"CANCELLED");
+    await call("student","PATCH","/notifications/preferences",{"In-app notifications":true,"Email notifications":true});
+  } finally {
+    for(const [key,value] of [["NOTIFICATION_EMAIL_ENABLED",previous],["RESEND_API_KEY",previousKey],["MAIL_FROM",previousFrom]]){if(value===undefined)delete process.env[key];else process.env[key]=value;}
+  }
 });
 
 test("messages and private file metadata survive a new backend/client; suspended users lose access", async () => {

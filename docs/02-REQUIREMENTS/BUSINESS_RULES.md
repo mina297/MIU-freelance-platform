@@ -8,6 +8,19 @@ tags: [MIU, business-rules]
 
 # MIU Freelance Platform — Business Rules
 
+## Approved Member 1 follow-up decisions
+
+Current explicit team direction permits MIU-connected and external clients.
+Self-declared affiliation selects MIU_ID/GOVERNMENT_ID in the simulated review
+workflow, without proving affiliation or bypassing review. Students continue
+with MIU_STUDENT_ID. Three submission attempts total are allowed; a request
+for another submission on attempt three escalates to senior human review.
+A final APPROVED/REJECTED decision starts a 30-day retention period for all
+attempt evidence; deletion preserves necessary decision/audit history.
+These decisions resolve the corresponding previously open workflow choices,
+without authorizing real biometric processing. See
+[implementation and remaining boundaries](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 ## Purpose
 
 This document records the operational rules that govern the marketplace.

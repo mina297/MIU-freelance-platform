@@ -57,12 +57,13 @@ export function createVerificationApi({ fetchImpl, timeoutMs = 15000 } = {}) {
   return {
     // Applicant
     me: (options) => request("/verification/me", options),
-    submit: ({ documentType }, options) =>
+    submit: ({ documentType, clientAffiliation }, options) =>
       request("/verification/cases", {
         ...options,
         method: "POST",
         body: {
           documentType,
+          ...(clientAffiliation ? { clientAffiliation } : {}),
           consentAccepted: true,
           capture: { faceAndDocumentInFrame: true },
         },
