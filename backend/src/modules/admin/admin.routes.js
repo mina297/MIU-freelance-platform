@@ -9,6 +9,8 @@ function createAdminRouter(service) {
   router.get("/admin/committee-accounts", ...admin, async (req, res) => res.status(200).json(await service.listCommitteeAccounts(req.query)));
   router.post("/admin/committee-accounts", ...admin, async (req, res) => res.status(201).json({ data: await service.createCommitteeAccount(req.user, req.body) }));
   router.patch("/admin/committee-accounts/:id", ...admin, async (req, res) => res.status(200).json({ data: await service.updateCommitteeAccount(req.user, req.params.id, req.body) }));
+  router.get("/admin/users", ...admin, async (req, res) => res.status(200).json(await service.listUsers(req.query)));
+  router.patch("/admin/users/:id/status", ...admin, async (req, res) => res.status(200).json({ data: await service.setUserStatus(req.user, req.params.id, req.body) }));
   router.get("/admin/audit-events", ...admin, async (req, res) => res.status(200).json(await service.searchAuditEvents(req.query)));
 
   return router;
