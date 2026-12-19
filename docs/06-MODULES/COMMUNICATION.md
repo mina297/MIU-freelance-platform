@@ -2,7 +2,7 @@
 
 Current provider follow-up supersedes the earlier email/AI limitations below:
 durable Resend notification mail, independent channel preferences and daily
-unread-message reminders are implemented behind deployment flags. Grok chatbot
+unread-message reminders are implemented behind deployment flags. Groq chatbot
 and participant translation are connected through the backend, awaiting a
 user-supplied key/model for live use. See
 [current handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).

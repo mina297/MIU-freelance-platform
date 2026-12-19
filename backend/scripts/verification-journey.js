@@ -162,7 +162,7 @@ async function serve(run) {
   } : null;
   app.use(createApp({ getPrisma: () => prisma, secureCookies: false, allowedOrigins: [BASE],
     rateLimitSecret: run.rateLimitSecret, readObject: objectStore ? key => fs.readFile(objectPath(key)) : null, objectStore, googleClientId: "",
-    ...(process.env.NODE_ENV === "test" && process.env.VERIFICATION_JOURNEY_AI_FIXTURE === "true" ? { aiProvider: { configured: true, generate: async () => ({text:"Fictional test response. No external AI request was made.",provider:"grok",automated:true}) } } : {}),
+    ...(process.env.NODE_ENV === "test" && process.env.VERIFICATION_JOURNEY_AI_FIXTURE === "true" ? { aiProvider: { configured: true, generate: async () => ({text:"Fictional test response. No external AI request was made.",provider:"groq",automated:true}) } } : {}),
   }));
   const dist = path.resolve(__dirname, "../../frontend/dist");
   app.use(express.static(dist));
