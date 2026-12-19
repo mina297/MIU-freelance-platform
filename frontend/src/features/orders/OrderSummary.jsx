@@ -164,7 +164,7 @@ export default function OrderSummary({ serverOrder = null }) {
           <div className="project-create__success-links">
             {session.user.role === "client" &&
               (order.status === "awaiting_payment" || order.initialPayment) && (
-                <Link to={`/checkout/${order.id}`}>
+                <Link to={`/payments/${order.id}`}>
                   {order.remote ? t("Open checkout") : order.initialPayment
                     ? t("View payment confirmation")
                     : t("Review & fund initial 50%")}
