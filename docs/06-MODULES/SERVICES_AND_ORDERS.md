@@ -34,7 +34,10 @@ These screens now call the backend through `frontend/src/api/servicesApi.js` (bu
 
 `useRemoteServiceData` gives each page loading, error (with retry) and ready states. A missing or unpublished listing shows the "unavailable" page, not an error. The Phase 1 `serviceStore` stays only for tests and for screens that are not connected yet.
 
-Not connected yet (still Phase 1 demonstration data): the order screens (`/orders/:orderId`, `/client/orders`, `/student/orders`, delivery workspace), the freelancer directory page, projects and proposals. The service-form category and skill lists still come from the frontend fixtures; their IDs match `backend/prisma/taxonomy.js`.
+| `/client/orders`, `/student/orders` | `GET /orders` (every page); search, status, source and sort run in the browser |
+| `/orders/:orderId` | `GET /orders/:id`, `GET …/deliveries`, `GET …/review`; actions: the student submits deliveries, the client requests changes, accepts the delivery (`/complete`) and reviews once. Below them, the communication workspace (`features/communication/RemoteOrderCollaboration.jsx`) shows requirement notes (the client adds them), private messages with attachments, delivery history and progress. Payment links go to `/payments/:orderId` (sandbox). Built in `frontend/src/api/ordersApi.js`, `orderApiModel.js` and `OrderWork.jsx` |
+
+Not connected yet (still Phase 1 demonstration data): `/reviews/new`. The freelancer directory is connected; see [Freelancer Discovery](FREELANCER_DISCOVERY.md). Projects and proposals are connected; see [Projects and Proposals](PROJECTS_AND_PROPOSALS.md). The Phase 1 order workspace (mock notes, messages and sample attachments) was removed from the order page; the communication workspace replaces it. The order routes go straight to `OrderSummary` and `OrdersList`, which load from the API themselves (the earlier `communication/OrderEntry.jsx` wrappers are no longer needed). The Phase 1 stores stay for the older integration tests.
 
 Client verification before ordering is a pending team decision: the backend lets any active client order, and the order page follows the backend (the Phase 1 page required approved verification).
 
