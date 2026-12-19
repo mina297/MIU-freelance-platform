@@ -14,7 +14,7 @@ const notAllowed = (message) => new AppError(403, "FORBIDDEN", message);
 // Work inside an order after it exists: client notes, deliveries, revision requests and
 // acceptance (M2). Order status is only written through the orders service, in the same
 // transaction as the delivery rows, so a status can never disagree with its history.
-function createDeliveriesService({ prisma, orders, onAccepted }) {
+function createDeliveriesService({ prisma, orders, notifications = null, onAccepted }) {
   const serializeNote = (n) => ({ id: n.id, orderId: n.orderId, note: n.body, createdAt: n.createdAt });
   const serializeDelivery = (d, revision) => ({
     id: d.id, orderId: d.orderId, number: d.number, message: d.message, createdAt: d.createdAt,
@@ -59,12 +59,15 @@ function createDeliveriesService({ prisma, orders, onAccepted }) {
           ? "Work can only be delivered after the order is paid."
           : `A ${order.status.toLowerCase().replace("_", " ")} order cannot receive a delivery.`);
       }
+      const notify = notifications ? await notifications.prepare(prisma) : async () => null;
       try {
         const delivery = await prisma.$transaction(async (tx) => {
           // The guard and the insert commit together; a double click loses the guard.
           if ((await orders.transition(tx, { orderId, from: DELIVERABLE, to: "DELIVERED", studentId: user.id })) !== 1) throw new LostRace();
           const last = await tx.delivery.findFirst({ where: { orderId }, orderBy: { number: "desc" } });
-          return tx.delivery.create({ data: { orderId, number: (last ? last.number : 0) + 1, message } });
+          const created = await tx.delivery.create({ data: { orderId, number: (last ? last.number : 0) + 1, message } });
+          await notify(tx, { userId: order.clientId, kind: "ORDER_UPDATED", eventKey: `delivery:${created.id}`, orderId });
+          return created;
         });
         return { delivery: serializeDelivery(delivery), order: await current(user, orderId) };
       } catch (error) {
@@ -78,12 +81,15 @@ function createDeliveriesService({ prisma, orders, onAccepted }) {
       const reason = parseRevisionReason(body);
       const order = await load(user, orderId, "client");
       if (order.status !== "DELIVERED") throw new AppError(409, "INVALID_STATE", "Changes can only be requested after a delivery.");
+      const notify = notifications ? await notifications.prepare(prisma) : async () => null;
       try {
         const revision = await prisma.$transaction(async (tx) => {
           if ((await orders.transition(tx, { orderId, from: ["DELIVERED"], to: "REVISION_REQUESTED", clientId: user.id })) !== 1) throw new LostRace();
           const latest = await tx.delivery.findFirst({ where: { orderId }, orderBy: { number: "desc" } });
           if (!latest) throw new LostRace();
-          return tx.revisionRequest.create({ data: { orderId, deliveryId: latest.id, reason } });
+          const created = await tx.revisionRequest.create({ data: { orderId, deliveryId: latest.id, reason } });
+          await notify(tx, { userId: order.studentId, kind: "ORDER_UPDATED", eventKey: `revision:${created.id}`, orderId });
+          return created;
         });
         return { revisionRequest: { id: revision.id, deliveryId: revision.deliveryId, reason: revision.reason, createdAt: revision.createdAt }, order: await current(user, orderId) };
       } catch (error) {
@@ -103,7 +109,13 @@ function createDeliveriesService({ prisma, orders, onAccepted }) {
         return { order: orders.serializeOrder(order), changed: false };
       }
       if (order.status !== "DELIVERED") throw new AppError(409, "INVALID_STATE", "Only a delivered order can be accepted.");
-      if ((await orders.transition(prisma, { orderId, from: ["DELIVERED"], to: "COMPLETED", clientId: user.id })) !== 1) {
+      const notify = notifications ? await notifications.prepare(prisma) : async () => null;
+      const complete = async db => {
+        const changed = await orders.transition(db, { orderId, from: ["DELIVERED"], to: "COMPLETED", clientId: user.id });
+        if (changed === 1) await notify(db, { userId: order.studentId, kind: "ORDER_UPDATED", eventKey: `order:${orderId}:completed`, orderId });
+        return changed;
+      };
+      if ((notifications ? await prisma.$transaction(complete) : await complete(prisma)) !== 1) {
         const latest = await orders.getOrderForParticipant(user, orderId);
         if (latest.status === "COMPLETED") {
           await onAccepted?.(orderId, user.id);
