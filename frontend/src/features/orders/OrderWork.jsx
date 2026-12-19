@@ -5,7 +5,6 @@ import Textarea from "../../components/ui/Textarea.jsx";
 import Select from "../../components/ui/Select.jsx";
 import { orderActions } from "./orderApiModel.js";
 import {
-  addRequirement,
   completeOrder,
   requestRevision,
   submitDelivery,
@@ -106,7 +105,8 @@ function ReviewForm({ orderId, onDone }) {
   );
 }
 
-/** Requirement notes, deliveries, revisions, completion and the review for one order. */
+/** Deliveries, revisions, completion and the review for one order. Requirement notes
+ * and messages are in the communication workspace below it on the order page. */
 export default function OrderWork({ order, role, work, onChanged }) {
   const { t, locale } = useLanguage();
   const can = orderActions(order, role);
@@ -128,31 +128,6 @@ export default function OrderWork({ order, role, work, onChanged }) {
   const latest = work.deliveries.at(-1);
   return (
     <div className="order-work">
-      <section className="project-create__panel service-order__panel" aria-labelledby="order-notes">
-        <h2 id="order-notes">{t("Requirements and notes")}</h2>
-        <p>{t("The client adds requirement notes here; both of you can read them.")}</p>
-        {work.requirements.length ? (
-          <ol className="order-work__list">
-            {work.requirements.map((note) => (
-              <li key={note.id}>
-                <p>{note.note}</p>
-                <small>{when(note.createdAt, locale)}</small>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>{t("No requirement notes yet.")}</p>
-        )}
-        {can.addNote && (
-          <TextAction
-            label={t("Add a requirement note")}
-            button={t("Add note")}
-            maxLength={2000}
-            onSend={(note) => after(addRequirement(order.id, note))}
-          />
-        )}
-      </section>
-
       <section className="project-create__panel service-order__panel" aria-labelledby="order-deliveries">
         <h2 id="order-deliveries">{t("Deliveries")}</h2>
         {order.status === "awaiting_payment" && (

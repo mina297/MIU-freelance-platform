@@ -56,9 +56,7 @@ export function filterApiOrders(orders, role, filters) {
 /** What each side can do next, from the order status alone (the server rechecks). */
 export function orderActions(order, role) {
   const client = role === "client";
-  const open = !["completed", "cancelled"].includes(order.status);
   return {
-    addNote: client && open,
     deliver: !client && ["in_progress", "revision_requested"].includes(order.status),
     requestRevision: client && order.status === "delivered",
     complete: client && order.status === "delivered",

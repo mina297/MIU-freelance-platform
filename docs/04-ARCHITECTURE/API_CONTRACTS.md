@@ -8,6 +8,23 @@ tags: [MIU, API, backend]
 
 # MIU Freelance Platform — API Contracts
 
+### Current Member 1 provider/policy additions
+
+`GET /api/v1/assistant/config` is public and returns available/provider (no
+secrets). `POST /api/v1/assistant/chat` accepts only message (1–500 chars),
+history (up to eight user/assistant text entries), locale en/ar and
+consentAccepted:true. It provides public guidance only. Origin and shared
+IP/account/global budgets apply; no key/model yields safe 503.
+`POST /api/v1/orders/:id/messages/:messageId/translation` accepts only
+targetLanguage en/ar and consentAccepted:true; it authenticates an active
+participant and loads the original server-side. Success is `{data:{text,
+provider:"groq",automated:true,...}}`; no original is replaced or response ID
+exposed. Verification submissions accept optional clientAffiliation MIU/EXTERNAL
+matching MIU_ID/GOVERNMENT_ID. Third-attempt resubmission decisions return the
+effective ESCALATED status. Notification preference capability flags reflect
+configured email/reminder availability. See
+[handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 ## Status
 
 Current auth restriction contract (18 December) is in
@@ -248,7 +265,23 @@ GET    /api/v1/verification/me
 GET    /api/v1/committee/verification/cases
 GET    /api/v1/committee/verification/cases/:id
 POST   /api/v1/committee/verification/cases/:id/decision
+GET    /api/v1/admin/verification/cases/:id
+POST   /api/v1/admin/verification/cases/:id/decision
 ```
+
+Implemented in the backend (simulated evidence only; see
+[Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md)). Responses use
+`{ data, simulated: true }`.
+
+- `POST /verification/cases` (Student, Client): `{documentType, consentAccepted: true, capture: {faceAndDocumentInFrame}}`. A student must send `MIU_STUDENT_ID`, a client `GOVERNMENT_ID`; unknown fields are rejected. `201` creates attempt N; `200` with `created: false` returns the case already active; `409 ALREADY_VERIFIED` or `RESUBMISSION_NOT_REQUESTED`; `422 DOCUMENT_TYPE_NOT_ALLOWED` or `CAPTURE_INCOMPLETE`.
+- `GET /verification/me`: `{status, accountVerificationStatus, requiredDocumentType, canSubmit, decisionReason, attempts[], affiliation}`. Status is `NOT_SUBMITTED` before the first attempt.
+- `GET /committee/verification/cases[?status&page&pageSize]`: the caller's assigned cases only. `GET …/:id`: applicant name and role, document type, attempt history, simulated evidence; each view is audited.
+- `POST …/:id/decision`: `{outcome: APPROVED | REJECTED | RESUBMISSION_REQUESTED | ESCALATED, reason}`. The reason of a rejection or resubmission request is shown to the applicant.
+- `POST /admin/verification/cases/:id/decision` (Super Admin, escalated cases only): the same outcomes except `ESCALATED`. `POST /admin/cases/:id/decision` refuses verification cases.
+- Other committees' reviewers, unassigned reviewers and applicants receive `403` or `404`; suspended accounts `403`.
+- `GET /verification/me` and the reviewer detail include `documentPath: {requiredDocumentType, provisional, note}`. For clients `provisional` is `true`: a temporary path until the MIU-connected/external method is approved (OD-18).
+- Where the migration is not applied every verification route answers `503 FEATURE_UNAVAILABLE`; a provider that is not configured answers `503 PROVIDER_UNAVAILABLE`.
+- Provider seam: [Member 1 verification](../07-HANDOVER/MEMBER1_BACKEND_VERIFICATION.md#provider-interface-mock-now-external-later).
 
 Biometric uploads require a later provider-specific privacy and security design.
 
@@ -301,11 +334,25 @@ These routes are proposals only. Actual payment endpoints, webhook handling, and
 
 ```text
 GET    /api/v1/admin/dashboard
+GET    /api/v1/admin/users
+PATCH  /api/v1/admin/users/:id/status
 GET    /api/v1/admin/committee-accounts
 POST   /api/v1/admin/committee-accounts
 PATCH  /api/v1/admin/committee-accounts/:id
 GET    /api/v1/admin/audit-events
 ```
+
+`GET /admin/users` (Super Admin only, read-only) lists every account: `id`, `name`, `email`,
+`role`, `accountStatus`, `verificationStatus`, `createdAt`. Query: `search` (name or email, up to
+100 characters), `role`, `status`, `page`, `pageSize` (1 to 100, default 20). Credentials, sessions
+and identity documents are never returned. 
+`PATCH /admin/users/:id/status` takes `{ status, reason }` where status is `ACTIVE`, `SUSPENDED` or
+`BANNED` and the reason (up to 500 characters) is required. Suspension takes effect on the next
+request. Rules: a Super Admin account and the caller's own account cannot be changed (409); a
+`BANNED` account is final and a `DEACTIVATED` one is the user's own choice, so neither can be changed
+(409); repeating the current status changes nothing. The change and its audit event (`user.suspended`,
+`user.reactivated`, `user.banned`) commit together. Verification status is not changed here: it
+belongs to the Verification Committee workflow, which is not built yet.
 
 ### Committee Cases — Implemented (sandbox)
 
@@ -405,6 +452,15 @@ Frontend mock data does not imply these APIs are running.
 Do not generate backend services from this document unless explicitly assigned and authorized.
 
 ## Related Documents
+
+### Phase 2 Task 6 implemented communication APIs
+
+Participant messages/private attachments/read cursors and owner-only
+notifications/unread/preferences are implemented under `/api/v1`. See the
+[Task 6 contract](../07-HANDOVER/MEMBER1_BACKEND_TASK6.md#api-contract)
+for methods, raw-upload headers, idempotency, pagination and errors. These do
+not grant committee/admin conversation access or amend frozen order terms.
+Email/reminders and external AI/translation remain unavailable.
 
 ### Phase 2 Task 5 profile additions — 18 December 2026
 

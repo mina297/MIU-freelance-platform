@@ -6,7 +6,7 @@ const { assertTestDatabase } = require("../../scripts/test-database-env");
 assert.equal(process.env.NODE_ENV, "test");
 assertTestDatabase(process.env.DATABASE_URL);
 const prisma = require("../../src/config/prisma");
-const { createDatabaseTestApp } = require("../helpers/testApp");
+const { createDatabaseTestApp, clearDatabaseTestRateLimits } = require("../helpers/testApp");
 const createApp = options => createDatabaseTestApp(prisma, options);
 const { hashPassword } = require("../../src/features/auth/passwords");
 const { loginUser } = require("../../src/features/auth/loginUser");
@@ -15,8 +15,8 @@ const { requestReset, resetPassword, RESET_COOLDOWN_MS } = require("../../src/fe
 const oldPassword = "FictionalOld123!";
 const newPassword = "FictionalNew456!";
 const digest = token => createHash("sha256").update(token).digest("hex");
-after(async () => prisma.$disconnect());
-beforeEach(async () => prisma.authRateLimit.deleteMany());
+after(async () => { await clearDatabaseTestRateLimits(prisma); await prisma.$disconnect(); });
+beforeEach(async () => clearDatabaseTestRateLimits(prisma));
 async function fixture(run) {
   const user = await prisma.user.create({ data: { firstName: "Test", lastName: "Recovery",
     email: `recovery-${randomUUID()}@example.test`, role: "CLIENT", passwordHash: await hashPassword(oldPassword) } });

@@ -1,4 +1,6 @@
+const { NOTIFICATION_KEYS } = require("../../modules/communication/notifications");
 const shape = {
+  notifications: Object.fromEntries(NOTIFICATION_KEYS.map(key => [key, "boolean"])),
   account: { username: "text", phone: "text", country: "text", city: "text", dateOfBirth: "text" },
   privacy: Object.fromEntries(["publicProfile", "showRate", "showOnline", "showLastActive", "showContact", "clientMessages", "searchEngines"].map(k => [k, "boolean"])),
   preferences: { language: "text", appearance: "text", timeZone: "text", dateFormat: "text", emailCommunication: "boolean" },

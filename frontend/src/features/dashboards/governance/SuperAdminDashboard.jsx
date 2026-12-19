@@ -23,6 +23,7 @@ import { useAuth } from "../../../hooks/useAuth.js";
 import { getRouteAccess, ROLES } from "../../auth/session.js";
 import { formatEGP } from "../../../utils/formatEGP.js";
 import { getAdminDashboard } from "../../../api/dashboardApi.js";
+import AdminUsersSection from "./AdminUsersSection.jsx";
 import AdminFinanceSection from "./AdminFinanceSection.jsx";
 import { orderActivity, platformCounts } from "./adminFinanceModel.js";
 import {
@@ -32,8 +33,6 @@ import {
   getCommitteeQueueCount,
   searchAdminRecords,
   validatePlatformSettings,
-  userRoleOptions,
-  userStatusOptions,
 } from "./governanceModel.js";
 import { AdminDialog, Badge, DataTable, Panel } from "./AdminUi.jsx";
 import AdminWorkspaceHeader from "./AdminWorkspaceHeader.jsx";
@@ -90,15 +89,12 @@ export default function SuperAdminDashboard() {
     createAdminState,
   );
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
   const [dialog, setDialog] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [scenario, setScenario] = useState("sample");
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [directoryValues, setDirectoryValues] = useState({});
-  const [directoryAudit, setDirectoryAudit] = useState([]);
   const [globalSearch, setGlobalSearch] = useState("");
   const [reviewSearch, setReviewSearch] = useState("");
   const [marketplaceSearch, setMarketplaceSearch] = useState("");
@@ -140,12 +136,7 @@ export default function SuperAdminDashboard() {
     : canManageRegistration && listAccounts
       ? listAccounts()
       : state.users;
-  const directoryUsers = users.map((user) => ({
-    ...user,
-    role: directoryValues[user.id]?.role ?? user.role,
-    directoryStatus:
-      directoryValues[user.id]?.status ?? user.status ?? "Active",
-  }));
+  const directoryUsers = users.map((user) => ({ ...user, directoryStatus: user.status ?? "Active" }));
   const [settingsDraft, setSettingsDraft] = useState(() => ({
     commissionPercent: state.settings.commissionPercent ?? "",
     minProjectBudgetEGP: state.settings.minProjectBudgetEGP ?? "",
@@ -195,7 +186,6 @@ export default function SuperAdminDashboard() {
     ? []
     : [
         ...state.audit,
-        ...directoryAudit,
         ...accountAudit,
         ...(canManageRegistration ? registrationSettings.audit : []),
       ].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -262,16 +252,6 @@ export default function SuperAdminDashboard() {
   const activityStages = orderActivity(summaryState.phase === "ready" ? summaryState.summary : null);
   const activityMaximum = Math.max(...activityStages.map(({ value }) => value), 1);
   const filteredAuditHistory = auditRows;
-  const selectedUsers = directoryUsers.filter(
-    (u) =>
-      (u.displayName.toLowerCase().includes(search.toLowerCase()) ||
-        u.email?.toLowerCase().includes(search.toLowerCase()) ||
-        u.role.toLowerCase().includes(search.toLowerCase())) &&
-      (filter === "All" ||
-        (filter === "Committee"
-          ? u.role.endsWith("committee")
-          : u.role === filter.toLowerCase())),
-  );
   // Sidebar links change ?section= outside go(); reset filters the same way.
   const [syncedSection, setSyncedSection] = useState(section);
   if (syncedSection !== section) {
@@ -287,7 +267,6 @@ export default function SuperAdminDashboard() {
   }
   function resetFilters() {
     setSearch("");
-    setFilter("All");
     setReviewSearch("");
     setMarketplaceSearch("");
     setMarketplaceType("All");
@@ -362,56 +341,6 @@ export default function SuperAdminDashboard() {
     setNotice(
       "Simulated change recorded with an audit entry. Nothing was sent to a server.",
     );
-  }
-  function updateDirectoryValue(user, key, value) {
-    const before =
-      directoryValues[user.id]?.[key] ??
-      (key === "role" ? user.role : (user.status ?? "Active"));
-    if (before === value) return;
-    setDirectoryValues((current) => ({
-      ...current,
-      [user.id]: { ...current[user.id], [key]: value },
-    }));
-    setDirectoryAudit((current) => [
-      {
-        id: crypto.randomUUID(),
-        timestamp: new Date().toISOString(),
-        actor: "Preview Super Admin",
-        action: key === "role" ? "Directory role" : "Directory status",
-        target: user.id,
-        reason: `Updated ${key === "role" ? "role" : "status"} in the user directory preview.`,
-        before,
-        after: value,
-        result: "Simulated success",
-      },
-      ...current,
-    ]);
-  }
-  function updateAction(user, value) {
-    if (user.accountStatus === "banned") return;
-    if (userStatusOptions.includes(value)) {
-      updateDirectoryValue(user, "status", value);
-      return;
-    }
-    if (
-      (value === "suspend" && user.accountStatus === "suspended") ||
-      (value === "restore" && user.accountStatus === "active")
-    )
-      return;
-    if (value === "suspend" || value === "restore" || value === "ban") {
-      const nextStatus =
-        value === "suspend"
-          ? "suspended"
-          : value === "ban"
-            ? "banned"
-            : "active";
-      open({
-        type: "status",
-        target: user.id,
-        value: nextStatus,
-        record: user,
-      });
-    }
   }
   function selectGlobalResult(result) {
     const query = globalSearch.trim();
@@ -785,7 +714,7 @@ export default function SuperAdminDashboard() {
       )}
       <div className="ac-demo">
         {t(
-          "Local preview · Accounts and account audit records stay in this browser. Other workspace previews reset when you leave. Platform totals and the financial overview come from the backend sandbox: no real verification, payments or escrow.",
+          "Local preview · Committee accounts, registration and audit records stay in this browser. Other workspace previews reset when you leave. The user directory, platform totals and the financial overview come from the backend: no real verification, payments or escrow.",
         )}
       </div>
       <p role="status" className="ac-notice">
@@ -834,8 +763,8 @@ export default function SuperAdminDashboard() {
                   ],
                   [
                     "Pending Reviews",
-                    pending.length,
-                    "Awaiting a decision",
+                    platform ? platform.pendingCases : "—",
+                    "Open, assigned or escalated review cases",
                     ClipboardCheck,
                   ],
                 ].map(([label, value, caption, Icon]) => (
@@ -924,116 +853,7 @@ export default function SuperAdminDashboard() {
               <div className="ac-committee-grid">{committeeCards}</div>
             </>
           )}
-          {section === "users" && (
-            <Panel
-              title={t("User directory")}
-              subtitle={t(
-                "Role and directory status selections are temporary preview values; suspension and ban actions update the saved account.",
-              )}
-            >
-              <div className="ac-filters">
-                <label>
-                  {t("Search accounts")}
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
-                <label>
-                  {t("Role")}
-                  <select
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    {["All", "Student", "Client", "Committee"].map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <DataTable
-                tableClassName="ac-user-table"
-                rows={selectedUsers}
-                columns={[
-                  { key: "displayName", label: "Account" },
-                  { key: "email", label: "Email" },
-                  {
-                    key: "role",
-                    label: "Role",
-                    render: (user) => (
-                      <select
-                        aria-label={t("Role for {value0}", {
-                          value0: user.displayName,
-                        })}
-                        value={user.role}
-                        disabled={user.role === ROLES.SUPER_ADMIN}
-                        onChange={(event) =>
-                          updateDirectoryValue(user, "role", event.target.value)
-                        }
-                      >
-                        {!userRoleOptions.some(
-                          (option) => option.value === user.role,
-                        ) && (
-                          <option value={user.role} disabled>
-                            {user.role === ROLES.CLIENT
-                              ? t("Client")
-                              : t("Super Admin")}
-                          </option>
-                        )}
-                        {userRoleOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {t(option.label)}
-                          </option>
-                        ))}
-                      </select>
-                    ),
-                  },
-                  {
-                    key: "action",
-                    label: "Action",
-                    render: (user) => (
-                      <select
-                        aria-label={t("Status and actions for {value0}", {
-                          value0: user.displayName,
-                        })}
-                        value={
-                          user.accountStatus === "banned"
-                            ? "ban"
-                            : user.accountStatus === "suspended"
-                              ? "restore"
-                              : user.directoryStatus
-                        }
-                        disabled={
-                          user.role === ROLES.SUPER_ADMIN ||
-                          user.accountStatus === "banned"
-                        }
-                        onChange={(event) =>
-                          updateAction(user, event.target.value)
-                        }
-                      >
-                        <optgroup label={t("Directory status")}>
-                          {userStatusOptions.map((status) => (
-                            <option key={status} value={status}>
-                              {t(status)}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup
-                          label={t("Account actions")}
-                          disabled={!canManageRegistration}
-                        >
-                          <option value="suspend">{t("Suspend")}</option>
-                          <option value="restore">{t("Restore")}</option>
-                          <option value="ban">{t("Ban")}</option>
-                        </optgroup>
-                      </select>
-                    ),
-                  },
-                ]}
-              />
-            </Panel>
-          )}
+          {section === "users" && <AdminUsersSection initialSearch={search} />}
           {section === "committees" && (
             <>
               <Panel

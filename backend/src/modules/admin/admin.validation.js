@@ -67,6 +67,36 @@ function parseCommitteeListQuery(query) {
   return { committee: query.committee, status: query.status, ...page };
 }
 
+const ROLES = ["STUDENT", "CLIENT", "ADMIN", "COMMITTEE"];
+const ACCOUNT_STATUSES = ["ACTIVE", "SUSPENDED", "BANNED", "DEACTIVATED"];
+
+// Directory search: optional text (name or email), role and account status, plus paging.
+function parseUserListQuery(query) {
+  const errors = [];
+  if (query.role !== undefined && !ROLES.includes(query.role)) errors.push({ field: "role", message: `role must be one of ${ROLES.join(", ")}.` });
+  if (query.status !== undefined && !ACCOUNT_STATUSES.includes(query.status)) errors.push({ field: "status", message: `status must be one of ${ACCOUNT_STATUSES.join(", ")}.` });
+  let search;
+  if (query.search !== undefined) {
+    if (typeof query.search !== "string" || query.search.trim().length > 100) errors.push({ field: "search", message: "search must be text of 100 characters or fewer." });
+    else search = query.search.trim() || undefined;
+  }
+  const page = paging(query, errors);
+  if (errors.length) throw validationError(errors);
+  return { search, role: query.role, status: query.status, ...page };
+}
+
+// The Super Admin can move an account between these three; DEACTIVATED is the user own choice.
+const SET_STATUSES = ["ACTIVE", "SUSPENDED", "BANNED"];
+
+function parseUserStatusInput(body) {
+  const input = isObject(body) ? body : {};
+  const errors = [];
+  if (!SET_STATUSES.includes(input.status)) errors.push({ field: "status", message: `status must be one of ${SET_STATUSES.join(", ")}.` });
+  const reason = text(input, "reason", errors, { max: MAX_REASON });
+  if (errors.length) throw validationError(errors);
+  return { status: input.status, reason };
+}
+
 function parseAuditQuery(query) {
   const errors = [];
   const filters = {};
@@ -91,4 +121,4 @@ function parseAuditQuery(query) {
   return { ...filters, ...page };
 }
 
-module.exports = { UUID, COMMITTEES, parseCreateInput, parseUpdateInput, parseCommitteeListQuery, parseAuditQuery };
+module.exports = { UUID, COMMITTEES, parseCreateInput, parseUpdateInput, parseCommitteeListQuery, parseUserListQuery, parseUserStatusInput, parseAuditQuery };
