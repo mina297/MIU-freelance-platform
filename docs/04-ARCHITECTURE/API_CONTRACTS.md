@@ -301,11 +301,25 @@ These routes are proposals only. Actual payment endpoints, webhook handling, and
 
 ```text
 GET    /api/v1/admin/dashboard
+GET    /api/v1/admin/users
+PATCH  /api/v1/admin/users/:id/status
 GET    /api/v1/admin/committee-accounts
 POST   /api/v1/admin/committee-accounts
 PATCH  /api/v1/admin/committee-accounts/:id
 GET    /api/v1/admin/audit-events
 ```
+
+`GET /admin/users` (Super Admin only, read-only) lists every account: `id`, `name`, `email`,
+`role`, `accountStatus`, `verificationStatus`, `createdAt`. Query: `search` (name or email, up to
+100 characters), `role`, `status`, `page`, `pageSize` (1 to 100, default 20). Credentials, sessions
+and identity documents are never returned. 
+`PATCH /admin/users/:id/status` takes `{ status, reason }` where status is `ACTIVE`, `SUSPENDED` or
+`BANNED` and the reason (up to 500 characters) is required. Suspension takes effect on the next
+request. Rules: a Super Admin account and the caller's own account cannot be changed (409); a
+`BANNED` account is final and a `DEACTIVATED` one is the user's own choice, so neither can be changed
+(409); repeating the current status changes nothing. The change and its audit event (`user.suspended`,
+`user.reactivated`, `user.banned`) commit together. Verification status is not changed here: it
+belongs to the Verification Committee workflow, which is not built yet.
 
 ### Committee Cases — Implemented (sandbox)
 
