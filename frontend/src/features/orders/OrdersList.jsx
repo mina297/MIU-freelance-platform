@@ -26,14 +26,15 @@ import ErrorState from "../../components/feedback/ErrorState.jsx";
 import "../projects/project-create.css";
 import "./order-list.css";
 
-function ListContent({ role, session, state, onRetry }) {
+function ListContent({ role, session, state, onRetry, serverRecords, remoteNotice }) {
   const { t, locale } = useLanguage();
 
-  const records = useSyncExternalStore(
+  const localRecords = useSyncExternalStore(
     orderStore.subscribe,
     orderStore.getSnapshot,
     orderStore.getSnapshot,
   );
+  const records = serverRecords ?? localRecords;
   const serviceData = useServiceData();
   const projectChanges = useSyncExternalStore(
     projectStore.subscribe,
@@ -63,6 +64,7 @@ function ListContent({ role, session, state, onRetry }) {
     filters.source !== "all";
   return (
     <main className="project-create order-list">
+      {remoteNotice && <p className="project-create__container">{t(remoteNotice)}</p>}
       <section className="project-create__hero">
         <div className="project-create__container">
           <div className="project-create__hero-links">
@@ -91,7 +93,7 @@ function ListContent({ role, session, state, onRetry }) {
       <div className="project-create__container order-list__body">
         <p className="order-list__disclosure">
           {t(
-            "Fictional Phase 1 orders. Amounts describe agreed order value, not money paid, earned or held in escrow. Changes reset on refresh. Full collaboration and payment workflows remain separate work.",
+            serverRecords ? "Saved orders. Amounts describe agreed order value, not money paid, earned or held in escrow." : "Fictional Phase 1 orders. Amounts describe agreed order value, not money paid, earned or held in escrow. Changes reset on refresh. Full collaboration and payment workflows remain separate work.",
           )}
         </p>
         {stats && (
@@ -311,7 +313,7 @@ function ListContent({ role, session, state, onRetry }) {
   );
 }
 
-export default function OrdersList({ role, state = "ready", onRetry }) {
+export default function OrdersList({ role, state = "ready", onRetry, serverRecords, remoteNotice }) {
   const { t } = useLanguage();
 
   const { session } = useAuth();
@@ -335,6 +337,8 @@ export default function OrdersList({ role, state = "ready", onRetry }) {
       session={session}
       state={state}
       onRetry={onRetry}
+      serverRecords={serverRecords}
+      remoteNotice={remoteNotice}
     />
   );
 }
