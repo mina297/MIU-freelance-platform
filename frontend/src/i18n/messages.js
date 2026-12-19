@@ -12,6 +12,7 @@ import payments from "./paymentsMessages.js";
 import services from "./servicesMessages.js";
 import orders from "./ordersMessages.js";
 import projects from "./projectsMessages.js";
+import discovery from "./discoveryMessages.js";
 import dashboards from "./dashboardMessages.js";
 // Draft Modern Standard Arabic interface wording; team approval pending.
 export const ar = {
@@ -79,6 +80,7 @@ export const ar = {
   ...services,
   ...orders,
   ...projects,
+  ...discovery,
   ...dashboards,
   Language: "اللغة",
   "Select language": "اختر اللغة",

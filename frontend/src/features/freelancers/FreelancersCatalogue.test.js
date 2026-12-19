@@ -6,7 +6,55 @@ import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 
-test("public directory has one shell, safe service links and honest loading/error/empty states", async () => {
+// Fictional providers in the shape GET /freelancers returns.
+const taxonomy = {
+  categories: [
+    { id: "web_development", label: "Web Development" },
+    { id: "graphic_design", label: "Graphic Design" },
+  ],
+  skills: [
+    { id: "react", label: "React" },
+    { id: "figma", label: "Figma" },
+  ],
+};
+const backendPeople = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    displayName: "Omar N.",
+    startingPriceEGP: 1500,
+    skills: [{ id: "react", label: "React" }],
+    services: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        title: "Fictional landing page",
+        description: "One responsive page",
+        categoryId: "web_development",
+        skillIds: ["react"],
+        startingPriceEGP: 1500,
+        startingDeliveryDays: 4,
+      },
+    ],
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    displayName: "Salma F.",
+    startingPriceEGP: null,
+    skills: [{ id: "figma", label: "Figma" }],
+    services: [
+      {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        title: "Fictional poster",
+        description: "One poster",
+        categoryId: "graphic_design",
+        skillIds: ["figma"],
+        startingPriceEGP: null,
+        startingDeliveryDays: null,
+      },
+    ],
+  },
+];
+
+test("the public directory loads providers from the API and renders them safely", async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL("../../../", import.meta.url)),
     server: { middlewareMode: true, hmr: false },
@@ -21,9 +69,7 @@ test("public directory has one shell, safe service links and honest loading/erro
     const { default: Catalogue } = await vite.ssrLoadModule(
       "/src/features/freelancers/FreelancersCatalogue.jsx",
     );
-    const { marketplaceData: data } = await vite.ssrLoadModule(
-      "/src/data/fixtures/marketplace.js",
-    );
+    const { toFreelancer } = await vite.ssrLoadModule("/src/api/discoveryApi.js");
     const route = renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
@@ -36,56 +82,31 @@ test("public directory has one shell, safe service links and honest loading/erro
         (route.match(new RegExp(`<${tag}\\b`, "g")) ?? []).length,
         1,
       );
-    assert.match(route, /2 providers found/);
-    for (const text of [
-      "Salma Farid",
-      "Omar Nabil",
-      "not verified qualifications",
-      "not hourly rates",
-    ])
-      assert.ok(route.includes(text), text);
-    for (const id of ["service_001", "service_002", "service_003"])
-      assert.ok(route.includes(`href="/services/${id}"`));
-    assert.doesNotMatch(
-      route,
-      /href="\/services\/service_004|routing placeholder only|Create a student event poster/,
-    );
+    assert.match(route, /Loading student service providers/);
+    assert.match(route, /disabled=""/);
+    assert.doesNotMatch(route, /freelancer-card__top|routing placeholder only/);
+
     const render = (props) =>
       renderToStaticMarkup(
-        React.createElement(
-          MemoryRouter,
-          null,
-          React.createElement(Catalogue, props),
-        ),
+        React.createElement(MemoryRouter, null, React.createElement(Catalogue, props)),
       );
-    for (const state of ["loading", "error"]) {
-      const html = render({ state });
-      assert.doesNotMatch(html, /freelancer-card__top/);
-      assert.match(html, /disabled=""/);
-    }
-    assert.match(render({ state: "error", onRetry: () => {} }), /Try again/);
-    assert.doesNotMatch(render({ state: "error" }), /Try again/);
-    assert.match(
-      render({ data: { ...data, services: [] } }),
-      /No published service providers yet/,
-    );
-    assert.match(
-      render({ data: { ...data, servicePackages: [] } }),
-      /Price unavailable/,
-    );
+    const freelancers = backendPeople.map(toFreelancer);
+    const html = render({ taxonomy, freelancers });
+    assert.match(html, /2<!-- --> <!-- -->providers<!-- --> <!-- -->found|2 providers found/);
+    for (const text of ["Omar N.", "Salma F.", "Web Development", "Graphic Design", "not verified qualifications", "not hourly rates"])
+      assert.ok(html.includes(text), text);
+    for (const service of backendPeople.flatMap((person) => person.services))
+      assert.ok(html.includes(`href="/services/${service.id}"`), service.id);
+    assert.ok(html.includes(`href="/students/${backendPeople[0].id}"`));
+    assert.match(html, /1,500/);
+    assert.match(html, /Price unavailable/);
+    assert.doesNotMatch(html, /disabled=""/);
+
+    assert.match(render({ taxonomy, freelancers: [] }), /No published service providers yet/);
+
     const escaped = render({
-      data: {
-        ...data,
-        participants: {
-          ...data.participants,
-          students: [
-            {
-              ...data.participants.students[0],
-              displayName: "<script>unsafe</script>",
-            },
-          ],
-        },
-      },
+      taxonomy,
+      freelancers: [toFreelancer({ ...backendPeople[0], displayName: "<script>unsafe</script>" })],
     });
     assert.match(escaped, /&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.doesNotMatch(escaped, /<script>unsafe/);
