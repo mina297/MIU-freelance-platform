@@ -1,17 +1,19 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, Scale } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
-import { getProjectById } from "../marketplace/selectors.js";
-import { projectStore } from "../projects/projectStore.js";
-import { proposalStore } from "./proposalStore.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import {
+  decideProposal,
+  loadProjectReview,
+  projectFailure,
+} from "../../api/projectsApi.js";
 import {
   filterClientProposals,
   proposalLabel,
-  studentName,
+  proposalStudentName,
 } from "./clientProposalModel.js";
-import { MOCK_PROPOSAL_ATTACHMENTS } from "./mockAttachments.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import Input from "../../components/ui/Input.jsx";
@@ -20,15 +22,16 @@ import Checkbox from "../../components/ui/Checkbox.jsx";
 import Button from "../../components/ui/Button.jsx";
 import ProposalComparison from "./ProposalComparison.jsx";
 import ProposalDecisionActions from "./ProposalDecisionActions.jsx";
-import { orderStore } from "../orders/orderStore.js";
-import { clientEligibility } from "../projects/projectCreation.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import "../projects/project-create.css";
 import "./client-proposals.css";
 
-function ReviewWorkspace({ project, proposals }) {
+function ReviewWorkspace({ project, proposals, onChanged }) {
   const { t, locale } = useLanguage();
 
-  const { session } = useAuth();
+  const navigate = useNavigate();
+  const [busyId, setBusyId] = useState(null);
   const [filters, setFilters] = useState({
     query: "",
     status: "all",
@@ -38,17 +41,7 @@ function ReviewWorkspace({ project, proposals }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const heading = useRef(null);
-  const orders = useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
-  );
-  const linkedOrder = orders.find(
-    (order) =>
-      order.sourceType === "project" &&
-      order.sourceId === project.id &&
-      order.clientId === session.user.id,
-  );
+  const accepted = proposals.some((proposal) => proposal.status === "accepted");
   const resultsHeading = useRef(null);
   const restoreResultsFocus = useRef(false);
   useEffect(() => {
@@ -74,34 +67,38 @@ function ReviewWorkspace({ project, proposals }) {
         : current.filter((id) => id !== proposal.id),
     );
     setNotice(
-      `${studentName(proposal.studentId)} ${checked ? "added to" : "removed from"} comparison.`,
+      t(checked ? "{name} added to comparison." : "{name} removed from comparison.", {
+        name: proposalStudentName(proposal),
+      }),
     );
   }
-  function shortlist(proposal) {
-    const result = proposalStore.shortlist(
+  async function shortlist(proposal) {
+    if (busyId) return;
+    setBusyId(proposal.id);
+    const result = await decideProposal(
       proposal.id,
-      session,
-      proposal.status !== "shortlisted",
+      proposal.status === "shortlisted" ? "unshortlist" : "shortlist",
     );
-    setError(result.ok ? "" : result.error);
-    if (
-      result.ok &&
-      filters.status !== "all" &&
-      filters.status !== result.proposal.status
-    )
+    setBusyId(null);
+    if (!result.ok) {
+      setError(projectFailure(result));
+      setNotice("");
+      return;
+    }
+    setError("");
+    if (filters.status !== "all" && filters.status !== result.data.status)
       restoreResultsFocus.current = true;
     setNotice(
-      result.ok
-        ? t("{name}: {status}. No notification sent.", {
-            name: studentName(proposal.studentId),
-            status: t(
-              result.proposal.status === "shortlisted"
-                ? "Shortlisted"
-                : "Removed from shortlist",
-            ),
-          })
-        : "",
+      t("{name}: {status}.", {
+        name: proposalStudentName(proposal),
+        status: t(
+          result.data.status === "shortlisted"
+            ? "Shortlisted"
+            : "Removed from shortlist",
+        ),
+      }),
     );
+    onChanged();
   }
   return (
     <main className="project-create client-proposals">
@@ -145,7 +142,7 @@ function ReviewWorkspace({ project, proposals }) {
       <div className="project-create__container client-proposals__body">
         <p className="client-proposals__disclosure">
           {t(
-            "Fictional proposals and simulated decisions. Accepting an offer creates a demo order awaiting payment. No real hiring, notification, payment or escrow funding occurs. Changes reset on refresh.",
+            "Accepting an offer creates an order awaiting payment. Payments run in sandbox mode, so no real money moves.",
           )}
         </p>
         <p role="status" className="client-proposals__notice">
@@ -156,27 +153,18 @@ function ReviewWorkspace({ project, proposals }) {
             {t(error)}
           </p>
         )}
-        {linkedOrder && (
+        {accepted && (
           <div className="project-create__panel project-create__brief">
-            <h2 className="text-xl font-bold">{t("Project order linked")}</h2>
+            <h2 className="text-xl font-bold">{t("Project order created")}</h2>
             <p className="mt-3">
               {t(
-                "A fictional order is linked to this project. Open its summary to review the agreed terms.",
+                "You accepted a proposal on this project, which created its order. Open your orders to follow the work.",
               )}
             </p>
             <div className="project-create__success-links">
-              <Link to={`/orders/${linkedOrder.id}`}>
-                {t("View demo order")}
-              </Link>
+              <Link to="/client/orders">{t("View your orders")}</Link>
             </div>
           </div>
-        )}
-        {project.status === "open" && clientEligibility(session, true) && (
-          <p className="project-create__alert">
-            {t(
-              "An approved demo client session is required to accept an offer. You can still review, shortlist or reject proposals.",
-            )}
-          </p>
         )}
         {project.status !== "open" && (
           <p className="project-create__alert">
@@ -276,7 +264,7 @@ function ReviewWorkspace({ project, proposals }) {
                 {proposals.length
                   ? t("Try a different search or status filter.")
                   : t(
-                      "New demo submissions will appear here. You can return after a student submits a proposal.",
+                      "New proposals will appear here. You can return after a student submits one.",
                     )}
               </p>
               {proposals.length > 0 && (
@@ -294,7 +282,7 @@ function ReviewWorkspace({ project, proposals }) {
           ) : (
             <div className="client-proposals__cards">
               {visible.map((proposal) => {
-                const name = studentName(proposal.studentId);
+                const name = proposalStudentName(proposal);
                 const compared = selectedIds.includes(proposal.id);
                 const canShortlist =
                   project.status === "open" &&
@@ -339,26 +327,6 @@ function ReviewWorkspace({ project, proposals }) {
                       <p className="client-proposals__cover">
                         {proposal.coverMessage}
                       </p>
-                      {proposal.attachmentIds.length > 0 && (
-                        <div className="client-proposals__attachments">
-                          <h4>{t("Fictional sample attachments")}</h4>
-                          <ul>
-                            {proposal.attachmentIds.map((id) => (
-                              <li key={id}>
-                                {MOCK_PROPOSAL_ATTACHMENTS.find(
-                                  (sample) => sample.id === id,
-                                )?.name ?? "Unavailable sample metadata"}
-                              </li>
-                            ))}
-                          </ul>
-                          <p>{t("Metadata only; no files to download.")}</p>
-                        </div>
-                      )}
-                      <p className="client-proposals__profile-note">
-                        {t(
-                          "Student profiles are not available in this preview.",
-                        )}
-                      </p>
                       <Checkbox
                         label={t("Compare proposal from {value0}", {
                           value0: name,
@@ -384,7 +352,7 @@ function ReviewWorkspace({ project, proposals }) {
                             ? "primary"
                             : "outline"
                         }
-                        disabled={!canShortlist}
+                        disabled={!canShortlist || Boolean(busyId)}
                         onClick={() => shortlist(proposal)}
                       >
                         <Bookmark size={16} aria-hidden="true" />
@@ -395,15 +363,15 @@ function ReviewWorkspace({ project, proposals }) {
                       <ProposalDecisionActions
                         proposal={proposal}
                         project={project}
-                        session={session}
                         onResult={(result) => {
+                          if (result.order?.id) {
+                            navigate(`/orders/${result.order.id}`);
+                            return;
+                          }
                           restoreResultsFocus.current = true;
                           setError("");
-                          setNotice(
-                            result.proposal.status === "accepted"
-                              ? "Proposal accepted — simulation. One demo order awaits payment; no money moved."
-                              : "Proposal rejected — simulation. No notification sent.",
-                          );
+                          setNotice(t("Proposal rejected."));
+                          onChanged();
                         }}
                       />
                     </div>
@@ -418,48 +386,62 @@ function ReviewWorkspace({ project, proposals }) {
   );
 }
 
-export default function ClientProposals() {
+function Unavailable() {
+  const { t } = useLanguage();
+  return (
+    <main className="project-create">
+      <div className="project-create__container project-create__brief">
+        <h1 className="text-3xl font-bold">{t("Proposals unavailable")}</h1>
+        <p className="mt-4">
+          {t("This project is unavailable or does not belong to your account.")}
+        </p>
+        <Link
+          className="mt-6 inline-flex min-h-11 items-center text-[var(--theme-accent,var(--color-miu-red))] underline"
+          to="/client/projects"
+        >
+          {t("Return to My projects")}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+/** `data` ({ project, proposals }) skips the request; tests pass it. */
+export default function ClientProposals({ data }) {
   const { t } = useLanguage();
 
   const { projectId } = useParams();
   const { session } = useAuth();
-  const allProposals = useSyncExternalStore(
-    proposalStore.subscribe,
-    proposalStore.getSnapshot,
-    proposalStore.getSnapshot,
-  );
-  useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getSnapshot,
-    projectStore.getSnapshot,
-  );
-  const project = getProjectById(projectId);
-  if (!project || project.clientId !== session.user.id)
+  const remote = useRemoteData(data, () => loadProjectReview(projectId), projectId);
+  if (remote.state === "loading")
     return (
       <main className="project-create">
         <div className="project-create__container project-create__brief">
-          <h1 className="text-3xl font-bold">{t("Proposals unavailable")}</h1>
-          <p className="mt-4">
-            {t(
-              "This project is unavailable or does not belong to your account.",
-            )}
-          </p>
-          <Link
-            className="mt-6 inline-flex min-h-11 items-center text-[var(--theme-accent,var(--color-miu-red))] underline"
-            to="/client/projects"
-          >
-            {t("Return to My projects")}
-          </Link>
+          <LoadingState message={t("Loading proposals…")} />
         </div>
       </main>
     );
+  if (remote.state === "error")
+    return ["not_found", "forbidden"].includes(remote.reason) ? (
+      <Unavailable />
+    ) : (
+      <main className="project-create">
+        <div className="project-create__container project-create__brief">
+          <ErrorState
+            title={t("The proposals could not be loaded")}
+            onRetry={remote.retry}
+          />
+        </div>
+      </main>
+    );
+  const { project, proposals } = remote.data;
+  if (project.clientId && project.clientId !== session.user?.id) return <Unavailable />;
   return (
     <ReviewWorkspace
-      key={`${session.user.id}:${projectId}`}
+      key={`${session.user?.id}:${projectId}`}
       project={project}
-      proposals={allProposals.filter(
-        (proposal) => proposal.projectId === projectId,
-      )}
+      proposals={proposals}
+      onChanged={remote.retry}
     />
   );
 }
