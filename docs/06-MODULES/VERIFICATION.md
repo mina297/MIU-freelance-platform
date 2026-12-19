@@ -8,6 +8,16 @@ tags: [MIU, verification, identity]
 
 # Identity Verification Module
 
+### Approved client/resubmission/retention follow-up
+
+Clients may declare MIU/external affiliation; MIU_ID and GOVERNMENT_ID paths
+are supported without granting verified affiliation from a declaration.
+Three total attempts are allowed. Requesting resubmission at the third attempt
+escalates to senior review. Final decisions schedule all attempt evidence for
+redaction after 30 days, retaining decisions/audit history. Current evidence
+is still simulated JSON only. See
+[policy and validation](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 > **Phase 2 status.** The backend for submission, attempt history, committee review,
 > escalation and the BR-06 eligibility helper is implemented with **simulated evidence
 > only**. The frontend screens `/verify`, `/verify/pending` and `/committee/verification`

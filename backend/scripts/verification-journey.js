@@ -142,7 +142,7 @@ async function serve(run) {
   const { createApp } = require("../src/app");
   const app = express();
   app.use(async (req, res, next) => {
-    if (/^\/api\/v1\/(verification|committee\/verification|orders|notifications)(\/|$)/.test(req.path)) {
+    if (/^\/api\/v1\/(assistant|verification|committee\/verification|orders|notifications)(\/|$)/.test(req.path)) {
       let mode = {};
       try { mode = JSON.parse(await fs.readFile(path.join(directory, "network.json"), "utf8")); } catch { /* Normal test service. */ }
       if (mode.method && mode.method !== req.method) return next();
@@ -161,7 +161,9 @@ async function serve(run) {
     remove: async key => fs.unlink(objectPath(key)).catch(error => { if (error.code !== "ENOENT") throw error; }),
   } : null;
   app.use(createApp({ getPrisma: () => prisma, secureCookies: false, allowedOrigins: [BASE],
-    rateLimitSecret: run.rateLimitSecret, readObject: objectStore ? key => fs.readFile(objectPath(key)) : null, objectStore, googleClientId: "" }));
+    rateLimitSecret: run.rateLimitSecret, readObject: objectStore ? key => fs.readFile(objectPath(key)) : null, objectStore, googleClientId: "",
+    ...(process.env.NODE_ENV === "test" && process.env.VERIFICATION_JOURNEY_AI_FIXTURE === "true" ? { aiProvider: { configured: true, generate: async () => ({text:"Fictional test response. No external AI request was made.",provider:"grok",automated:true}) } } : {}),
+  }));
   const dist = path.resolve(__dirname, "../../frontend/dist");
   app.use(express.static(dist));
   app.get(/.*/, (req, res) => res.sendFile(path.join(dist, "index.html")));

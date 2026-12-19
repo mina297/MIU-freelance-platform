@@ -1,5 +1,12 @@
 # Order communication — Phase 2
 
+Current provider follow-up supersedes the earlier email/AI limitations below:
+durable Resend notification mail, independent channel preferences and daily
+unread-message reminders are implemented behind deployment flags. Grok chatbot
+and participant translation are connected through the backend, awaiting a
+user-supplied key/model for live use. See
+[current handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 Member 1 implements participant-only messages, private attachments, in-app
 notifications, unread state and private saved preferences. Requirements:
 FR-S10, FR-C10, FR-S16, FR-C17 and FR-X01–FR-X05. FR-S15/FR-C16 retain the

@@ -1,18 +1,14 @@
 const { validationError } = require("../projects/projects.validation");
 const { UUID } = require("../admin/admin.validation");
 
-// What the person submitting can be asked for. A student presents the MIU student ID
-// (FR-S02). A client presents a government-issued ID (FR-C02). Distinguishing an
-// MIU-connected client from an external one needs an approved account-origin method that
-// does not exist yet (open decision), so no client is treated as "external" or "MIU".
+// Team direction: a client may be MIU-connected or external. Their declaration
+// selects MIU_ID/GOVERNMENT_ID; it does not establish verified affiliation.
+// Government ID remains the neutral default for older API consumers without
+// a declaration. New frontend submissions explicitly include the choice.
 const DOCUMENT_BY_ROLE = { STUDENT: "MIU_STUDENT_ID", CLIENT: "GOVERNMENT_ID" };
-// TEMPORARY. Clients are asked for a government-issued ID because it is the only client
-// path the SRS defines (FR-C02). Telling an MIU-connected client from an external one
-// needs an approved account-origin method that does not exist yet (OD-18), so this is an
-// incomplete stopgap, not a decision that every client is external. Remove the flag when
-// the method is approved.
-const PROVISIONAL_DOCUMENT_ROLES = ["CLIENT"];
-const PROVISIONAL_NOTE = "Temporary path: how MIU-connected and external clients are told apart is not decided yet, so every client is currently asked for a government-issued ID. This does not classify the client or establish MIU affiliation.";
+// Kept for compatibility with consumers of the previous provisional-path contract.
+const PROVISIONAL_DOCUMENT_ROLES = [];
+const PROVISIONAL_NOTE = null;
 const CONSENT_VERSION = "SIMULATED-2026-12";
 const DECISION_OUTCOMES = ["APPROVED", "REJECTED", "RESUBMISSION_REQUESTED"];
 const REVIEWER_OUTCOMES = [...DECISION_OUTCOMES, "ESCALATED"];
@@ -28,8 +24,9 @@ const only = (input, allowed, errors, label) => {
 function parseSubmit(body) {
   const input = isObject(body) ? body : {};
   const errors = [];
-  only(input, ["documentType", "consentAccepted", "capture"], errors);
-  if (!["MIU_STUDENT_ID", "GOVERNMENT_ID"].includes(input.documentType)) errors.push({ field: "documentType", message: "documentType must be MIU_STUDENT_ID or GOVERNMENT_ID." });
+  only(input, ["documentType", "clientAffiliation", "consentAccepted", "capture"], errors);
+  if (!["MIU_STUDENT_ID", "MIU_ID", "GOVERNMENT_ID"].includes(input.documentType)) errors.push({ field: "documentType", message: "Choose an accepted document type." });
+  if (input.clientAffiliation !== undefined && !["MIU", "EXTERNAL"].includes(input.clientAffiliation)) errors.push({ field: "clientAffiliation", message: "Choose MIU or EXTERNAL." });
   if (input.consentAccepted !== true) errors.push({ field: "consentAccepted", message: "You must accept the verification consent to continue." });
   const capture = isObject(input.capture) ? input.capture : null;
   if (!capture) errors.push({ field: "capture", message: "capture is required." });
@@ -38,7 +35,7 @@ function parseSubmit(body) {
     if (typeof capture.faceAndDocumentInFrame !== "boolean") errors.push({ field: "capture.faceAndDocumentInFrame", message: "faceAndDocumentInFrame must be true or false." });
   }
   if (errors.length) throw validationError(errors);
-  return { documentType: input.documentType, faceAndDocumentInFrame: capture.faceAndDocumentInFrame };
+  return { documentType: input.documentType, ...(input.clientAffiliation === undefined ? {} : { clientAffiliation: input.clientAffiliation }), faceAndDocumentInFrame: capture.faceAndDocumentInFrame };
 }
 
 function parseDecision(body, { allowed }) {

@@ -8,6 +8,23 @@ tags: [MIU, API, backend]
 
 # MIU Freelance Platform — API Contracts
 
+### Current Member 1 provider/policy additions
+
+`GET /api/v1/assistant/config` is public and returns available/provider (no
+secrets). `POST /api/v1/assistant/chat` accepts only message (1–500 chars),
+history (up to eight user/assistant text entries), locale en/ar and
+consentAccepted:true. It provides public guidance only. Origin and shared
+IP/account/global budgets apply; no key/model yields safe 503.
+`POST /api/v1/orders/:id/messages/:messageId/translation` accepts only
+targetLanguage en/ar and consentAccepted:true; it authenticates an active
+participant and loads the original server-side. Success is `{data:{text,
+provider:"grok",automated:true,...}}`; no original is replaced or response ID
+exposed. Verification submissions accept optional clientAffiliation MIU/EXTERNAL
+matching MIU_ID/GOVERNMENT_ID. Third-attempt resubmission decisions return the
+effective ESCALATED status. Notification preference capability flags reflect
+configured email/reminder availability. See
+[handover](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 ## Status
 
 Current auth restriction contract (18 December) is in
