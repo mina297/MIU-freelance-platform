@@ -5,6 +5,8 @@ import help from "./helpMessages.js";
 import chatbot from "./chatbotMessages.js";
 import profileSetup from "./profileSetupMessages.js";
 import freelancerSettings from "./freelancerSettingsMessages.js";
+import verification from "./verificationMessages.js";
+import communication from "./communicationMessages.js";
 import escrow from "./escrowMessages.js";
 import payments from "./paymentsMessages.js";
 import services from "./servicesMessages.js";
@@ -68,6 +70,8 @@ export const ar = {
   ...chatbot,
   ...profileSetup,
   ...freelancerSettings,
+  ...verification,
+  ...communication,
   ...escrow,
   ...payments,
   ...services,
