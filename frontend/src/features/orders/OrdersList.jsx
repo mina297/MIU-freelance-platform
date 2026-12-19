@@ -1,18 +1,17 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BriefcaseBusiness, Layers3 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
-import { useServiceData } from "../services/useServiceData.js";
-import { projectStore, mergeProjects } from "../projects/projectStore.js";
-import { orderStore } from "./orderStore.js";
+import { emptyOrderFilters, orderListAllowed } from "./orderListModel.js";
 import {
-  emptyOrderFilters,
-  filterOrders,
-  orderListStats,
-  orderStatusLabels,
-  orderListAllowed,
-} from "./orderListModel.js";
+  apiOrderStats,
+  apiOrderStatusLabels,
+  counterpartName,
+  filterApiOrders,
+  orderTitle,
+} from "./orderApiModel.js";
+import { listAllOrders } from "../../api/ordersApi.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import Input from "../../components/ui/Input.jsx";
@@ -26,34 +25,45 @@ import ErrorState from "../../components/feedback/ErrorState.jsx";
 import "../projects/project-create.css";
 import "./order-list.css";
 
-function ListContent({ role, session, state, onRetry }) {
+/** Loads the signed-in user's orders, unless records are supplied (tests, previews). */
+function useOrders(supplied) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState({ attempt: -1, state: "loading", orders: [] });
+  useEffect(() => {
+    if (supplied) return undefined;
+    let current = true;
+    listAllOrders().then((answer) => {
+      if (current)
+        setResult(
+          answer.ok
+            ? { attempt, state: "ready", orders: answer.orders }
+            : { attempt, state: "error", orders: [] },
+        );
+    });
+    return () => {
+      current = false;
+    };
+  }, [supplied, attempt]);
+  const retry = () => setAttempt((value) => value + 1);
+  if (supplied) return { state: "ready", orders: supplied, retry };
+  if (result.attempt !== attempt) return { state: "loading", orders: [], retry };
+  return { ...result, retry };
+}
+
+function ListContent({ role, orders: suppliedOrders, state: suppliedState, onRetry: suppliedRetry }) {
   const { t, locale } = useLanguage();
 
-  const records = useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
-  );
-  const serviceData = useServiceData();
-  const projectChanges = useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getSnapshot,
-    projectStore.getSnapshot,
-  );
-  const data = {
-    ...serviceData,
-    projects: mergeProjects(serviceData.projects, projectChanges),
-  };
+  const loaded = useOrders(suppliedOrders);
+  const state = suppliedState ?? loaded.state;
+  const onRetry = suppliedRetry ?? loaded.retry;
   const [filters, setFilters] = useState({ ...emptyOrderFilters });
   const heading = useRef(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
   const ready = state === "ready";
-  const stats = ready ? orderListStats(records, session, role) : null;
-  const results = ready
-    ? filterOrders(records, session, role, filters, data)
-    : [];
+  const stats = ready ? apiOrderStats(loaded.orders) : null;
+  const results = ready ? filterApiOrders(loaded.orders, role, filters) : [];
   const update = (key) => (event) =>
     setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => setFilters({ ...emptyOrderFilters });
@@ -91,7 +101,7 @@ function ListContent({ role, session, state, onRetry }) {
       <div className="project-create__container order-list__body">
         <p className="order-list__disclosure">
           {t(
-            "Fictional Phase 1 orders. Amounts describe agreed order value, not money paid, earned or held in escrow. Changes reset on refresh. Full collaboration and payment workflows remain separate work.",
+            "Amounts are the agreed order value, not money paid, earned or held in escrow. Payments run in sandbox mode: see Payments & escrow for what is paid and held.",
           )}
         </p>
         {stats && (
@@ -104,7 +114,7 @@ function ListContent({ role, session, state, onRetry }) {
             <StatCard
               label={t("Awaiting payment")}
               value={stats.awaitingPayment}
-              description={t("Demo status only; no funding action here.")}
+              description={t("Pay for these from the order page.")}
             />
             <StatCard
               label={t("Agreed order value")}
@@ -139,7 +149,7 @@ function ListContent({ role, session, state, onRetry }) {
             disabled={!ready}
           >
             <option value="all">{t("All statuses")}</option>
-            {Object.entries(orderStatusLabels).map(([value, label]) => (
+            {Object.entries(apiOrderStatusLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {t(label)}
               </option>
@@ -202,17 +212,14 @@ function ListContent({ role, session, state, onRetry }) {
             />
           ) : results.length ? (
             <div className="order-list__cards">
-              {results.map(
-                ({
-                  order,
-                  title,
-                  titleNote,
-                  name,
-                  packageName,
-                  statusLabel,
-                }) => {
+              {results.map((order) => {
+                  const title = orderTitle(order);
+                  const name = counterpartName(order, role);
+                  const packageName = order.packageName;
+                  const statusLabel =
+                    apiOrderStatusLabels[order.status] ?? "Status unavailable";
                   const Icon =
-                    order.sourceType === "project"
+                    order.source === "project"
                       ? BriefcaseBusiness
                       : Layers3;
                   return (
@@ -225,7 +232,7 @@ function ListContent({ role, session, state, onRetry }) {
                         <div className="order-list__meta">
                           <span>
                             <Icon size={16} aria-hidden="true" />
-                            {order.sourceType === "project"
+                            {order.source === "project"
                               ? t("Project order")
                               : t("Service order")}
                           </span>
@@ -234,11 +241,8 @@ function ListContent({ role, session, state, onRetry }) {
                           </span>
                         </div>
                         <h3>
-                          <Link to={`/orders/${order.id}`}>{title}</Link>
+                          <Link to={`/orders/${order.id}`}>{t(title)}</Link>
                         </h3>
-                        {titleNote && (
-                          <p className="order-list__note">{titleNote}</p>
-                        )}
                         {packageName && (
                           <p>
                             {t("Package:")} {packageName}
@@ -246,7 +250,7 @@ function ListContent({ role, session, state, onRetry }) {
                         )}
                         <p className="order-list__person">
                           {role === "client" ? t("Student") : t("Client")}:{" "}
-                          {name}
+                          {t(name)}
                         </p>
                         <p className="order-list__reference">
                           {t("Reference:")} {order.id}
@@ -283,8 +287,7 @@ function ListContent({ role, session, state, onRetry }) {
                       </div>
                     </Card>
                   );
-                },
-              )}
+                })}
             </div>
           ) : (
             <EmptyState
@@ -311,7 +314,7 @@ function ListContent({ role, session, state, onRetry }) {
   );
 }
 
-export default function OrdersList({ role, state = "ready", onRetry }) {
+export default function OrdersList({ role, orders, state, onRetry }) {
   const { t } = useLanguage();
 
   const { session } = useAuth();
@@ -332,7 +335,7 @@ export default function OrdersList({ role, state = "ready", onRetry }) {
     <ListContent
       key={`${role}:${session.user.id}`}
       role={role}
-      session={session}
+      orders={orders}
       state={state}
       onRetry={onRetry}
     />
