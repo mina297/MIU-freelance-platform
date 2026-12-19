@@ -3,6 +3,15 @@ import { marketplaceParticipants } from "../../data/fixtures/marketplace.js";
 export const studentName = (id) =>
   marketplaceParticipants.students.find((student) => student.id === id)
     ?.displayName ?? `Student freelancer (${id})`;
+
+/** The student's name as the API sent it, else the fixture name. */
+export const proposalStudentName = (proposal) =>
+  proposal.studentName ?? studentName(proposal.studentId);
+
+/** A proposal can change only while its project is open and no decision is final. */
+export const proposalEditable = (proposal, project) =>
+  project?.status === "open" &&
+  ["submitted", "shortlisted"].includes(proposal?.status);
 export const proposalLabel = (status) =>
   ({
     submitted: "Submitted",
@@ -21,7 +30,7 @@ export function filterClientProposals(
     .filter(
       (proposal) =>
         (status === "all" || proposal.status === status) &&
-        `${studentName(proposal.studentId)} ${proposal.coverMessage}`
+        `${proposalStudentName(proposal)} ${proposal.coverMessage}`
           .toLocaleLowerCase()
           .includes(text),
     )
