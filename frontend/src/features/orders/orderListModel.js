@@ -59,6 +59,7 @@ export function describeOrder(order, role, data) {
     order,
     name,
     title:
+      order.remoteTitle ??
       order.serviceTerms?.serviceTitle ??
       project?.title ??
       service?.title ??

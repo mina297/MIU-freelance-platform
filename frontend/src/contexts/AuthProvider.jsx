@@ -17,6 +17,7 @@ import SaveNoticeHost from "../features/profiles/components/SaveNoticeHost.jsx";
 import { createAccountPreferences } from "../features/profiles/utils/accountPreferences.js";
 import { LanguageContext, useLanguage } from "../i18n/LanguageContext.js";
 import { ThemeContext, useTheme } from "../theme/ThemeContext.js";
+import { notificationStore } from "../features/communication/notificationStore.js";
 
 const unavailable = () => ({
   ok: false,
@@ -38,6 +39,7 @@ export default function AuthProvider({ children }) {
     createServerSession({
       onStateChange: (state) => {
         syncProfileSession(state);
+        notificationStore.connect(state.source === "server" && state.phase === "ready" ? state.session.user?.id ?? null : null);
         preferences.connect(
           state.source === "server" &&
             state.phase === "ready" &&

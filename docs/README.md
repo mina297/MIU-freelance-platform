@@ -131,6 +131,10 @@ Start with the SRS, scope, prototype inventory, and development roadmap.
 
 ## Current Baseline
 
+Phase 2 Member 1 communication and remaining dependencies are documented in
+[Order communication](06-MODULES/COMMUNICATION.md) and the
+[Task 6 handover](07-HANDOVER/MEMBER1_BACKEND_TASK6.md).
+
 Member 2's [Freelancer Discovery](06-MODULES/FREELANCER_DISCOVERY.md) documents the provider directory and its profile integration dependency; the marketplace backend is described in [Member 2 — Marketplace API](04-ARCHITECTURE/M2_MARKETPLACE_API.md).
 
 - **Project:** MIU Freelance Platform

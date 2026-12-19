@@ -4,6 +4,13 @@ import { rateLimitFeedback } from "./rateLimitFeedback.js";
 export const LOGIN_NOTICE =
   "Sign in with your saved account. Your session uses a protected cookie.";
 const roles = { STUDENT: "student", CLIENT: "client", ADMIN: "super_admin" };
+// A committee account signs in as its committee. Only the Verification Committee has a
+// workspace so far; other committees stay unsupported, as before.
+const committeeRoles = { VERIFICATION: "verification_committee" };
+const accountRole = (user) =>
+  user.role === "COMMITTEE" && typeof user.committee === "string"
+    ? Object.hasOwn(committeeRoles, user.committee) ? committeeRoles[user.committee] : undefined
+    : Object.hasOwn(roles, user.role) ? roles[user.role] : undefined;
 const verificationStates = [
   "PENDING",
   "APPROVED",
@@ -22,7 +29,7 @@ export function serverAccount(user) {
     typeof user.displayName !== "string" ||
     !user.displayName.trim() ||
     typeof user.role !== "string" ||
-    !Object.hasOwn(roles, user.role) ||
+    accountRole(user) === undefined ||
     user.accountStatus !== "ACTIVE" ||
     !verificationStates.includes(user.verificationStatus) ||
     emailError(user.email) ||
@@ -32,7 +39,7 @@ export function serverAccount(user) {
   return {
     id: user.id,
     displayName: user.displayName,
-    role: roles[user.role],
+    role: accountRole(user),
     accountStatus: "active",
     verificationStatus: user.verificationStatus.toLowerCase(),
     email: normalizeEmail(user.email),
