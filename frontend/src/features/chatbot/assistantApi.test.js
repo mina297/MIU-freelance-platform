@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAssistantApi } from "./assistantApi.js";
-test("Grok frontend uses only own backend, explicit consent, original text and cookie sessions", async () => {
+test("Groq frontend uses only own backend, explicit consent, original text and cookie sessions", async () => {
   const calls = [];
   const api = createAssistantApi({
     fetchImpl: async (url, init) => {
@@ -9,7 +9,7 @@ test("Grok frontend uses only own backend, explicit consent, original text and c
       return {
         ok: true,
         json: async () => ({
-          data: { text: "Fictional reply", provider: "grok", automated: true },
+          data: { text: "Fictional reply", provider: "groq", automated: true },
         }),
       };
     },
