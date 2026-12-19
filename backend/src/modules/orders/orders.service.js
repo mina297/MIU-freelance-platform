@@ -28,6 +28,15 @@ function termsView(value) {
 // modules and the eligibility policy are injected so every rule is testable without
 // PostgreSQL.
 function createOrdersService({ prisma, projects, proposals, quotes, canOrder = () => true }) {
+  // What a participant needs to recognise an order: the listing title and both
+  // names (participants already see each other's names on the payments pages).
+  const DISPLAY = {
+    service: { select: { title: true } },
+    project: { select: { title: true } },
+    client: { select: { firstName: true, lastName: true } },
+    student: { select: { firstName: true, lastName: true } },
+  };
+  const fullName = (person) => (person ? `${person.firstName} ${person.lastName}`.trim() : null);
   const serialize = (o) => ({
     id: o.id,
     source: o.source,
@@ -41,6 +50,10 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
     deliveryDays: o.deliveryDays,
     status: o.status,
     terms: termsView(o.terms),
+    // Present only when the query includes DISPLAY; null otherwise.
+    title: o.service?.title ?? o.project?.title ?? null,
+    clientName: fullName(o.client),
+    studentName: fullName(o.student),
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   });
@@ -157,7 +170,7 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
     // Only the order's client and student can open it; everyone else gets the same 404.
     async getOrder(user, id) {
       if (!UUID.test(id)) throw notFound();
-      const order = await prisma.order.findUnique({ where: { id } });
+      const order = await prisma.order.findUnique({ where: { id }, include: DISPLAY });
       if (!order || !isParticipant(user, order)) throw notFound();
       return serialize(order);
     },
@@ -170,7 +183,7 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
         ...(query.source ? { source: query.source } : {}),
       };
       const [items, total] = await Promise.all([
-        prisma.order.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
+        prisma.order.findMany({ where, include: DISPLAY, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
         prisma.order.count({ where }),
       ]);
       return { data: items.map(serialize), meta: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) } };
