@@ -8,6 +8,29 @@ tags: [MIU, AI, matching, chatbot]
 
 # AI Features
 
+## Phase 2 Groq integration — current
+
+Current UI direction removes the separate chat text-sharing checkbox. The
+existing compact footer discloses that Send shares text with Groq; sending is
+the explicit action. The backend acknowledgement field is preserved. While a
+request is pending, a visible assistant bubble/spinner appears in the scrollable
+transcript and is scrolled into view; it disappears on success/failure/cancel.
+Reduced-motion users receive a static icon. No page layout/CSS file was changed.
+Validation: 19/19 assistant/model/transport tests, frontend lint and production
+build passed (existing bundle-size advisory). An isolated browser preview with
+delayed fictional replies verified no checkbox, visible/scrolled pending bubble,
+cleanup after success/failure, retained failed draft and 390px layout without
+horizontal overflow. No database writes or external Groq calls were needed.
+
+The user selected Groq for the existing chatbot and message translation.
+Server-only Chat Completions integration, sharing consent, recoverable failures,
+bounded context and shared request budgets are implemented. Actual inference
+is disabled without a configured user key/model; canned FAQs remain available.
+Translation rechecks order ownership and preserves original messages. No tools,
+private account context or automated account/verification/payment actions are
+available. See [Groq setup](../05-DEVELOPMENT/GROQ_SETUP.md) and
+[executed validation](../07-HANDOVER/MEMBER1_PROVIDERS_AND_POLICY.md).
+
 ## 1. Purpose
 
 Describe planned AI-assisted platform capabilities and related human oversight.
