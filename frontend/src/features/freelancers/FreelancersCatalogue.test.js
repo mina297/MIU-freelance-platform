@@ -21,6 +21,7 @@ const backendPeople = [
   {
     id: "11111111-1111-4111-8111-111111111111",
     displayName: "Omar N.",
+    hasPublicProfile: true,
     startingPriceEGP: 1500,
     skills: [{ id: "react", label: "React" }],
     services: [
@@ -98,6 +99,8 @@ test("the public directory loads providers from the API and renders them safely"
     for (const service of backendPeople.flatMap((person) => person.services))
       assert.ok(html.includes(`href="/services/${service.id}"`), service.id);
     assert.ok(html.includes(`href="/students/${backendPeople[0].id}"`));
+    // A provider without a public profile gets no link to a "Profile not found" page.
+    assert.ok(!html.includes(`href="/students/${backendPeople[1].id}"`));
     assert.match(html, /1,500/);
     assert.match(html, /Price unavailable/);
     assert.doesNotMatch(html, /disabled=""/);
