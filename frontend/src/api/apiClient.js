@@ -59,6 +59,8 @@ export async function apiRequest(
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    // 204 No Content (for example a DELETE) is a success with nothing to read.
+    if (response.status === 204) return { ok: true, status: 204, data: null, meta: null };
     const body = await response.json().catch(() => null);
     if (response.ok) {
       return body && typeof body === "object" && "data" in body

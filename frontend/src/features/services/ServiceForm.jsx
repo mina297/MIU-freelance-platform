@@ -1,11 +1,21 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import { orderStore } from "../orders/orderStore.js";
-import { serviceStore } from "./serviceStore.js";
-import { useServiceData } from "./useServiceData.js";
+import { useRemoteServiceData } from "./useRemoteServiceData.js";
 import {
+  createService,
+  loadMyService,
+  updateService,
+} from "../../api/servicesApi.js";
+import {
+  marketplaceCategories,
+  marketplaceSkills,
+} from "../../data/fixtures/marketplace.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
+import {
+  studentServiceAccess,
   serviceFormValues,
   validateService,
   newPackageRow,
@@ -22,12 +32,15 @@ import { formatEGP } from "../../utils/formatEGP.js";
 import "../projects/project-create.css";
 import "./service-manage.css";
 
+// A new service needs no request: it starts from empty values.
+const NEW_SERVICE = Object.freeze({ services: [], servicePackages: [], serviceExtras: [] });
+
 function Editor({ service, data, session }) {
   const { t, locale } = useLanguage();
 
   const navigate = useNavigate();
   const [values, setValues] = useState(() => serviceFormValues(service, data));
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [preview, setPreview] = useState(false);
   const heading = useRef(null);
@@ -49,24 +62,31 @@ function Editor({ service, data, session }) {
     setErrors(next);
     if (!Object.keys(next).length) setPreview(true);
   }
-  function save() {
-    const result = serviceStore.save(
-      values,
-      session,
-      service?.id,
-      submissionId,
-    );
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    const result = service
+      ? await updateService(service.id, values)
+      : await createService(values);
+    setSaving(false);
     if (!result.ok) {
-      setErrors(result.errors);
+      // Server field errors use the same names as the form (packages.0.name, ...).
+      const fieldErrors = Object.fromEntries(
+        (result.details ?? [])
+          .filter((item) => item && typeof item.field === "string")
+          .map((item) => [item.field, item.message]),
+      );
+      setErrors({
+        ...fieldErrors,
+        form:
+          result.reason === "unavailable"
+            ? "The service could not be reached. Check your connection and try again."
+            : (result.message ?? "The service could not be saved."),
+      });
       setPreview(false);
       return;
     }
-    navigate("/student/services", {
-      state: {
-        serviceNotice:
-          "Service saved — simulation. Publish a draft from My services when ready.",
-      },
-    });
+    navigate("/student/services", { state: { serviceNotice: true } });
   }
   const field = (name, label, value, onChange, props = {}) => ({
     name,
@@ -161,7 +181,7 @@ function Editor({ service, data, session }) {
       <div className="project-create__container service-manage__body">
         <p className="service-manage__disclosure">
           {t(
-            "Fictional demo only. Save requires a complete service and at least one valid package. New saves are private drafts. Unsaved values clear when leaving or switching account; all saved changes reset on refresh. Publishing requires approved student verification.",
+            "Save requires a complete service and at least one valid package. New saves are private drafts until you publish them from My services. Unsaved values clear when you leave this page. Publishing requires approved student verification.",
           )}
         </p>
         {preview ? (
@@ -198,8 +218,12 @@ function Editor({ service, data, session }) {
               <Button variant="outline" onClick={() => setPreview(false)}>
                 {t("Continue editing")}
               </Button>
-              <Button onClick={save}>
-                {service ? t("Save service changes") : t("Save private draft")}
+              <Button onClick={save} disabled={saving}>
+                {saving
+                  ? t("Saving…")
+                  : service
+                    ? t("Save service changes")
+                    : t("Save private draft")}
               </Button>
             </div>
           </section>
@@ -433,34 +457,59 @@ function Editor({ service, data, session }) {
   );
 }
 
-export default function ServiceForm() {
+export default function ServiceForm({ data: suppliedData }) {
   const { t } = useLanguage();
 
   const { serviceId } = useParams();
   const { session } = useAuth();
-  const data = useServiceData();
-  useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
+  const access = studentServiceAccess(session);
+  const remote = useRemoteServiceData(
+    serviceId ? suppliedData : (suppliedData ?? NEW_SERVICE),
+    () => loadMyService(serviceId, session.user),
+    serviceId ?? "new",
   );
-  const service = serviceId ? serviceStore.findOwned(serviceId, session) : null;
-  const error = serviceId ? serviceStore.editError(serviceId, session) : null;
-  if (error)
-    return (
-      <main className="project-create">
-        <div className="project-create__container service-manage__recovery">
-          <h1>{t("Service unavailable for editing")}</h1>
-          <p>{t(error)}</p>
-          <Link to="/student/services">{t("Return to My services")}</Link>
-        </div>
-      </main>
+  const recovery = (message) => (
+    <main className="project-create">
+      <div className="project-create__container service-manage__recovery">
+        <h1>{t("Service unavailable for editing")}</h1>
+        {message}
+        <Link to="/student/services">{t("Return to My services")}</Link>
+      </div>
+    </main>
+  );
+  if (access) return recovery(<p>{t(access)}</p>);
+  if (remote.state === "loading")
+    return recovery(<LoadingState message={t("Loading your service…")} />);
+  if (remote.state === "error" && remote.reason !== "not_found")
+    return recovery(
+      <ErrorState
+        title={t("Your service could not be loaded")}
+        onRetry={remote.retry}
+      />,
+    );
+  const service = serviceId
+    ? (remote.data?.services.find(
+        (item) =>
+          item.id === serviceId && item.studentId === session.user.id,
+      ) ?? null)
+    : null;
+  if (serviceId && !service)
+    return recovery(
+      <p>
+        {t("This service is unavailable or does not belong to your account.")}
+      </p>,
     );
   return (
     <Editor
       key={`${session.user.id}:${serviceId ?? "new"}`}
       service={service}
-      data={data}
+      data={{
+        // Same IDs as the backend taxonomy (backend/prisma/taxonomy.js); the form
+        // validates against these lists too.
+        categories: marketplaceCategories,
+        skills: marketplaceSkills,
+        ...remote.data,
+      }}
       session={session}
     />
   );
