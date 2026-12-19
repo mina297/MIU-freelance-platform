@@ -216,3 +216,12 @@ environment; no runtime or development dependencies were added.
 `StudentDashboard` in the shared router content outlet. The shared navbar, layout
 and student role guard are preserved. Mock sessions remain memory-only: refresh
 requires signing in again before returning to the dashboard.
+
+## Backend data (current)
+
+`/student/dashboard` now reads `GET /api/v1/student/dashboard`. The cards (applications sent,
+active and completed orders, published services), the latest-proposals table, the order
+breakdown and the earnings summary (payout after the platform fee, held, release pending,
+fees, in dispute, refunded) come from the database. The fictional fixtures, activity feed and
+preview-state selector were removed. There is no rating card: the summary does not include
+reviews. Payments stay sandbox.
