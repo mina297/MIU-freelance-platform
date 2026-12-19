@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 
-test("student management routes protect ownership and expose draft/publish/pause changes in public catalogue and details", async () => {
+// Drafts, publishing, pausing and removal are decided by the backend (see
+// backend/tests for those rules). These tests cover what the pages render.
+test("student management routes protect ownership and render own services, the form and edit values", async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL("../../../", import.meta.url)),
     server: { middlewareMode: true, hmr: false },
@@ -18,16 +20,15 @@ test("student management routes protect ownership and expose draft/publish/pause
     const { AuthContext } = await vite.ssrLoadModule(
       "/src/contexts/AuthContext.js",
     );
-    const { serviceStore } = await vite.ssrLoadModule(
-      "/src/features/services/serviceStore.js",
+    const { default: StudentServices } = await vite.ssrLoadModule(
+      "/src/features/services/StudentServices.jsx",
     );
-    const { getServiceById, getPackagesByService } = await vite.ssrLoadModule(
-      "/src/features/marketplace/selectors.js",
+    const { default: ServiceForm } = await vite.ssrLoadModule(
+      "/src/features/services/ServiceForm.jsx",
     );
-    const { orderStore } = await vite.ssrLoadModule(
-      "/src/features/orders/orderStore.js",
+    const { marketplaceData: data } = await vite.ssrLoadModule(
+      "/src/data/fixtures/marketplace.js",
     );
-    const orders = orderStore.getSnapshot();
     const student = {
       status: "authenticated",
       user: {
@@ -38,7 +39,7 @@ test("student management routes protect ownership and expose draft/publish/pause
         verificationStatus: "approved",
       },
     };
-    const render = (path, session = student) =>
+    const wrap = (path, element, pattern, session) =>
       renderToStaticMarkup(
         React.createElement(
           MemoryRouter,
@@ -46,11 +47,24 @@ test("student management routes protect ownership and expose draft/publish/pause
           React.createElement(
             AuthContext.Provider,
             { value: { session } },
-            React.createElement(Router),
+            pattern
+              ? React.createElement(
+                  Routes,
+                  null,
+                  React.createElement(Route, { path: pattern, element }),
+                )
+              : element,
           ),
         ),
       );
-    const list = render("/student/services");
+    const render = (path, session = student) =>
+      wrap(path, React.createElement(Router), null, session);
+    const list = wrap(
+      "/student/services",
+      React.createElement(StudentServices, { data }),
+      null,
+      student,
+    );
     assert.match(list, /Build a responsive React interface/);
     assert.doesNotMatch(
       list,
@@ -59,6 +73,8 @@ test("student management routes protect ownership and expose draft/publish/pause
     assert.equal((list.match(/<main\b/g) ?? []).length, 1);
     assert.match(list, /Keep service unchanged/);
     assert.match(list, /Confirm/);
+    // Through the router the list first loads from the API.
+    assert.match(render("/student/services"), /Loading your services/);
     const form = render("/student/services/new");
     for (const label of [
       "Service title",
@@ -73,15 +89,23 @@ test("student management routes protect ownership and expose draft/publish/pause
       assert.ok(form.includes(label), label);
     assert.equal((form.match(/<form\b/g) ?? []).length, 1);
     assert.equal((form.match(/<main\b/g) ?? []).length, 1);
-    assert.match(
-      render("/student/services/service_002/edit"),
-      /value="Build a responsive React interface"/,
-    );
-    const foreign = render("/student/services/service_001/edit");
+    const edit = (id, session = student) =>
+      wrap(
+        `/student/services/${id}/edit`,
+        React.createElement(ServiceForm, { data }),
+        "/student/services/:serviceId/edit",
+        session,
+      );
+    assert.match(edit("service_002"), /value="Build a responsive React interface"/);
+    const foreign = edit("service_001");
     assert.match(foreign, /Service unavailable for editing/);
     assert.doesNotMatch(
       foreign,
       /Responsive landing page design|1,800|value="1800"/,
+    );
+    assert.match(
+      render("/student/services/service_002/edit"),
+      /Loading your service/,
     );
     for (const session of [
       { status: "anonymous", user: null },
@@ -98,75 +122,6 @@ test("student management routes protect ownership and expose draft/publish/pause
           render(path, session),
           /Share your services|Service essentials|Build a responsive React interface/,
         );
-    const values = {
-      title: "Private service draft for route test",
-      description: "Fictional safe test scope",
-      categoryId: "writing",
-      skillIds: ["content_writing"],
-      packages: [
-        {
-          id: "new-package",
-          name: "Writing scope",
-          description: "One introduction",
-          includedFeatures: "Introduction\nEditable document",
-          priceEGP: "600",
-          deliveryDays: "3",
-        },
-      ],
-      extras: [],
-    };
-    const created = serviceStore.save(values, student, null, "route-create");
-    assert.equal(created.ok, true);
-    assert.match(
-      render("/student/services"),
-      /Private service draft for route test/,
-    );
-    assert.doesNotMatch(
-      render("/services"),
-      /Private service draft for route test/,
-    );
-    assert.match(
-      render(`/services/${created.service.id}`),
-      /Service unavailable/,
-    );
-    assert.equal(
-      serviceStore.transition(created.service.id, student, "publish").ok,
-      true,
-    );
-    assert.match(render("/services"), /Private service draft for route test/);
-    assert.match(render(`/services/${created.service.id}`), /Writing scope/);
-    assert.equal(getServiceById(created.service.id).status, "published");
-    assert.equal(getPackagesByService(created.service.id)[0].priceEGP, 600);
-    assert.equal(
-      serviceStore.transition(created.service.id, student, "pause").ok,
-      true,
-    );
-    assert.doesNotMatch(
-      render("/services"),
-      /Private service draft for route test/,
-    );
-    assert.match(
-      render(`/services/${created.service.id}`),
-      /Service unavailable/,
-    );
-    assert.equal(
-      serviceStore.transition(created.service.id, student, "remove").ok,
-      true,
-    );
-    assert.equal(getServiceById(created.service.id), null);
-    const salma = {
-      ...student,
-      user: {
-        ...student.user,
-        id: "student_001",
-        verificationStatus: "pending",
-      },
-    };
-    assert.match(
-      render("/student/services/service_001/edit", salma),
-      /linked to an order/,
-    );
-    assert.equal(orderStore.getSnapshot(), orders);
   } finally {
     await vite.close();
   }
