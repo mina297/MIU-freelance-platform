@@ -1,80 +1,66 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import DashboardLayout from "../shared/DashboardLayout.jsx";
 import { useDashboardSection } from "../shared/useDashboardSection.js";
 import { DashboardStat } from "../shared/DashboardUi.jsx";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { useLanguage } from "../../../i18n/LanguageContext.js";
-import { useEffect, useState } from "react";
 import { formatEGP } from "../../../utils/formatEGP.js";
-import { formatDate } from "../../../utils/formatDate.js";
+import { getClientDashboard } from "../../../api/dashboardApi.js";
 import {
-  clientJobs,
-  clientActivity,
+  PROJECT_FILTERS,
   clientMetrics,
+  clientProjectRows,
+  orderBreakdown,
+  proposalBreakdown,
   selectClientJobs,
+  spendingCards,
 } from "./clientDashboardModel.js";
-import { DashboardDialog } from "../shared/DashboardUi.jsx";
 import "../dashboard.css";
 import "./clientDashboard.css";
 import "../shared/dashboardTheme.css";
 import "../shared/dashboardThemePalette.css";
 
-import { asset } from "./clientDashboardAssets.js";
-import { Icon, Badge } from "./ClientDashboardUi.jsx";
-import { ReviewForm, JobsTable } from "./ClientDashboardPanels.jsx";
+import { Icon } from "./ClientDashboardUi.jsx";
+import { JobsTable } from "./ClientDashboardPanels.jsx";
 import { clientDashboardNavigation as navigation } from "./clientDashboardNavigation.js";
 
-export default function ClientDashboard() {
+/** `initialState` lets tests and previews render a loaded dashboard without a server. */
+export default function ClientDashboard({ initialState }) {
   const { t, locale } = useLanguage();
-
-  const { activeSection: section, navigate } = useDashboardSection(
+  const { session } = useAuth();
+  const { activeSection: section } = useDashboardSection(
     navigation.map(([id, label]) => ({ id, label })),
     "overview",
   );
-  const [jobs, setJobs] = useState(clientJobs);
-  const [scenario, setScenario] = useState("sample");
-  const [loaded, setLoaded] = useState(false);
-  const [dialog, setDialog] = useState(null);
-  const [reviews, setReviews] = useState({});
-  const [notice, setNotice] = useState("");
+  const [state, setState] = useState(initialState ?? { phase: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
-  const [notifications, setNotifications] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => setLoaded(true), 350);
-    return () => clearTimeout(timer);
-  }, [scenario]);
-  const visibleJobs = scenario === "empty" ? [] : jobs;
-  const metrics = clientMetrics(visibleJobs, scenario === "empty");
-  const active = visibleJobs.find(
-    (job) => job.id === "client_launch" && job.status === "In progress",
-  );
-  const completed = visibleJobs.filter((job) => job.status === "Completed");
-  const label = navigation.find(([key]) => key === section)[1];
 
-  function information(title, body) {
-    setDialog({ type: "info", title, body });
-  }
-  function help() {
-    information(
-      "Help & support",
-      "Support tickets and disputes await the support module. This fictional preview sends no messages.",
-    );
-  }
-  function finish(job) {
-    const completedOn = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Africa/Cairo",
-    }).format(new Date());
-    setJobs((current) =>
-      current.map((item) =>
-        item.id === job.id
-          ? { ...item, status: "Completed", completedOn }
-          : item,
-      ),
-    );
-    setDialog(null);
-    setNotice(
-      "Job marked as completed in this demo. No real payment or escrow release occurred.",
-    );
-  }
+  useEffect(() => {
+    if (initialState) return undefined;
+    let current = true;
+    getClientDashboard().then((result) => {
+      if (current)
+        setState(result.ok ? { phase: "ready", summary: result.summary } : { phase: "error", reason: result.reason });
+    });
+    return () => {
+      current = false;
+    };
+  }, [attempt, initialState]);
+  const retry = () => {
+    setState({ phase: "loading" });
+    setAttempt((n) => n + 1);
+  };
+
+  const summary = state.phase === "ready" ? state.summary : null;
+  const metrics = clientMetrics(summary);
+  const rows = clientProjectRows(summary);
+  const label = navigation.find(([key]) => key === section)[1];
+  const name = session.status === "authenticated" ? session.user.displayName : "";
+  const money = (amount) => formatEGP(amount, locale);
+
   return (
     <DashboardLayout
       contentOnly
@@ -84,200 +70,72 @@ export default function ClientDashboard() {
         id,
         label,
         icon: <Icon name={id} />,
-        badge: id === "applicants" ? metrics.applicants : undefined,
+        badge: id === "applicants" && metrics.applicants ? metrics.applicants : undefined,
       }))}
       defaultSection="overview"
       mainId="client-main"
       navLabel="Client workspace"
       caption="CLIENT WORKSPACE"
-      overlays={
-        <>
-          {dialog?.type === "info" && (
-            <DashboardDialog
-              title={t(dialog.title)}
-              close={() => setDialog(null)}
-            >
-              <p>{dialog.body}</p>
-              <button
-                className="sd-button sd-primary"
-                onClick={() => setDialog(null)}
-              >
-                {t("Close")}
-              </button>
-            </DashboardDialog>
-          )}
-          {dialog?.type === "job" && (
-            <DashboardDialog
-              title={dialog.job.title}
-              close={() => setDialog(null)}
-            >
-              <p>
-                {formatEGP(dialog.job.budget, locale)} • {dialog.job.status}{" "}
-                {t("• Deadline")} {formatDate(dialog.job.deadline, "en-GB")}
-              </p>
-              <p>
-                {dialog.job.applicants}{" "}
-                {t(
-                  "fictional applicants. Project details and editing await the marketplace module.",
-                )}
-              </p>
-              <button
-                className="sd-button sd-primary"
-                onClick={() => {
-                  setDialog(null);
-                  navigate("applicants");
-                }}
-              >
-                {t("View applicants")}
-              </button>
-            </DashboardDialog>
-          )}
-          {dialog?.type === "complete" && (
-            <DashboardDialog
-              title={t("Complete this job?")}
-              close={() => setDialog(null)}
-            >
-              <p>
-                {t(
-                  "All four fictional deliverables have been submitted. Confirm acceptance to complete",
-                )}{" "}
-                {dialog.job.title}{" "}
-                {t("in this demo. No real funds are released.")}
-              </p>
-              <div className="cd-actions">
-                <button
-                  className="sd-button sd-secondary"
-                  onClick={() => setDialog(null)}
-                >
-                  {t("Cancel")}
-                </button>
-                <button
-                  className="sd-button sd-primary"
-                  onClick={() => finish(dialog.job)}
-                >
-                  {t("Confirm completion")}
-                </button>
-              </div>
-            </DashboardDialog>
-          )}
-          {dialog?.type === "review" && (
-            <ReviewForm
-              job={dialog.job}
-              close={() => setDialog(null)}
-              submit={(review) => {
-                setReviews((current) => ({
-                  ...current,
-                  [dialog.job.id]: review,
-                }));
-                setDialog(null);
-                setNotice(
-                  "Review submitted for this demo session. It has not been published.",
-                );
-              }}
-            />
-          )}
-        </>
-      }
     >
       <div className="sd-welcome">
         <div>
-          <h1>{section === "overview" ? t("MIU Robotics Club") : t(label)}</h1>
-          <p>{t("Your talent, applications, and projects in one place.")}</p>
+          <h1>{section === "overview" ? name || t("Client dashboard") : t(label)}</h1>
+          <p>{t("Your projects, applicants and payments in one place.")}</p>
         </div>
-        <button
-          className="sd-button sd-primary"
-          onClick={() =>
-            information(
-              "Post a Job",
-              "The project editor (P-16) awaits the marketplace module. It will collect scope, skills, an EGP budget, and a deadline. No project has been published.",
-            )
-          }
-        >
+        <Link className="sd-button sd-primary" to="/client/projects/new">
           <Icon name="plus" />
           {t("Post a Job")}
-        </button>
+        </Link>
       </div>
-      <p className="cd-announcement" role="status">
-        {t(notice)}
-      </p>
-      {!loaded ? (
+
+      {state.phase === "loading" ? (
         <section role="status" className="sd-panel sd-loading">
           {t("Loading client dashboard…")}
           <div />
           <div />
         </section>
-      ) : scenario === "error" ? (
+      ) : state.phase === "error" ? (
         <section className="sd-panel sd-empty" role="alert">
           <h2>{t("Dashboard unavailable")}</h2>
-          <p>{t("Simulated load failure. Your demo changes are retained.")}</p>
-          <button
-            className="sd-button sd-primary"
-            onClick={() => {
-              setLoaded(false);
-              setScenario("sample");
-            }}
-          >
-            {t("Try again")}
-          </button>
+          <p>
+            {state.reason === "unauthorized"
+              ? t("Your session has ended. Sign in again to see your dashboard.")
+              : t("The dashboard could not be loaded. Please try again.")}
+          </p>
+          {state.reason === "unavailable" && (
+            <button className="sd-button sd-primary" onClick={retry}>
+              {t("Try again")}
+            </button>
+          )}
         </section>
       ) : (
         <>
           {section === "overview" && (
             <div className="sd-stats">
               {[
-                [
-                  "Open jobs",
-                  metrics.open,
-                  "Accepting applications",
-                  "briefcase",
-                ],
-                [
-                  "New applicants",
-                  metrics.applicants,
-                  t("Across {count} open jobs", { count: metrics.open }),
-                  "users",
-                ],
-                [
-                  "Active jobs",
-                  metrics.active,
-                  active ? "Ready for approval" : "No active work",
-                  "clock",
-                ],
-                [
-                  "Completed jobs",
-                  metrics.completed,
-                  "All time",
-                  "checkCircle",
-                ],
+                ["Open jobs", metrics.open, "Accepting applications", "briefcase"],
+                ["New applicants", metrics.applicants, "Waiting for your review", "users"],
+                ["Active jobs", metrics.active, metrics.active ? "Work in progress" : "No active work", "clock"],
+                ["Completed jobs", metrics.completed, "Accepted orders", "checkCircle"],
               ].map(([title, value, caption, icon]) => (
-                <DashboardStat
-                  key={title}
-                  label={title}
-                  value={value}
-                  caption={caption}
-                  icon={<Icon name={icon} />}
-                />
+                <DashboardStat key={title} label={title} value={value} caption={caption} icon={<Icon name={icon} />} />
               ))}
             </div>
           )}
+
           {section === "jobs" && (
             <div className="cd-filters">
               <label>
                 {t("Search jobs")}
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
+                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
               </label>
               <label>
                 {t("Status")}
-                <select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value)}
-                >
-                  {["All", "Open", "In progress", "Completed"].map((item) => (
-                    <option key={item}>{item}</option>
+                <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                  {PROJECT_FILTERS.map((item) => (
+                    <option key={item} value={item}>
+                      {t(item)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -294,289 +152,107 @@ export default function ClientDashboard() {
           )}
           {["overview", "jobs"].includes(section) && (
             <JobsTable
-              jobs={
-                section === "jobs"
-                  ? selectClientJobs(visibleJobs, query, status)
-                  : visibleJobs
-              }
-              filtered={section === "jobs" || !visibleJobs.length}
-              openJob={(job) => setDialog({ type: "job", job })}
+              jobs={section === "jobs" ? selectClientJobs(rows, query, status) : rows}
+              filtered={section === "jobs"}
             />
           )}
-          {["overview", "active"].includes(section) && (
-            <section>
-              <div className="sd-section-heading">
-                <div>
-                  <h2>{t("Active Jobs")}</h2>
-                  <p>
-                    {metrics.active} {t("active project")}
-                    {active ? t(" • final delivery ready to review") : "s"}
-                  </p>
-                </div>
-                {section === "overview" && (
-                  <button onClick={() => navigate("active")}>
-                    {t("View all →")}
-                  </button>
-                )}
-              </div>
-              {active ? (
-                <article className="sd-panel cd-active">
-                  <div className="cd-project-overview">
-                    <div>
-                      <Badge status="In progress" />
-                      <h3>{active.title}</h3>
-                      <p>
-                        {t(
-                          "Social announcement set and competition presentation templates.",
-                        )}
-                      </p>
-                    </div>
-                    <div className="cd-person">
-                      <span className="cd-initials">{t("SA")}</span>
-                      <div>
-                        <b>{t("Salma Ahmed")}</b>
-                        <small>{t("Student designer")}</small>
-                      </div>
-                    </div>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>{t("Agreed price")}</dt>
-                      <dd>{formatEGP(active.budget, locale)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("Deadline")}</dt>
-                      <dd>{formatDate(active.deadline, "en-GB")}</dd>
-                    </div>
-                  </dl>
-                  <div className="sd-progress">
-                    <div>
-                      <strong>{t("4 of 4 deliverables submitted")}</strong>
-                      <span>100%</span>
-                    </div>
-                    <progress
-                      max="100"
-                      value="100"
-                      aria-label={t(
-                        "Competition launch visuals delivery progress",
-                      )}
-                    />
-                  </div>
-                  <div className="cd-approval">
-                    <div>
-                      <b>{t("Ready for your approval")}</b>
-                      <p>
-                        {t(
-                          "Review the final files, then mark the job as completed.",
-                        )}
-                      </p>
-                    </div>
-                    <button
-                      className="sd-button sd-primary"
-                      onClick={() =>
-                        setDialog({ type: "complete", job: active })
-                      }
-                    >
-                      <Icon name="check" />
-                      {t("Mark as completed")}
-                    </button>
-                  </div>
-                </article>
-              ) : (
-                <div className="sd-panel sd-empty">
-                  {t("No active projects or service orders.")}
-                </div>
-              )}
-            </section>
+          {["overview", "jobs"].includes(section) && (
+            <p>
+              <Link to="/client/projects">{t("Manage all my projects")}</Link>
+            </p>
           )}
-          {["overview", "completed"].includes(section) &&
-            (completed.length
-              ? completed.map((job) => (
-                  <article className="sd-panel cd-review-reminder" key={job.id}>
-                    <div className="cd-person">
-                      {job.student === "Nour El-Sayed" ? (
-                        <img
-                          className="sd-avatar"
-                          src={asset("avatar")}
-                          width="40"
-                          height="40"
-                          alt={t("Fictional student avatar")}
-                        />
-                      ) : (
-                        <span className="cd-initials">{t("SA")}</span>
-                      )}
-                      <div>
-                        <b>{job.title}</b>
-                        <small>
-                          {t("Completed")}{" "}
-                          {formatDate(job.completedOn, "en-GB")} {t("by")}{" "}
-                          {job.student} •{" "}
-                          {reviews[job.id]
-                            ? t("Review submitted (demo)")
-                            : t("Review pending")}
-                        </small>
-                      </div>
-                    </div>
-                    <button
-                      className="sd-button sd-secondary"
-                      disabled={!!reviews[job.id]}
-                      onClick={() => setDialog({ type: "review", job })}
-                    >
-                      <Icon name="star" />
-                      {reviews[job.id] ? t("Reviewed") : t("Leave a review")}
-                    </button>
-                  </article>
-                ))
-              : section === "completed" && (
-                  <div className="sd-panel sd-empty">
-                    {t("No completed jobs to review yet.")}
-                  </div>
-                ))}
-          {section === "overview" && (
-            <div className="sd-supplement">
-              <section className="sd-panel sd-summary">
-                <h2>{t("Spending summary")}</h2>
-                <strong>
-                  {formatEGP(
-                    completed.reduce((total, job) => total + job.budget, 0),
-                    locale,
-                  )}
-                </strong>
-                <p>
-                  {t(
-                    "Agreed value of completed work in the available demo records",
-                  )}
-                </p>
-                <p>
-                  {t("Active work:")}{" "}
-                  {formatEGP(
-                    visibleJobs
-                      .filter((job) => job.status === "In progress")
-                      .reduce((total, job) => total + job.budget, 0),
-                    locale,
-                  )}
-                </p>
-                <small>
-                  {t(
-                    "Fictional work values, not processed payments. Fees, refunds, escrow and all-time spending are not calculated.",
-                  )}
-                </small>
-              </section>
-              <section className="sd-panel sd-summary">
-                <h2>{t("Recent activity")}</h2>
-                {visibleJobs.length ? (
-                  <ul>
-                    {notice && <li>{t(notice)}</li>}
-                    {clientActivity.map((event) => (
-                      <li key={event.id}>
-                        <span>{event.text}</span>
-                        <time dateTime={event.date}>
-                          {formatDate(event.date, "en-GB")}
-                        </time>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>{t("No recent activity yet.")}</p>
-                )}
-              </section>
-            </div>
-          )}
+
           {section === "applicants" && (
             <section className="sd-panel sd-summary">
               <h2>{t("Incoming applicants")}</h2>
-              <p>
-                {metrics.applicants}{" "}
-                {t("new applicants across your open jobs.")}
-              </p>
-              {visibleJobs
-                .filter((job) => job.status === "Open")
-                .map((job) => (
-                  <div className="cd-applicant-job" key={job.id}>
-                    <h3>{job.title}</h3>
-                    <p>
-                      {job.applicants} {t("applicants •")} {job.newApplicants}{" "}
-                      {t("new")}
-                    </p>
-                    <button
-                      className="sd-button sd-secondary"
-                      onClick={() =>
-                        information(
-                          "Proposal comparison",
-                          "Proposal comparison, student profiles, shortlisting, acceptance and rejection await the marketplace module (P-17). No applicant decision has been recorded.",
-                        )
-                      }
-                    >
-                      {t("Review applicants")}
-                    </button>
-                  </div>
+              <p>{t("Proposals received on your projects, by status.")}</p>
+              <ul>
+                {proposalBreakdown(summary).map((item) => (
+                  <li key={item.key}>
+                    <span>{t(item.label)}</span> <b>{item.value}</b>
+                  </li>
                 ))}
-              {!metrics.open && (
-                <p>{t("No open projects receiving applicants.")}</p>
-              )}
+              </ul>
+              <Link className="sd-button sd-secondary" to="/client/projects">
+                {t("Review applicants")}
+              </Link>
             </section>
           )}
+
+          {["overview", "active", "completed"].includes(section) && (
+            <section className="sd-panel sd-summary">
+              <h2>{section === "completed" ? t("Completed Jobs") : t("Orders")}</h2>
+              <p>
+                {metrics.active} {t("in progress")} • {metrics.completed} {t("completed")}
+                {metrics.awaitingPayment ? ` • ${metrics.awaitingPayment} ${t("awaiting payment")}` : ""}
+              </p>
+              {summary.orders.total ? (
+                <ul>
+                  {orderBreakdown(summary).map((item) => (
+                    <li key={item.key}>
+                      <span>{t(item.label)}</span> <b>{item.value}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t("No active projects or service orders.")}</p>
+              )}
+              <div className="cd-actions">
+                <Link className="sd-button sd-secondary" to="/client/orders">
+                  {t("Open my orders")}
+                </Link>
+                {metrics.awaitingPayment > 0 && (
+                  <Link className="sd-button sd-primary" to="/payments">
+                    {t("Pay for my orders")}
+                  </Link>
+                )}
+              </div>
+            </section>
+          )}
+
+          {section === "overview" && (
+            <section className="sd-panel sd-summary">
+              <h2>{t("Spending summary")}</h2>
+              <strong>{money(summary.payments.paidEGP ?? 0)}</strong>
+              <p>{t("Paid so far across your orders, held in escrow until each order is accepted.")}</p>
+              <ul>
+                {spendingCards(summary.payments)
+                  .filter((card) => card.label !== "Paid so far")
+                  .map((card) => (
+                    <li key={card.label}>
+                      <span>{t(card.label)}</span> <b>{money(card.value)}</b>
+                    </li>
+                  ))}
+              </ul>
+              <small>{t("Sandbox payments. No real money moves.")}</small>
+              <Link to="/payments">{t("Open Payments & escrow")}</Link>
+            </section>
+          )}
+
           {section === "profile" && (
             <section className="sd-panel sd-summary">
-              <h2>{t("MIU Robotics Club")}</h2>
-              <p>{t("Fictional organization profile • MIU community")}</p>
-              <p>
-                {t(
-                  "Profile editing and identity verification await their owning modules.",
-                )}
-              </p>
+              <h2>{name}</h2>
+              <p>{t("Your public client profile and account details.")}</p>
+              <Link className="sd-button sd-secondary" to="/profile">
+                {t("My profile")}
+              </Link>
             </section>
           )}
           {section === "settings" && (
             <section className="sd-panel sd-summary">
-              <h2>{t("Demo preferences")}</h2>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={notifications}
-                  onChange={(event) => setNotifications(event.target.checked)}
-                />{" "}
-                {t("Show demo notification reminders")}
-              </label>
-              <p role="status">
-                {t("Reminders")} {notifications ? t("enabled") : t("disabled")}{" "}
-                {t("for this visit.")}
-              </p>
-              <p>
-                {t(
-                  "Password, language and session management await account integration.",
-                )}
-              </p>
+              <h2>{t("Account settings")}</h2>
+              <p>{t("Password, language and session management are in your account settings.")}</p>
+              <Link className="sd-button sd-secondary" to="/profile/edit">
+                {t("Edit my profile")}
+              </Link>
             </section>
           )}
         </>
       )}
       <footer className="sd-footer">
         <span>{t("© 2026 MIU Freelance")}</span>
-        <button onClick={help}>{t("Help & support")}</button>
+        <Link to="/help">{t("Help & support")}</Link>
       </footer>
-      <details className="sd-demo-controls">
-        <summary>{t("Frontend demo · fictional data")}</summary>
-        <p>
-          {t(
-            "No real authentication, verification, payment or escrow. Changes reset on reload. The design’s 24 posted / 18 completed totals are fictional aggregates; only four job records are supplied. Dates reproduce the design snapshot. Service orders, transactions, messages, project editing and proposal decisions await their owning modules.",
-          )}
-        </p>
-        <label>
-          {t("Preview state")}{" "}
-          <select
-            value={scenario}
-            onChange={(event) => {
-              setLoaded(false);
-              setScenario(event.target.value);
-            }}
-          >
-            <option value="sample">{t("Sample data")}</option>
-            <option value="empty">{t("Empty")}</option>
-            <option value="error">{t("Error")}</option>
-          </select>
-        </label>
-      </details>
     </DashboardLayout>
   );
 }
