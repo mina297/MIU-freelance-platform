@@ -8,6 +8,12 @@ tags: [MIU, data-models, database]
 
 # MIU Freelance Platform — Data Models
 
+19 December Stripe sandbox: Payment adds nullable `stripeTransactionId`, `paidAt`
+and `paymentDetails` (cardBrand/cardLast4 only). Existing unique `providerRef`
+stores the PaymentIntent ID; `provider` is STRIPE_TEST. Order terms/amounts and
+instalment/escrow states remain authoritative. Migration is prepared, not deployed.
+See [Stripe checkout](../06-MODULES/STRIPE_CHECKOUT.md) for exact mappings.
+
 Current M1 additions: VerificationDocumentType.MIU_ID; per-case
 evidenceDeleteAfter/evidenceDeletedAt; client self-declaration in simulated
 evidence JSON; and private NotificationEmail outbox (unique user/event key,

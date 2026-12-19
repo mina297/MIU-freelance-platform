@@ -7,6 +7,10 @@ tags: [MIU, pages, routing]
 
 # MIU Freelance Platform — Pages and Routes
 
+19 December: client-only `/payments/:orderId/checkout` opens Stripe test checkout
+from the payable order's action in `/payments` or `/payments/:orderId`. Existing
+legacy checkout redirects remain. See [Stripe checkout](../06-MODULES/STRIPE_CHECKOUT.md).
+
 Latest user direction, 18 December: the original full Profile Settings interface
 and its eight existing student sections are restored. Client Profile settings
 again opens `/profile/edit`; the newly added client settings menu was removed.

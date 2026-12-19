@@ -8,6 +8,12 @@ tags: [MIU, API, backend]
 
 # MIU Freelance Platform — API Contracts
 
+19 December: [Stripe test checkout](../06-MODULES/STRIPE_CHECKOUT.md) documents
+`GET /api/v1/payments/stripe-config`, authenticated client-only
+`POST /api/v1/orders/stripe-intent` and `/orders/stripe-confirm`, and the signed
+raw-body `POST /api/webhooks/stripe` (also `/api/v1/webhooks/stripe`). Existing
+simulated checkout/provider-event entry points now return 410 in the app.
+
 ### Current Member 1 provider/policy additions
 
 `GET /api/v1/assistant/config` is public and returns available/provider (no
