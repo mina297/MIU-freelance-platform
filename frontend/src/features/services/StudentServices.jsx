@@ -1,10 +1,17 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import { orderStore } from "../orders/orderStore.js";
-import { serviceStore } from "./serviceStore.js";
-import { useServiceData } from "./useServiceData.js";
+import { useRemoteServiceData } from "./useRemoteServiceData.js";
+import { studentServiceAccess } from "./serviceFormModel.js";
+import {
+  loadMyServices,
+  pauseService,
+  publishService,
+  removeService,
+} from "../../api/servicesApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import Button from "../../components/ui/Button.jsx";
 import Input from "../../components/ui/Input.jsx";
 import Select from "../../components/ui/Select.jsx";
@@ -14,25 +21,48 @@ import { formatEGP } from "../../utils/formatEGP.js";
 import "../projects/project-create.css";
 import "./service-manage.css";
 
-function ServiceActions({ service, session, onResult }) {
+const ACTIONS = { publish: publishService, pause: pauseService, remove: removeService };
+
+/** Why an action is not offered for a listing's current status (the server rechecks). */
+function actionError(service, action) {
+  if (action === "pause" && service.status !== "published")
+    return "Only published services can be paused.";
+  if (action === "publish" && !["draft", "paused"].includes(service.status))
+    return "Only drafts or paused services can be published.";
+  return null;
+}
+
+function failureMessage(result) {
+  if (result.reason === "unavailable")
+    return "The service could not be reached. Check your connection and try again.";
+  if (result.reason === "unauthorized") return "Your session ended. Sign in again.";
+  return result.message ?? "This change could not be saved. Reload and try again.";
+}
+
+function ServiceActions({ service, onResult }) {
   const { t } = useLanguage();
 
   const [action, setAction] = useState(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const keepButton = useRef(null);
-  const editError = serviceStore.editError(service.id, session);
   function close() {
+    if (busy) return;
     setAction(null);
     setError("");
   }
-  function confirm() {
-    const result = serviceStore.transition(service.id, session, action);
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    const result = await ACTIONS[action](service.id);
+    setBusy(false);
     if (!result.ok) {
-      setError(result.errors.form);
+      setError(failureMessage(result));
       return;
     }
     const completed = action;
-    close();
+    setAction(null);
+    setError("");
     onResult(
       t("{title}: {status}.", {
         title: service.title,
@@ -50,18 +80,12 @@ function ServiceActions({ service, session, onResult }) {
   return (
     <div className="service-manage__actions">
       <div className="project-create__success-links">
-        {!editError && (
-          <Link to={`/student/services/${service.id}/edit`}>
-            {t("Edit service")}
-          </Link>
-        )}
+        <Link to={`/student/services/${service.id}/edit`}>
+          {t("Edit service")}
+        </Link>
         {[service.status === "published" ? "pause" : "publish", "remove"].map(
           (item) => {
-            const reason = serviceStore.transitionError(
-              service.id,
-              session,
-              item,
-            );
+            const reason = actionError(service, item);
             return (
               <div key={item}>
                 <Button
@@ -84,7 +108,6 @@ function ServiceActions({ service, session, onResult }) {
           },
         )}
       </div>
-      {editError && <p className="service-manage__help">{editError}</p>}
       <Modal
         open={!!action}
         onClose={close}
@@ -100,7 +123,7 @@ function ServiceActions({ service, session, onResult }) {
         description={t(
           action === "remove"
             ? t(
-                "This removes the listing and its packages/extras for this session. No undo is available; refresh restores fixtures.",
+                "This permanently removes the listing and its packages and extras. A service that already has orders cannot be removed; pause it instead.",
               )
             : action === "pause"
               ? "The listing will disappear from public discovery. Existing orders are not cancelled or changed."
@@ -108,12 +131,18 @@ function ServiceActions({ service, session, onResult }) {
         )}
         actions={
           <>
-            <Button variant="outline" ref={keepButton} onClick={close}>
+            <Button
+              variant="outline"
+              ref={keepButton}
+              onClick={close}
+              disabled={busy}
+            >
               {t("Keep service unchanged")}
             </Button>
             <Button
               variant={action === "remove" ? "destructive" : "primary"}
               onClick={confirm}
+              disabled={busy}
             >
               {t("Confirm")} {action}
             </Button>
@@ -131,17 +160,17 @@ function ServiceActions({ service, session, onResult }) {
   );
 }
 
-function Workspace() {
+function Workspace({ data: suppliedData }) {
   const { t, locale } = useLanguage();
 
   const { session } = useAuth();
   const location = useLocation();
-  const data = useServiceData();
-  useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
+  const remote = useRemoteServiceData(
+    suppliedData,
+    () => loadMyServices(session.user),
+    session.user.id,
   );
+  const data = remote.data;
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [notice, setNotice] = useState("");
@@ -154,7 +183,7 @@ function Workspace() {
   useEffect(() => {
     if (actionCount) resultsHeading.current?.focus();
   }, [actionCount]);
-  const own = data.services.filter(
+  const own = (data?.services ?? []).filter(
     (service) => service.studentId === session.user.id,
   );
   const visible = own
@@ -198,13 +227,13 @@ function Workspace() {
       <div className="project-create__container service-manage__body">
         <p className="service-manage__disclosure">
           {t(
-            "Simulated service management. Drafts and paused listings are not public. Changes reset on refresh. Existing orders are never cancelled or repriced by these actions.",
+            "Drafts and paused listings are not public. Publishing, pausing or editing a service never cancels or reprices an existing order.",
           )}
         </p>
         {location.state?.serviceNotice && (
           <p className="service-manage__disclosure">
             {t(
-              "A service was saved in this demo session. New drafts must be published to appear publicly.",
+              "Your service was saved. New drafts must be published to appear publicly.",
             )}
           </p>
         )}
@@ -251,6 +280,15 @@ function Workspace() {
               {visible.length} {t("of")} {own.length} {t("services shown")}
             </p>
           </div>
+          {remote.state === "loading" && (
+            <LoadingState message={t("Loading your services…")} />
+          )}
+          {remote.state === "error" && (
+            <ErrorState
+              title={t("Your services could not be loaded")}
+              onRetry={remote.retry}
+            />
+          )}
           <div className="service-manage__list">
             {visible.map((service) => {
               const pack = startingPackage(service.id, data);
@@ -280,17 +318,17 @@ function Workspace() {
                   )}
                   <ServiceActions
                     service={service}
-                    session={session}
                     onResult={(message) => {
                       setNotice(message);
                       setActionCount((count) => count + 1);
+                      remote.retry();
                     }}
                   />
                 </article>
               );
             })}
           </div>
-          {!visible.length && (
+          {remote.state === "ready" && !visible.length && (
             <div className="project-create__panel service-manage__card">
               <h3>
                 {own.length
@@ -311,7 +349,18 @@ function Workspace() {
   );
 }
 
-export default function StudentServices() {
+export default function StudentServices({ data }) {
+  const { t } = useLanguage();
   const { session } = useAuth();
-  return <Workspace key={session.user.id} />;
+  const access = studentServiceAccess(session);
+  if (access)
+    return (
+      <main className="project-create">
+        <div className="project-create__container service-manage__recovery">
+          <h1>{t("My services")}</h1>
+          <p>{t(access)}</p>
+        </div>
+      </main>
+    );
+  return <Workspace key={session.user.id} data={data} />;
 }

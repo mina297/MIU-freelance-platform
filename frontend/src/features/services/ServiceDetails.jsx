@@ -8,7 +8,8 @@ import {
   Plus,
   Clock3,
 } from "lucide-react";
-import { useServiceData } from "./useServiceData.js";
+import { useRemoteServiceData } from "./useRemoteServiceData.js";
+import { loadServiceDetails } from "../../api/servicesApi.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import Card from "../../components/ui/Card.jsx";
 import LoadingState from "../../components/feedback/LoadingState.jsx";
@@ -21,13 +22,26 @@ import "./service-details.css";
 export default function ServiceDetails({
   serviceId,
   data: suppliedData,
-  state = "ready",
-  onRetry,
+  state: suppliedState,
+  onRetry: suppliedRetry,
 }) {
   const { t, locale } = useLanguage();
 
-  const data = useServiceData(suppliedData);
   const params = useParams();
+  const id = serviceId ?? params.serviceId;
+  const remote = useRemoteServiceData(
+    suppliedData,
+    () => loadServiceDetails(id),
+    id,
+  );
+  const data = remote.data;
+  // A missing or unpublished listing is the "unavailable" page, not an error.
+  const state =
+    suppliedState ??
+    (remote.state === "error" && remote.reason === "not_found"
+      ? "ready"
+      : remote.state);
+  const onRetry = suppliedRetry ?? remote.retry;
   if (state === "loading")
     return (
       <div className="services-container service-details__recovery">
@@ -46,7 +60,7 @@ export default function ServiceDetails({
         <Link to="/services">{t("Back to services")}</Link>
       </div>
     );
-  const details = publicServiceDetails(serviceId ?? params.serviceId, data);
+  const details = data ? publicServiceDetails(id, data) : null;
   if (!details)
     return (
       <div className="services-container service-details__recovery">
@@ -121,11 +135,11 @@ export default function ServiceDetails({
                 </a>
               )}
               <small>
-                {t("Configure a simulated order. No real payment or escrow.")}
+                {t("Order a package, then pay in sandbox mode. No real money moves.")}
               </small>
               {starting && (
                 <Link to={`/services/${service.id}/order`}>
-                  {t("Configure demo order")}
+                  {t("Order this service")}
                 </Link>
               )}
             </aside>
@@ -135,7 +149,7 @@ export default function ServiceDetails({
       <div className="services-container service-details__body">
         <p className="services-disclosure">
           {t(
-            "Fictional Phase 1 service. Prices are in EGP. No order, payment, message or notification is created on this page.",
+            "Prices are in EGP. Nothing is ordered or paid on this page; choose a package on the order page to place an order.",
           )}
         </p>
         <div className="service-details__overview">
@@ -184,7 +198,7 @@ export default function ServiceDetails({
             )}
             <p>
               {t(
-                "Open the profile for declared details and demo reviews. Service tags do not certify qualifications, verification or availability.",
+                "Open the profile for declared details and reviews. Service tags do not certify qualifications, verification or availability.",
               )}
             </p>
           </Card>
@@ -214,7 +228,7 @@ export default function ServiceDetails({
               <p className="services-eyebrow">{t("ROOM FOR A LITTLE MORE")}</p>
               <h2 id="service-extras-title">{t("Optional extras")}</h2>
             </div>
-            <p>{t("Select extras in the demo ordering form.")}</p>
+            <p>{t("Select extras on the order page.")}</p>
           </div>
           {extras.length ? (
             <div className="service-details__extras">
