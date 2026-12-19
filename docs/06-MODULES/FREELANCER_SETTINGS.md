@@ -126,7 +126,7 @@ This frontend increment does not mark the full requirements complete.
 The same inline, arrow-free heading list is shared by every settings section
 with more than one content heading: Account Information (completion/contact),
 Login & Security (password/preferences/sessions), Notifications (five groups),
-Payments & Payouts (methods/notifications/history), Preferences (workspace/
+Payments & Payouts (sandbox note/notifications/history link), Preferences (workspace/
 communication), and Account Management (download/actions). Professional Profile
 and Privacy & Visibility each have one content heading and remain ordinary links.
 `settingsSectionHeadings` holds stable heading IDs; cards and management groups
@@ -257,10 +257,12 @@ ordinary actions.
   tracking is invented. Rate visibility filters the local public-profile view
   model. Search indexing/message delivery permissions remain stored preferences,
   without server enforcement. These controls are not production authorization.
-- Payments: only three predefined fictional masked methods can be added/removed
-  and selected for preferred payout. Removal requires confirmation and Save to
-  persist. No real card/account details, credentials, payment or payout processing.
-  The payout history shows an honest empty state and links to existing Orders.
+- Payments: the fake saved-methods editor was removed. The tab now shows a sandbox
+  note (EGP only, two escrow instalments, platform fee on release; no card/account
+  details or real payouts), the notification toggle, and a payout-history card that
+  links to the dedicated Payments & Escrow page (`/payments`), which holds the real
+  per-order amounts. The `methods`/`preferred` draft fields remain in the model only
+  for backward-compatible stored settings.
   Currency is fixed to EGP.
 - Preferences: English/Arabic and Light/Dark/System apply via shared providers on
   Save. Saved student preferences restore after sign-in; a new provider retains
