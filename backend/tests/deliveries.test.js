@@ -25,6 +25,72 @@ function setup(status = "IN_PROGRESS") {
   return { prisma, deliveries, order };
 }
 
+describe("acceptance tells payments", () => {
+  test("a payments retry preserves the committed completion notification without duplicating it", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    const alerts = [];
+    let signals = 0;
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "DELIVERED" });
+    const deliveries = createDeliveriesService({
+      prisma, orders,
+      notifications: { prepare: async () => async (_tx, event) => alerts.push(event) },
+      onAccepted: async () => {
+        assert.equal(prisma.orders.get(order.id).status, "COMPLETED");
+        assert.equal(alerts.length, 1);
+        if (++signals === 1) throw new Error("payments down");
+      },
+    });
+    await assert.rejects(deliveries.complete(client, order.id), /payments down/);
+    assert.equal((await deliveries.complete(client, order.id)).changed, false);
+    assert.equal(signals, 2);
+    assert.equal(alerts.length, 1);
+    assert.equal(alerts[0].eventKey, `order:${order.id}:completed`);
+    assert.equal(alerts[0].userId, student.id);
+  });
+
+  test("a failed completion notification rolls back acceptance and does not signal payments", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    let signals = 0;
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "DELIVERED" });
+    const deliveries = createDeliveriesService({
+      prisma, orders,
+      notifications: { prepare: async () => async () => { throw new Error("notification down"); } },
+      onAccepted: async () => { signals++; },
+    });
+    await assert.rejects(deliveries.complete(client, order.id), /notification down/);
+    assert.equal(prisma.orders.get(order.id).status, "DELIVERED");
+    assert.equal(signals, 0);
+  });
+
+  test("accepting a delivery signals payments, and repeating it signals again so an interrupted accept can finish", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    const signals = [];
+    const deliveries = createDeliveriesService({ prisma, orders, onAccepted: async (orderId, actorId) => signals.push([orderId, actorId]) });
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "IN_PROGRESS" });
+    await deliveries.submitDelivery(student, order.id, { message: "Done." });
+    await rejects(deliveries.complete(student, order.id), 403, "FORBIDDEN");
+    assert.equal(signals.length, 0, "no signal for a refused accept");
+    assert.equal((await deliveries.complete(client, order.id)).changed, true);
+    assert.equal((await deliveries.complete(client, order.id)).changed, false);
+    assert.deepEqual(signals, [[order.id, client.id], [order.id, client.id]]);
+  });
+
+  test("a payments failure leaves the order accepted and a retry finishes the job", async () => {
+    const prisma = createFakeDeliveryPrisma();
+    const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+    let down = true;
+    const deliveries = createDeliveriesService({ prisma, orders, onAccepted: async () => { if (down) throw new Error("payments down"); } });
+    const order = prisma.seedOrder({ clientId: client.id, studentId: student.id, status: "IN_PROGRESS" });
+    await deliveries.submitDelivery(student, order.id, { message: "Done." });
+    await assert.rejects(deliveries.complete(client, order.id), /payments down/);
+    down = false;
+    assert.equal((await deliveries.complete(client, order.id)).order.status, "COMPLETED");
+  });
+});
+
 describe("requirement notes", () => {
   test("the client adds notes and both sides read them in order", async () => {
     const { deliveries, order } = setup();

@@ -69,6 +69,18 @@ function createCasesService({ prisma, audit, related = {} }) {
   return {
     open,
 
+    // Closes the open case about a subject when its own module decided it (for example the
+    // Super Admin deciding a disputed escrow). Takes the caller's transaction; returns the
+    // case id, or null when there was no open case. The decision is recorded in history.
+    async resolveSubject(tx, { committee, subjectType, subjectId, actorId, outcome, reason }) {
+      const found = await tx.reviewCase.findFirst({ where: { committee, subjectType, subjectId, status: { in: ["OPEN", "ASSIGNED", "ESCALATED"] } } });
+      if (!found) return null;
+      const data = { status: "RESOLVED", outcome, decisionReason: reason, decidedById: actorId, resolvedAt: new Date() };
+      if (!(await move(tx, found.id, { from: ["OPEN", "ASSIGNED", "ESCALATED"], data }))) return null;
+      await record(tx, { caseId: found.id, actorId, action: "final_decision", from: found.status, to: "RESOLVED", reason: `${outcome}: ${reason}` });
+      return found.id;
+    },
+
     // For committee modules that act on a case's subject (e.g. Marketplace Operations
     // hiding a review): the same assigned-case check, and a history and audit entry for
     // an action that does not change the case status. Both take the caller's transaction.

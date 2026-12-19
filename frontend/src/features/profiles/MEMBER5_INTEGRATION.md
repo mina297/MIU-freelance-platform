@@ -1,5 +1,15 @@
 # Member 5 — Profiles, Reviews and Support integration
 
+## Public student summary API — 18 December 2026
+
+`GET /api/v1/students/:id/summary` returns Member 1's approved public fields
+(`getPublicStudentSummary`) plus Member 2's rating summary from published reviews
+(hidden reviews never count). Missing, unpublished, suspended and non-student
+accounts are one 404. On `/students/:id` for a server (UUID) profile, the page
+keeps Member 1's profile loading and states, and replaces the stored zero rating
+with this summary's rating once it loads. Demo profiles (`student_001`, …) keep
+their local data. See [Member 5 — Public student summary](../../../../docs/04-ARCHITECTURE/M5_PUBLIC_STUDENT_SUMMARY.md).
+
 ## Integrated freelancer settings — 3 December 2026
 
 Student Profile settings now swaps the local profile tabs/content for eight
