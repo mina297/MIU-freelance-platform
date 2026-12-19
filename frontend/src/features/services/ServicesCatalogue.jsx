@@ -2,7 +2,8 @@ import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Layers3, Search, SlidersHorizontal } from "lucide-react";
-import { useServiceData } from "./useServiceData.js";
+import { useRemoteServiceData } from "./useRemoteServiceData.js";
+import { buildServiceSnapshot, loadServiceCatalogue } from "../../api/servicesApi.js";
 import Button from "../../components/ui/Button.jsx";
 import Input from "../../components/ui/Input.jsx";
 import Select from "../../components/ui/Select.jsx";
@@ -17,14 +18,19 @@ import {
 } from "./serviceCatalogueModel.js";
 import "./services-catalogue.css";
 
+const EMPTY = buildServiceSnapshot({});
+
 export default function ServicesCatalogue({
   data: suppliedData,
-  state = "ready",
-  onRetry,
+  state: suppliedState,
+  onRetry: suppliedRetry,
 }) {
   const { t, count } = useLanguage();
 
-  const data = useServiceData(suppliedData);
+  const remote = useRemoteServiceData(suppliedData, loadServiceCatalogue, "catalogue");
+  const state = suppliedState ?? remote.state;
+  const onRetry = suppliedRetry ?? remote.retry;
+  const data = remote.data ?? EMPTY;
   const [filters, setFilters] = useState({ ...EMPTY_SERVICE_FILTERS });
   const [draft, setDraft] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -108,7 +114,7 @@ export default function ServicesCatalogue({
         </form>
         <p className="services-disclosure">
           {t(
-            "Fictional Phase 1 listings. Prices and delivery describe the starting package. Open a service to compare packages and configure a simulated order. Profiles and payment processing are not connected yet.",
+            "Published student listings. Prices and delivery describe the starting package. Open a service to compare packages and place an order; payments run in sandbox mode, so no real money moves.",
           )}
         </p>
         <div

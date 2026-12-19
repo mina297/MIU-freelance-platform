@@ -20,7 +20,25 @@ The service marketplace is inspired by Khamsat.
 
 Implemented backend modules: `services` (packages and extras, draft, publish, pause, remove), `quotes` (price calculated on the server), `orders` (one order model for project and service orders, agreed terms copied into the order, `Idempotency-Key` for service orders), `deliveries` (requirement notes, numbered deliveries, revision requests, completion) and `reviews` (one client review per completed order, public student ratings). Payments and escrow are a separate module ([Payments and Escrow](PAYMENTS_AND_ESCROW.md)). Endpoints, statuses and rules: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
 
-The React screens described below still run on the Phase 1 demonstration data; connecting them to these endpoints is the next frontend step, so the demo notes stay valid until then.
+### Frontend connected to the backend (Phase 2, 19 December 2026)
+
+These screens now call the backend through `frontend/src/api/servicesApi.js` (built on the shared `apiClient.js`):
+
+| Route | Calls |
+|---|---|
+| `/services` (catalogue) | `GET /services` (every page), `GET /categories`, `GET /skills`, `GET /freelancers` for provider names |
+| `/services/:serviceId` (details) | `GET /services/:id`, taxonomy, `GET /students/:id/summary` for the provider name |
+| `/services/:serviceId/order` | `POST /services/:id/quote` on each selection change (the server prices every selection), then `POST /services/:id/orders` with one `Idempotency-Key` per confirmation; after ordering, the client goes to `/payments/:orderId` to pay in sandbox mode |
+| `/student/services` | `GET /services/mine`, `POST /services/:id/publish`, `/pause`, `DELETE /services/:id` (409 `SERVICE_COMMITTED` is shown as "pause it instead") |
+| `/student/services/new`, `/student/services/:serviceId/edit` | `GET /services/:id` (owner), `POST /services`, `PATCH /services/:id`; server field errors (`packages.0.name` …) are shown on the matching form fields |
+
+`useRemoteServiceData` gives each page loading, error (with retry) and ready states. A missing or unpublished listing shows the "unavailable" page, not an error. The Phase 1 `serviceStore` stays only for tests and for screens that are not connected yet.
+
+Not connected yet (still Phase 1 demonstration data): the order screens (`/orders/:orderId`, `/client/orders`, `/student/orders`, delivery workspace), the freelancer directory page, projects and proposals. The service-form category and skill lists still come from the frontend fixtures; their IDs match `backend/prisma/taxonomy.js`.
+
+Client verification before ordering is a pending team decision: the backend lets any active client order, and the order page follows the backend (the Phase 1 page required approved verification).
+
+The Phase 1 notes below describe the earlier demonstration and stay as history.
 
 Still open (not implemented): order cancellation and refunds, order messages, and editing a review.
 
