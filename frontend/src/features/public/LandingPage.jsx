@@ -587,7 +587,6 @@ export default function LandingPage() {
                 <summary>{t("UI previews")}</summary>
                 <Link to="/loading-demo">{t("Loading states")}</Link>
                 <Link to="/error-demo">{t("Error states")}</Link>
-                <Link to="/Checkout">{t("Checkout frontend preview")}</Link>
                 <Link to="/SuperAdmin">{t("Super Admin frontend preview")}</Link>
               </details>
             </nav>

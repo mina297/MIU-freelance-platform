@@ -93,4 +93,16 @@ export default {
   "Save {title}": "حفظ {title}",
   "Unsave {title}": "إلغاء حفظ {title}",
   "Use 500 characters or fewer.": "استخدم ٥٠٠ حرف أو أقل.",
+  // Request chrome for the public Help Center. Article text stays on the API.
+  // Arabic here is the same unapproved draft as the rest of this catalogue.
+  // These count sentences do not change an article's draft or approved status.
+  "Loading help articles…": "جارٍ تحميل مقالات المساعدة…",
+  "Help articles could not be loaded.": "تعذّر تحميل مقالات المساعدة.",
+  "No help articles are available.": "لا توجد مقالات مساعدة متاحة.",
+  "No articles match “{query}”.": "لا توجد مقالات تطابق «{query}».",
+  "No articles in this category.": "لا توجد مقالات في هذه الفئة.",
+  "No help article matches {slug}.": "لا يوجد مقال مساعدة يطابق {slug}.",
+  "Showing {articles} and {faqs}.": "{articles} و{faqs}.",
+  "Showing {articles} and {faqs} for “{query}”.":
+    "{articles} و{faqs} عن «{query}».",
 };

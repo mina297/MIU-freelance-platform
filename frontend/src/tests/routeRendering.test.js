@@ -300,7 +300,7 @@ test("landing route renders Figma sections, safe discovery and existing auth nav
     for (const path of [
       "/freelancers", "/recommendations", "/how-it-works", "/about", "/help",
       "/support/contact", "/terms", "/privacy", "/loading-demo", "/error-demo",
-      "/Checkout", "/SuperAdmin",
+      "/SuperAdmin",
     ]) {
       assert.ok(footer.includes(`href="${path}"`), path);
     }

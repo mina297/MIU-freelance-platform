@@ -200,7 +200,7 @@ Map the 29 SRS prototype entries to proposed frontend routes.
 | P-15 | Client Dashboard                | `/client/dashboard`                                          | Client                       |
 | P-16 | Post/Edit Project               | `/client/projects/new`, `/client/projects/:projectId/edit`   | Client                       |
 | P-17 | Proposal Comparison             | `/client/projects/:projectId/proposals`                      | Client                       |
-| P-18 | Checkout and Escrow             | `/checkout/:orderId`, `/escrow/:orderId`                     | Client/Authorized order user |
+| P-18 | Checkout and Escrow             | `/payments`, `/payments/:orderId`                           | Client/Authorized order user |
 | P-19 | Order Workspace                 | `/orders/:orderId`                                           | Authorized participants      |
 | P-20 | Messages, Chatbot, Translation  | `/messages`, global assistant                                | Public assistant guidance; private messages require registration |
 | P-21 | Support and Dispute Form        | `/support/contact`, `/disputes/new`                          | Registered user              |
@@ -516,14 +516,20 @@ Each SRS prototype should eventually have:
 
 ## 7. Route Change Process
 
-Checkout/escrow frontend increment: `/Checkout` (also matches `/checkout`) is a
-standalone entry, excluded from global navigation. Visitors can explicitly start
-a fictional client session; payment requires an active client and an owned service
-order. `/checkout/:orderId` is a client-only, ownership-checked standalone page.
-`/client/payments/overview` implements service orders and financial progress; `/client/dashboard` retains the merged client dashboard. The
-client-only `/client/payments` route implements shared transaction history in the
-existing application layout and navigation. Other dashboard placeholders remain
-unchanged. See [Checkout and Payment UI](../06-MODULES/CHECKOUT_PAYMENT_UI.md).
+Payments & escrow (dedicated page for Client and Student): `/payments` lists the
+signed-in user's orders with their escrow state (status filter, pagination) and summary
+cards (client: paid, held, release pending, released, refunded from `/client/dashboard`;
+student: held, pending, payout, fees, disputed from `/earnings`). `/payments/:orderId`
+(`features/payments/`) shows one order's amounts, the four-stage timeline and history, and
+holds the actions: the client pays the first or final 50% (sandbox result: succeeds or is
+declined), cancels (a funded order is refunded), and either party opens a dispute. Every
+number and button comes from the backend (`GET /escrows`, `GET /orders/:id/escrow`,
+`POST /payments/checkout`, `.../escrow/cancel`, `.../escrow/dispute`); nothing is stored in
+memory. The old addresses `/checkout/:orderId`, `/escrow/:orderId`, `/client/payments`,
+`/client/payments/overview` and `/Checkout` redirect here. Super Admin financial
+management stays inside the Financial Overview. Orders still created by the in-memory
+frontend flow have no backend id and show "Escrow unavailable" until the marketplace chain
+is moved to the backend (Phase 3).
 
 Authentication navigation (24 October 2026): successful registration starts the new account's session and opens `/`; successful login also opens `/` rather than a role dashboard or stored return URL. My workspace remains a separate role-aware navigation action. Public/application shells omit demo session controls and route inventories; protected route permissions are unchanged.
 

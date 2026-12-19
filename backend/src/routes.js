@@ -19,12 +19,15 @@ router.use(require("./modules/quotes").router);
 router.use(require("./modules/orders").router);
 router.use(require("./modules/deliveries").router);
 router.use(require("./modules/reviews").router);
+router.use(require("./modules/students").router);
 router.use(require("./modules/discovery").router);
 router.use(require("./modules/dashboard"));
 router.use(require("./modules/admin"));
-router.use(require("./modules/payments"));
+router.use(require("./modules/payments").router);
 router.use(require("./modules/cases").router);
 router.use(require("./modules/moderation").router);
 router.use(require("./modules/verification").router);
+
+router.use(require("./modules/help").router);
 
 module.exports = router;
