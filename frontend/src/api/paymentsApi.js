@@ -1,6 +1,7 @@
 // Payments and escrow (sandbox: the server simulates the provider, no real money moves).
 import { parseEscrow } from "../features/escrow/escrowModel.js";
 import { parseEscrowRow } from "../features/payments/paymentsModel.js";
+import { parseAdminEscrowRow } from "../features/dashboards/governance/adminFinanceModel.js";
 import { apiRequest, newIdempotencyKey, withQuery } from "./apiClient.js";
 
 const id = (value) => encodeURIComponent(String(value ?? "").trim());
@@ -64,4 +65,13 @@ export async function getClientPaymentTotals(options) {
   if (!result.ok) return result;
   const totals = result.data?.payments;
   return totals && typeof totals === "object" ? { ok: true, totals } : UNUSABLE;
+}
+
+/** Super Admin: the escrow table, one page at a time. */
+export async function listAdminEscrows(params, options) {
+  const result = await listEscrows(params, options);
+  if (!result.ok) return result;
+  const rows = Array.isArray(result.data) ? result.data.map(parseAdminEscrowRow) : null;
+  if (!rows || rows.includes(null) || !result.meta) return UNUSABLE;
+  return { ok: true, rows, meta: result.meta };
 }

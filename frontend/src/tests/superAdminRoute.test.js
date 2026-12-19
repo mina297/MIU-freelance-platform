@@ -52,3 +52,29 @@ test("SuperAdmin preview renders its full shell on direct and case-variant URLs"
     await vite.close();
   }
 });
+
+test("the financial overview shows the backend's totals and no recorded-checkout wording", async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+  try {
+    const { default: Section } = await vite.ssrLoadModule("/src/features/dashboards/governance/AdminFinanceSection.jsx");
+    const finance = {
+      completedTransactions: 3,
+      completedEGP: 3300,
+      escrow: { heldEGP: 1100, pendingReleaseEGP: 550, releasedEGP: 1650, platformFeesEGP: 165, refundedEGP: 0, disputedEGP: 220, disputedCount: 1 },
+    };
+    const render = (summaryState) =>
+      renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Section, { summaryState })));
+    const ready = render({ phase: "ready", summary: { finance } });
+    assert.match(ready, /Financial overview/);
+    assert.match(ready, /3,300/);
+    assert.match(ready, /1,650/);
+    assert.match(ready, /Loading escrows/, "the table waits for the server");
+    assert.match(ready, /In dispute/);
+    assert.doesNotMatch(ready, /checkout records|demo|Demo|PAY-order/);
+    assert.match(render({ phase: "loading" }), /Loading financial overview/);
+    assert.match(render({ phase: "error", reason: "forbidden" }), /Sign in as the Super Admin/);
+    assert.match(render({ phase: "error", reason: "unavailable" }), /could not be loaded/);
+  } finally {
+    await vite.close();
+  }
+});
