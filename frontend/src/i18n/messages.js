@@ -7,6 +7,9 @@ import profileSetup from "./profileSetupMessages.js";
 import freelancerSettings from "./freelancerSettingsMessages.js";
 import verification from "./verificationMessages.js";
 import communication from "./communicationMessages.js";
+import escrow from "./escrowMessages.js";
+import payments from "./paymentsMessages.js";
+import dashboards from "./dashboardMessages.js";
 // Draft Modern Standard Arabic interface wording; team approval pending.
 export const ar = {
   "Demo session controls": "أدوات الجلسة التجريبية",
@@ -68,6 +71,9 @@ export const ar = {
   ...freelancerSettings,
   ...verification,
   ...communication,
+  ...escrow,
+  ...payments,
+  ...dashboards,
   Language: "اللغة",
   "Select language": "اختر اللغة",
   Appearance: "المظهر",

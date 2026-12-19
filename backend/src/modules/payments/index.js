@@ -1,6 +1,8 @@
 const { createPaymentsService } = require("./payments.service");
+const { createEscrowService } = require("./escrow.service");
 const { createPaymentsRouter } = require("./payments.routes");
 const { createTestProvider } = require("./testProvider");
+const { createAuditWriter } = require("../audit/audit.service");
 const orders = require("./orders.adapter");
 const { service: cases } = require("../cases");
 
@@ -14,4 +16,8 @@ const lazyPrisma = new Proxy({}, {
 });
 
 // Sandbox only: the test provider is the sole adapter until a real one is approved.
-module.exports = createPaymentsRouter(createPaymentsService({ prisma: lazyPrisma, provider: createTestProvider(), orders, cases }));
+const audit = createAuditWriter();
+const service = createPaymentsService({ prisma: lazyPrisma, provider: createTestProvider(), orders, cases, audit });
+const escrow = createEscrowService({ prisma: lazyPrisma, orders, cases, audit });
+
+module.exports = { router: createPaymentsRouter(service, escrow), service, escrow };

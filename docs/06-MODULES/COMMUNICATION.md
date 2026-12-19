@@ -36,6 +36,11 @@ suppress new alerts without deleting messages/history. All original preference
 controls persist; email delivery, reminders and other event producers remain
 unavailable.
 
+Delivery acceptance commits the completion status and notification together,
+then calls Member 3's escrow acceptance handler. If that handler fails, repeating
+acceptance retries the escrow handoff without duplicating the completion alert.
+The order summary uses the shared `/payments/:orderId` route from `main`.
+
 UUID-backed order routes reuse existing summaries, cards and four workspace
 tabs. Legacy fictional IDs retain their demo behavior. The remote delivery tab
 reads M2's saved history; delivery action forms and checkout remain integrations

@@ -90,6 +90,12 @@ unpaid. Success changes the service to In Progress and payment to Partially Paid
 This applies to the frontend demonstration only; production installment and fee
 policies are not inferred. See [Checkout and Payment UI](../06-MODULES/CHECKOUT_PAYMENT_UI.md).
 
+Team decision for the sandbox demonstration (not an approved production policy): the
+backend funds an order in two equal instalments (first half when work starts, second
+half on acceptance; an odd piastre goes to the first), and the platform keeps a 10%
+fee of the agreed price, deducted from the student's payout at release. See
+[Payments and Escrow](../06-MODULES/PAYMENTS_AND_ESCROW.md).
+
 ### BR-11 — Reviews
 
 Reviews follow completed work when platform rules permit.

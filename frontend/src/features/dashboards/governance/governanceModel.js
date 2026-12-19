@@ -188,41 +188,6 @@ export function validatePlatformSettings(settings) {
   return null;
 }
 
-export function getFinanceOverview(snapshot) {
-  const transactions = snapshot.transactions.filter(
-    (transaction) => transaction.demo,
-  );
-  const totals = {
-    transactions,
-    amountPaidMinor: 0,
-    escrowHeldMinor: 0,
-    remainingMinor: 0,
-  };
-  for (const transaction of transactions) {
-    if (transaction.currency !== "EGP")
-      throw new TypeError("Finance records must use EGP.");
-    for (const amount of [
-      transaction.amountPaidMinor,
-      transaction.escrowHeldMinor,
-      transaction.remainingMinor,
-    ]) {
-      if (!Number.isSafeInteger(amount) || amount < 0)
-        throw new RangeError(
-          "Finance amounts must be non-negative minor units.",
-        );
-    }
-    totals.amountPaidMinor += transaction.amountPaidMinor;
-    totals.escrowHeldMinor += transaction.escrowHeldMinor;
-    totals.remainingMinor += transaction.remainingMinor;
-    if (
-      !Number.isSafeInteger(totals.amountPaidMinor) ||
-      !Number.isSafeInteger(totals.escrowHeldMinor) ||
-      !Number.isSafeInteger(totals.remainingMinor)
-    )
-      throw new RangeError("Finance totals exceed the safe integer range.");
-  }
-  return totals;
-}
 export function createAdminState() {
   return {
     users: mockUsers

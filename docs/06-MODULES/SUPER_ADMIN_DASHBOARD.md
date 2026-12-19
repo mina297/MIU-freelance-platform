@@ -176,3 +176,16 @@ added. These checks do not certify production security or full accessibility.
 ## Registration settings
 
 Under `/admin?section=registration`, an active Super Admin can add a country name to the public sign-up list (FR-A01, FR-A10). Egypt is the initial option. An addition requires a reason and creates an entry in Reports & audit with the actor, time, country, and outcome. Duplicate names are rejected regardless of case. The list and its audit entries live for the current app session and reset on refresh. Country selection is independent of EGP pricing.
+
+## Backend data (current)
+
+The overview numbers for students, open projects and escrow volume, the "Orders by stage"
+chart and the whole **Financial overview** section read `GET /api/v1/admin/dashboard`,
+`GET /api/v1/admin/escrows` and `POST /api/v1/admin/escrows/:orderId/resolve`. The Super Admin
+sees every escrow, filters by status, and decides a disputed escrow (release to the freelancer
+minus the fee, or refund to the client) with a recorded reason. The checkout-snapshot finance
+mock and the illustrative monthly activity baseline were removed. Users, committees, roles,
+review queue, jobs & services moderation, platform settings, registration and audit sections
+are unchanged and still use their existing local previews until their owners connect them.
+Financial management stays inside Financial overview; the Finance, Verification, Support and
+AI dashboards were not touched.

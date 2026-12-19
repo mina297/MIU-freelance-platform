@@ -1,50 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatDate } from "../../../utils/formatDate.js";
 import {
-  clientJobs,
   clientMetrics,
+  clientProjectRows,
+  orderBreakdown,
+  proposalBreakdown,
   selectClientJobs,
+  shortDate,
+  spendingCards,
 } from "./clientDashboardModel.js";
 
-test("dashboard dates follow Figma without changing the default date format", () => {
-  assert.equal(formatDate("2026-10-08", "en-GB"), "08 Oct 2026");
-  assert.equal(formatDate("2026-10-08"), "Oct 8, 2026");
+const zero = (keys) => Object.fromEntries(keys.map((key) => [key, 0]));
+const summary = {
+  projects: { total: 4, byStatus: { ...zero(["DRAFT", "OPEN", "UNDER_REVIEW", "SELECTED", "CLOSED", "CANCELLED"]), OPEN: 2, CLOSED: 2 } },
+  proposalsReceived: { total: 6, byStatus: { ...zero(["SUBMITTED", "SHORTLISTED", "ACCEPTED", "REJECTED", "WITHDRAWN"]), SUBMITTED: 3, ACCEPTED: 2, REJECTED: 1 } },
+  orders: { total: 7, byStatus: { ...zero(["AWAITING_PAYMENT", "IN_PROGRESS", "DELIVERED", "REVISION_REQUESTED", "COMPLETED", "CANCELLED"]), AWAITING_PAYMENT: 1, IN_PROGRESS: 2, DELIVERED: 1, COMPLETED: 3 } },
+  payments: { paidEGP: 1100, heldInEscrowEGP: 1100, pendingReleaseEGP: 0, releasedEGP: 0, refundedEGP: 50, disputedEGP: 0 },
+  recentProjects: [
+    { id: "p1", title: "Brand identity", status: "OPEN", budgetEGP: 7500, updatedAt: "2026-12-01T10:00:00.000Z" },
+    { id: "p2", title: "Poster series", status: "CLOSED", budgetEGP: 2500, updatedAt: "2026-11-20T10:00:00.000Z" },
+  ],
+};
+
+test("client metrics come from the backend counts, and are zero without data", () => {
+  assert.deepEqual(clientMetrics(summary), { open: 2, applicants: 3, active: 3, completed: 3, awaitingPayment: 1 });
+  assert.deepEqual(clientMetrics(null), { open: 0, applicants: 0, active: 0, completed: 0, awaitingPayment: 0 });
 });
 
-test("client metrics count only open-job applicants and preserve the design aggregate", () => {
-  assert.deepEqual(clientMetrics(clientJobs), {
-    open: 2,
-    applicants: 3,
-    active: 1,
-    completed: 18,
-  });
-  assert.deepEqual(clientMetrics([], true), {
-    open: 0,
-    applicants: 0,
-    active: 0,
-    completed: 0,
-  });
-});
-
-test("completion updates the active and completed summaries together without altering fixtures", () => {
-  const completed = clientJobs.map((job) =>
-    job.id === "client_launch" ? { ...job, status: "Completed" } : job,
-  );
-  assert.equal(clientMetrics(completed).active, 0);
-  assert.equal(clientMetrics(completed).completed, 19);
-  assert.equal(
-    clientJobs.find((job) => job.id === "client_launch").status,
-    "In progress",
-  );
-});
-
-test("client search combines normalized text and status and handles empty results", () => {
-  assert.equal(selectClientJobs(clientJobs, "  ROBOTICS ", "Open").length, 2);
-  assert.equal(selectClientJobs(clientJobs, "Robotics", "Completed").length, 0);
+test("projects become labelled rows and the filter combines text and status", () => {
+  const rows = clientProjectRows(summary);
+  assert.deepEqual(rows.map((row) => row.status), ["Open", "Closed"]);
+  assert.equal(selectClientJobs(rows, "  BRAND ", "Open").length, 1);
+  assert.equal(selectClientJobs(rows, "brand", "Closed").length, 0);
+  assert.equal(selectClientJobs(rows).length, 2);
   assert.deepEqual(selectClientJobs([], "", "All"), []);
-  assert.deepEqual(
-    selectClientJobs(clientJobs, "competition").map((job) => job.id),
-    ["client_launch"],
-  );
+});
+
+test("breakdowns list every status and spending shows the backend's money only", () => {
+  assert.equal(proposalBreakdown(summary).find((item) => item.key === "SUBMITTED").value, 3);
+  assert.equal(orderBreakdown(summary).length, 6);
+  const cards = spendingCards(summary.payments);
+  assert.equal(cards.find((card) => card.label === "Held in escrow").value, 1100);
+  assert.deepEqual(spendingCards(null), []);
+  assert.equal(spendingCards({ paidEGP: undefined })[0].value, 0);
+});
+
+test("dates are shown as calendar days and bad values are blank", () => {
+  assert.equal(shortDate("2026-10-08T10:00:00.000Z"), "08 Oct 2026");
+  assert.equal(shortDate("not a date"), "");
 });

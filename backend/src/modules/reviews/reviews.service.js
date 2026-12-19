@@ -11,6 +11,17 @@ function createReviewsService({ prisma, orders, users }) {
     id: r.id, orderId: r.orderId, studentId: r.studentId, rating: r.rating, comment: r.comment, createdAt: r.createdAt, ...extra,
   });
 
+  // Public rating summary of a student's published reviews (hidden ones never count).
+  // Also used by the public student summary (M5).
+  async function ratingSummary(studentId) {
+    if (!UUID.test(studentId)) throw notFound();
+    const groups = await prisma.review.groupBy({ by: ["rating"], where: { studentId, status: "PUBLISHED" }, _count: { _all: true } });
+    const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let count = 0, sum = 0;
+    for (const g of groups) { breakdown[g.rating] = g._count._all; count += g._count._all; sum += g.rating * g._count._all; }
+    return { count, averageRating: count ? Math.round((sum / count) * 100) / 100 : null, breakdown };
+  }
+
   return {
     // Only the order's client, only once, only after the order is completed.
     async submit(user, orderId, body) {
@@ -38,24 +49,23 @@ function createReviewsService({ prisma, orders, users }) {
       return serialize(review, { status: review.status });
     },
 
-    // Public: a student's published reviews plus the rating summary. Hidden reviews are
-    // never counted or shown. The reviewer appears only as first name and last initial.
+    ratingSummary,
+
+    // Public: a student's published reviews plus the rating summary. The reviewer appears
+    // only as first name and last initial.
     async listForStudent(studentId, rawQuery) {
       if (!UUID.test(studentId)) throw notFound();
       const query = parseListQuery(rawQuery);
       const where = { studentId, status: "PUBLISHED" };
-      const [items, total, groups] = await Promise.all([
+      const [items, total, summary] = await Promise.all([
         prisma.review.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
         prisma.review.count({ where }),
-        prisma.review.groupBy({ by: ["rating"], where, _count: { _all: true } }),
+        ratingSummary(studentId),
       ]);
       const names = await users.getDisplayNames([...new Set(items.map((r) => r.clientId))]);
-      const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-      let sum = 0;
-      for (const g of groups) { breakdown[g.rating] = g._count._all; sum += g.rating * g._count._all; }
       return {
         data: items.map((r) => serialize(r, { reviewer: publicName(names.get(r.clientId)) })),
-        summary: { count: total, averageRating: total ? Math.round((sum / total) * 100) / 100 : null, breakdown },
+        summary,
         meta: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) },
       };
     },

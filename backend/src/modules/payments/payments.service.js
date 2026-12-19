@@ -2,6 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
 const { piastresToEgp } = require("../../shared/money");
 const { UUID } = require("../admin/admin.validation");
+const { platformFee, releaseAmounts, nextInstallment } = require("./escrowPolicy");
 const { parseCheckoutInput, parseProviderEvent, parseTransactionQuery } = require("./payments.validation");
 
 const notFound = (what) => new AppError(404, "NOT_FOUND", `${what} not found.`);
@@ -18,11 +19,12 @@ const paged = (data, total, { page, pageSize }) => ({
 // without PostgreSQL. Nothing here moves real money.
 // `cases` is optional: when given, an event that conflicts with a finished payment opens a
 // Finance case for human review instead of vanishing silently.
-function createPaymentsService({ prisma, provider, orders, cases }) {
+function createPaymentsService({ prisma, provider, orders, cases, audit }) {
   const serializePayment = (p) => ({
     id: p.id,
     orderId: p.orderId,
     amountEGP: piastresToEgp(p.amountPiastres),
+    installment: p.installment,
     status: p.status,
     provider: p.provider,
     providerRef: p.providerRef,
@@ -31,6 +33,35 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   });
+
+  // The second instalment completes the price and releases the escrow to the student
+  // minus the fee. If the escrow was frozen by a dispute meanwhile, the money is kept
+  // held and a Finance case asks a person to decide, instead of releasing it.
+  async function settleFinalInstallment(tx, payment) {
+    const escrow = await tx.escrowRecord.findUnique({ where: { orderId: payment.orderId } });
+    const held = escrow.amountPiastres + payment.amountPiastres;
+    await tx.escrowEvent.create({ data: { orderId: payment.orderId, type: "FUNDED_FINAL", actorId: payment.clientId, amountPiastres: payment.amountPiastres } });
+    const amounts = releaseAmounts(held);
+    const { count } = await tx.escrowRecord.updateMany({
+      where: { orderId: payment.orderId, status: "RELEASE_PENDING" },
+      data: { status: "RELEASED", amountPiastres: held, ...amounts, releasedAt: new Date() },
+    });
+    if (count === 1) {
+      await tx.escrowEvent.create({ data: { orderId: payment.orderId, type: "RELEASED", actorId: payment.clientId, amountPiastres: amounts.payoutPiastres, note: "Final instalment paid." } });
+      if (audit) await audit.record(tx, { actorId: payment.clientId, action: "escrow.released", targetType: "Order", targetId: payment.orderId, reason: "Final instalment paid." });
+      return;
+    }
+    await tx.escrowRecord.updateMany({ where: { orderId: payment.orderId }, data: { amountPiastres: { increment: payment.amountPiastres } } });
+    if (cases) {
+      await cases.open(tx, {
+        committee: "FINANCE",
+        subjectType: "Payment",
+        subjectId: payment.id,
+        summary: "A final instalment was paid while the escrow was not waiting for it; the money stays held.",
+        dedupeKey: `late-final:${payment.id}`,
+      });
+    }
+  }
 
   // The single place a final outcome is applied, used by both the immediate result of a
   // charge and later provider events. Everything is one database transaction, so a
@@ -71,10 +102,23 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
         },
       });
       if (outcome === "SUCCEEDED") {
-        await tx.escrowRecord.create({
-          data: { orderId: payment.orderId, clientId: payment.clientId, studentId: order.studentId, amountPiastres: payment.amountPiastres, status: "HELD" },
-        });
-        await orders.markFunded(tx, payment.orderId); // only a successful payment starts funded work
+        if (payment.installment === 1) {
+          await tx.escrowRecord.create({
+            data: {
+              orderId: payment.orderId,
+              clientId: payment.clientId,
+              studentId: order.studentId,
+              amountPiastres: payment.amountPiastres, // only the funded instalment is held
+              totalAmountPiastres: order.agreedAmountPiastres,
+              feePiastres: platformFee(order.agreedAmountPiastres),
+              status: "HELD",
+            },
+          });
+          await orders.markFunded(tx, payment.orderId); // only a successful payment starts funded work
+          await tx.escrowEvent.create({ data: { orderId: payment.orderId, type: "FUNDED_INITIAL", actorId: payment.clientId, amountPiastres: payment.amountPiastres } });
+        } else {
+          await settleFinalInstallment(tx, payment);
+        }
       }
       return "applied";
     });
@@ -98,16 +142,20 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
 
         const order = UUID.test(input.orderId) ? await orders.lockForCheckout(tx, input.orderId, user.id) : null;
         if (!order) throw notFound("Order");
-        if (order.status !== "AWAITING_PAYMENT") throw new AppError(409, "ORDER_NOT_PAYABLE", "This order is not awaiting payment.");
-        if (input.amountPiastres !== undefined && input.amountPiastres !== order.agreedAmountPiastres) {
+        // Half the price is due when work starts, the other half once the client accepted
+        // the delivery. Which one is payable now follows from the order and its escrow.
+        const escrow = await tx.escrowRecord.findUnique({ where: { orderId: order.id } });
+        const due = nextInstallment({ order, escrow });
+        if (!due) throw new AppError(409, "ORDER_NOT_PAYABLE", "This order has no payment due.");
+        if (input.amountPiastres !== undefined && input.amountPiastres !== due.amountPiastres) {
           throw new AppError(400, "AMOUNT_MISMATCH", "The amount does not match the order. Reload and try again.");
         }
-        const open = await tx.payment.findFirst({ where: { orderId: order.id, status: { in: OPEN_STATES } } });
-        if (open) throw new AppError(409, "PAYMENT_IN_PROGRESS", "This order already has a pending or completed payment.");
+        const open = await tx.payment.findFirst({ where: { orderId: order.id, installment: due.installment, status: { in: OPEN_STATES } } });
+        if (open) throw new AppError(409, "PAYMENT_IN_PROGRESS", "This payment already has a pending or completed attempt.");
 
         const id = randomUUID();
         const payment = await tx.payment.create({
-          data: { id, orderId: order.id, clientId: user.id, amountPiastres: order.agreedAmountPiastres, idempotencyKey: input.idempotencyKey, provider: provider.name, providerRef: provider.refFor(id) },
+          data: { id, orderId: order.id, clientId: user.id, amountPiastres: due.amountPiastres, installment: due.installment, idempotencyKey: input.idempotencyKey, provider: provider.name, providerRef: provider.refFor(id) },
         });
         return { payment, created: true };
       });
@@ -162,26 +210,6 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
       return serializePayment(payment);
     },
 
-    async getEscrow(user, orderId) {
-      if (!UUID.test(orderId)) throw notFound("Order");
-      const order = await orders.getForPayment(prisma, orderId);
-      const participant = order && (order.clientId === user.id || order.studentId === user.id);
-      if (!order || (!participant && user.role !== "ADMIN")) throw notFound("Order");
-
-      const [escrow, latest] = await Promise.all([
-        prisma.escrowRecord.findUnique({ where: { orderId } }),
-        prisma.payment.findFirst({ where: { orderId }, orderBy: { createdAt: "desc" } }),
-      ]);
-      return {
-        orderId,
-        orderStatus: order.status,
-        escrowStatus: escrow ? escrow.status : "AWAITING_FUNDING",
-        amountEGP: piastresToEgp(escrow ? escrow.amountPiastres : order.agreedAmountPiastres),
-        latestPaymentStatus: latest ? latest.status : null,
-        simulated: true,
-      };
-    },
-
     // Each role sees only its own rows. A student sees completed payments for their
     // orders, never a client's failed attempts.
     async listTransactions(user, query) {
@@ -205,20 +233,6 @@ function createPaymentsService({ prisma, provider, orders, cases }) {
         createdAt: t.createdAt,
       }));
       return paged(data, total, q);
-    },
-
-    // Earnings from escrow rows that belong to the student. Nothing is released yet, so
-    // released stays 0 until the release rules are approved and implemented.
-    async earnings(user) {
-      const rows = await prisma.escrowRecord.groupBy({ by: ["status"], where: { studentId: user.id }, _sum: { amountPiastres: true }, _count: { _all: true } });
-      const by = (status) => rows.find((r) => r.status === status);
-      const sum = (status) => piastresToEgp(by(status)?._sum.amountPiastres ?? 0);
-      return {
-        heldEGP: sum("HELD"),
-        releasedEGP: sum("RELEASED"),
-        fundedOrders: rows.reduce((n, r) => n + r._count._all, 0),
-        simulated: true,
-      };
     },
   };
 }
