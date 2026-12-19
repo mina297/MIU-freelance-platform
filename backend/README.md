@@ -158,6 +158,12 @@ Use `npm run dev` for automatic restarts through Node's built-in watch mode;
 no global `nodemon` installation is required. Use a supported Node version for
 the installed Prisma 7 dependencies (this workspace uses Node 24).
 
+If the runtime pooler is unreachable but the configured direct connection
+passes the database check, local development can set
+`DATABASE_RUNTIME_USE_DIRECT=true` and `DATABASE_CONNECT_TIMEOUT_MS=20000`
+in the ignored backend environment file. The default runtime connection
+continues to use `DATABASE_URL`.
+
 ## Supabase connection preparation — 17 December 2026
 
 Prisma 7.10 is already installed and initialized. Do not repeat `prisma init`

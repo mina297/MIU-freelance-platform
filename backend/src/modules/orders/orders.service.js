@@ -1,6 +1,7 @@
 const { createHash } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
 const { piastresToEgp } = require("../../shared/money");
+const { canReviewOrder } = require("../../shared/reviewEligibility");
 const { parseIdempotencyKey, parseListQuery } = require("./orders.validation");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,6 +36,7 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
     project: { select: { title: true } },
     client: { select: { firstName: true, lastName: true } },
     student: { select: { firstName: true, lastName: true } },
+    escrow: { select: { status: true, amountPiastres: true, refundedPiastres: true } },
   };
   const fullName = (person) => (person ? `${person.firstName} ${person.lastName}`.trim() : null);
   const serialize = (o) => ({
@@ -49,6 +51,7 @@ function createOrdersService({ prisma, projects, proposals, quotes, canOrder = (
     agreedAmountEGP: piastresToEgp(o.agreedAmountPiastres),
     deliveryDays: o.deliveryDays,
     status: o.status,
+    reviewEligible: canReviewOrder(o, o.escrow),
     terms: termsView(o.terms),
     // Present only when the query includes DISPLAY; null otherwise.
     title: o.service?.title ?? o.project?.title ?? null,

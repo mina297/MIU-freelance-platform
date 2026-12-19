@@ -7,15 +7,22 @@ require("dotenv").config({
   quiet: true,
 });
 
-const connectionString = process.env.DATABASE_URL;
+const useDirect = process.env.DATABASE_RUNTIME_USE_DIRECT === "true";
+const connectionString = useDirect ? process.env.DIRECT_URL : process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL is required. Configure backend/.env first.");
+  throw new Error(useDirect
+    ? "DIRECT_URL is required when DATABASE_RUNTIME_USE_DIRECT is enabled."
+    : "DATABASE_URL is required. Configure backend/.env first.");
 }
+
+const configuredTimeout = Number(process.env.DATABASE_CONNECT_TIMEOUT_MS);
+const connectionTimeoutMillis = Number.isFinite(configuredTimeout) && configuredTimeout >= 1000 && configuredTimeout <= 60000
+  ? configuredTimeout : 5000;
 
 const adapter = new PrismaPg({
   connectionString,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis,
   // pg closes idle connections after 10 s by default, so the first request after a
   // short pause paid a full TLS + pooler reconnect (about 2.6 s to a remote pooler).
   idleTimeoutMillis: 10 * 60 * 1000,

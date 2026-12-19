@@ -21,6 +21,7 @@ export default {
   "{value0} of 5": "{value0} من 5",
   "Comment (optional)": "تعليق (اختياري)",
   "Publish review": "نشر التقييم",
+  "Pay the remaining balance before reviewing this order.": "ادفع الرصيد المتبقي قبل تقييم هذا الطلب.",
   Deliveries: "التسليمات",
   "Work starts after the first payment is held in escrow.": "يبدأ العمل بعد حجز الدفعة الأولى في الضمان.",
   "Delivery {value0}": "التسليم {value0}",

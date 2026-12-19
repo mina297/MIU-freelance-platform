@@ -43,6 +43,8 @@ Client verification before ordering is a pending team decision: the backend lets
 
 The Phase 1 notes below describe the earlier demonstration and stay as history.
 
+FR-C14 review eligibility requires a completed order, full sandbox funding and released escrow with no refund. The order API exposes `reviewEligible` for the client review form, and the review write checks the escrow again.
+
 Still open (not implemented): order cancellation and refunds, order messages, and editing a review.
 
 ## 2. Student Services

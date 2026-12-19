@@ -204,6 +204,8 @@ export default function OrderWork({ order, role, work, onChanged }) {
             </div>
           ) : can.review ? (
             <ReviewForm orderId={order.id} onDone={onChanged} />
+          ) : role === "client" ? (
+            <p>{t("Pay the remaining balance before reviewing this order.")}</p>
           ) : (
             <p>{t("The client has not reviewed this order yet.")}</p>
           )}

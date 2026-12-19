@@ -60,6 +60,6 @@ export function orderActions(order, role) {
     deliver: !client && ["in_progress", "revision_requested"].includes(order.status),
     requestRevision: client && order.status === "delivered",
     complete: client && order.status === "delivered",
-    review: client && order.status === "completed",
+    review: client && order.status === "completed" && order.reviewEligible === true,
   };
 }
