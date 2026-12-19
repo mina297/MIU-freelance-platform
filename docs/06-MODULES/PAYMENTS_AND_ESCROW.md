@@ -8,6 +8,14 @@ tags: [MIU, payments, escrow]
 
 # Payments and Escrow
 
+### Stripe sandbox checkout — 19 December 2026
+
+The application now replaces selectable demo outcomes with Stripe test checkout
+at `/payments/:orderId/checkout`, preserving EGP, 50%/50% instalments and simulated
+escrow. See [Stripe checkout](STRIPE_CHECKOUT.md) for APIs, setup, adaptation and
+unrun provider/browser acceptance. Live keys remain disabled. Historical test
+provider and Phase 1 descriptions below do not describe the current payment entry.
+
 ## 1. Purpose
 
 Define planned EGP financial workflows for projects and services.
