@@ -97,6 +97,46 @@ async function submitAndAssign(http, admin, applicant, reviewer, body = studentS
   return reviewCase;
 }
 
+test("MIU-connected clients use MIU cards without gaining verified affiliation", async () => {
+  const { app } = build(); const http = await serve(app);
+  try {
+    const client = await user("CLIENT"), admin = await user("ADMIN"), reviewer = await committeeMember();
+    assert.equal((await http.call(client,"POST","/verification/cases",{...clientSubmission,clientAffiliation:"MIU"})).status,422);
+    const review = await submitAndAssign(http,admin,client,reviewer,{...clientSubmission,documentType:"MIU_ID",clientAffiliation:"MIU"});
+    const detail = (await http.call(reviewer,"GET",`/committee/verification/cases/${review.id}`)).body.data.verification;
+    assert.equal(detail.documentType,"MIU_ID"); assert.equal(detail.affiliation.declared,"MIU");
+    assert.equal(detail.affiliation.method,"SELF_DECLARED"); assert.equal(detail.affiliation.verified,false);
+  } finally { await http.close(); }
+});
+
+test("three total attempts escalate instead of authorizing a fourth; final evidence expires after 30 days", async () => {
+  const { app } = build(); const http = await serve(app);
+  try {
+    const student = await user("STUDENT"), admin = await user("ADMIN"), reviewer = await committeeMember();
+    let review;
+    for (let attempt=1;attempt<=3;attempt++) {
+      review=await submitAndAssign(http,admin,student,reviewer);
+      const result=await http.call(reviewer,"POST",`/committee/verification/cases/${review.id}/decision`,{outcome:"RESUBMISSION_REQUESTED",reason:"Fictional attempt review"});
+      assert.equal(result.status,200); assert.equal(result.body.data.status,attempt===3?"ESCALATED":"RESUBMISSION_REQUESTED");
+    }
+    assert.equal((await http.call(student,"GET","/verification/me")).body.data.canSubmit,false);
+    assert.equal((await http.call(student,"POST","/verification/cases",studentSubmission)).body.data.attempt,3);
+    assert.equal(await prisma.verificationCase.count({where:{userId:student.id}}),3);
+    assert.equal((await http.call(admin,"POST",`/admin/verification/cases/${review.id}/decision`,{outcome:"RESUBMISSION_REQUESTED",reason:"Fictional fourth attempt"})).status,409);
+    assert.equal((await http.call(admin,"POST",`/admin/verification/cases/${review.id}/decision`,{outcome:"REJECTED",reason:"Fictional final review"})).status,200);
+    const vc=await prisma.verificationCase.findUnique({where:{id:review.subjectId}});
+    assert.equal(vc.evidenceDeleteAfter.getTime()-vc.reviewedAt.getTime(),30*86400000);
+    const {createDeliveryWorker}=require("../../src/modules/communication/deliveryWorker");
+    const worker=createDeliveryWorker({prisma,userId:student.id,now:()=>new Date(vc.evidenceDeleteAfter.getTime()+1),emailEnabled:()=>false,remindersEnabled:()=>false});
+    await worker.expireEvidence(); await worker.expireEvidence();
+    const deleted=await prisma.verificationCase.findUnique({where:{id:vc.id}});
+    assert.deepEqual(deleted.evidence,{simulated:true,redacted:true}); assert.ok(deleted.evidenceDeletedAt);
+    assert.equal(deleted.status,"REJECTED"); assert.equal(deleted.decisionReason,"Fictional final review");
+    assert.equal(await prisma.auditEvent.count({where:{targetId:vc.id,action:"verification.evidence_deleted"}}),1);
+    assert.equal(await prisma.verificationCase.count({where:{userId:student.id,evidenceDeletedAt:null}}),0,"earlier attempts follow the final decision retention date");
+  } finally { await http.close(); }
+});
+
 test("submission creates one pending case, one review case and an audit event; retries create nothing new", async () => {
   const { app } = build();
   const http = await serve(app);
@@ -179,8 +219,9 @@ test("submission rules: role/document match, strict body, authentication and acc
     const clientMe = (await http.call(client, "GET", "/verification/me")).body.data;
     assert.equal(clientMe.affiliation.method, null);
     // The client route is flagged as a temporary, incomplete stopgap; the student route is not.
-    assert.equal(clientMe.documentPath.provisional, true);
-    assert.match(clientMe.documentPath.note, /not decided yet/);
+    assert.equal(clientMe.documentPath.provisional, false);
+    assert.deepEqual(clientMe.documentPath.allowedDocumentTypes, ["MIU_ID", "GOVERNMENT_ID"]);
+    assert.equal(clientMe.documentPath.note, null);
     assert.equal((await http.call(student, "GET", "/verification/me")).body.data.documentPath.provisional, false);
   } finally { await http.close(); }
 });

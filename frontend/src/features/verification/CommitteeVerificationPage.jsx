@@ -125,6 +125,7 @@ function Detail({ api, caseId, onDecided }) {
       <div className="verification__panels">
         <section aria-labelledby="signals-heading" className="verification__panel">
           <h3 id="signals-heading">{t("Automated checks")}</h3>
+          {v.evidence.redacted && <p>{t("Evidence was deleted under the 30-day retention policy.")}</p>}
           <dl className="verification__signals">
             {Object.entries(SIGNAL_LABEL).map(([key, label]) => (
               <div key={key}>
@@ -160,6 +161,7 @@ function Detail({ api, caseId, onDecided }) {
             </ul>
           )}
           <p className="verification__label">{t("Affiliation is not established by this review.")}</p>
+          {v.affiliation?.declared && <p className="verification__label">{t(v.affiliation.declared === "MIU" ? "Client declares a connection to MIU" : "Client declares no connection to MIU")}</p>}
           {v.documentPath?.provisional && (
             <p className="verification__label">
               {t("Client path is temporary: every client is asked for a government-issued ID until the affiliation method is decided.")}
@@ -170,6 +172,7 @@ function Detail({ api, caseId, onDecided }) {
 
       {canDecide ? (
         <form className="verification__decision" onSubmit={submit} noValidate>
+          {v.attempt >= 3 && <p>{t("Requesting another submission on attempt 3 escalates this case to senior review.")}</p>}
           <RadioGroup
             label="Decision"
             name="outcome"

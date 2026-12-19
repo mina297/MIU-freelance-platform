@@ -104,6 +104,7 @@ export function caseStatusBadge(status) {
 }
 
 export const DOCUMENT_LABEL = {
+  MIU_ID: "MIU ID card",
   MIU_STUDENT_ID: "MIU student ID card",
   GOVERNMENT_ID: "Government-issued ID",
 };
@@ -123,6 +124,6 @@ export const SIGNAL_VALUE = {
 
 /** Reads "attempt N (DOCUMENT_TYPE" from a case summary; null if it has another shape. */
 export function parseCaseSummary(summary) {
-  const match = /attempt (\d{1,3}) \((MIU_STUDENT_ID|GOVERNMENT_ID)\b/.exec(typeof summary === "string" ? summary : "");
+  const match = /attempt (\d{1,3}) \((MIU_STUDENT_ID|MIU_ID|GOVERNMENT_ID)\b/.exec(typeof summary === "string" ? summary : "");
   return match ? { attempt: Number(match[1]), documentType: match[2] } : null;
 }
