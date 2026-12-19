@@ -47,7 +47,6 @@ import {
   notificationGroupIds,
   notificationDescriptions,
   privacyLabels,
-  sampleMethods,
   saveSettingsSection,
   saveAccountFields,
   saveAccountIdentity,
@@ -217,7 +216,6 @@ function SettingsWorkspace({
   const [errors, setErrors] = useState({});
   const [confirmation, setConfirmation] = useState(null);
   const [confirmText, setConfirmText] = useState("");
-  const [method, setMethod] = useState(sampleMethods[0].id);
   const [contactEdit, setContactEdit] = useState(false);
   const [editing, setEditing] = useState({});
   useEffect(() => {
@@ -640,12 +638,6 @@ function SettingsWorkspace({
         "Simulation recorded. Your local account and data remain available; no backend action was performed.",
       );
     }
-    if (confirmation?.startsWith("remove:")) {
-      const id = confirmation.slice(7);
-      const methods = drafts.payments.methods.filter((entry) => entry !== id);
-      update("payments", "methods", methods);
-      if (drafts.payments.preferred === id) update("payments", "preferred", "");
-    }
     setConfirmation(null);
     setConfirmText("");
   }
@@ -1017,98 +1009,17 @@ function SettingsWorkspace({
           )}
           {id === "payments" && (
             <div className="settings-stack">
-              <SettingsCard
-                title="Saved payment and payout methods"
-                id="payment-methods"
-                onEdit={
-                  !editing.payments
-                    ? () =>
-                        setEditing((previous) => ({
-                          ...previous,
-                          payments: true,
-                        }))
-                    : undefined
-                }
-              >
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    save(id);
-                  }}
-                >
-                  <fieldset
-                    className="settings-edit-fields"
-                    disabled={!editing.payments}
-                  >
-                    <p className="settings-notice">
-                      {t(
-                        "EGP only · fictional methods. No card numbers, bank details or payment credentials are collected. No real payouts are available.",
-                      )}
-                    </p>
-                    {!drafts.payments.methods.length && (
-                      <p>{t("No saved demo payment methods.")}</p>
-                    )}
-                    {drafts.payments.methods.map((methodId) => (
-                      <div className="settings-method" key={methodId}>
-                        <Wallet size={22} aria-hidden="true" />
-                        <span>
-                          {t(
-                            sampleMethods.find((entry) => entry.id === methodId)
-                              .label,
-                          )}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          onClick={() => setConfirmation(`remove:${methodId}`)}
-                        >
-                          {t("Remove")}
-                        </Button>
-                      </div>
-                    ))}
-                    <div className="settings-method">
-                      <Select
-                        label={t("Fictional method")}
-                        value={method}
-                        onChange={(event) => setMethod(event.target.value)}
-                      >
-                        {sampleMethods.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {t(entry.label)}
-                          </option>
-                        ))}
-                      </Select>
-                      <Button
-                        variant="outline"
-                        disabled={drafts.payments.methods.includes(method)}
-                        onClick={() =>
-                          update(id, "methods", [
-                            ...drafts.payments.methods,
-                            method,
-                          ])
-                        }
-                      >
-                        {t("Add demo method")}
-                      </Button>
-                    </div>
-                    {choice(id, "preferred", "Preferred payout method", [
-                      ["", "No preferred method"],
-                      ...drafts.payments.methods.map((methodId) => [
-                        methodId,
-                        sampleMethods.find((entry) => entry.id === methodId)
-                          .label,
-                      ]),
-                    ])}
-                    <p className="profile-muted">
-                      {t("Payout account information")}:{" "}
-                      {t(
-                        sampleMethods.find(
-                          (entry) => entry.id === drafts.payments.preferred,
-                        )?.label ?? "No preferred method",
-                      )}
-                    </p>
-                  </fieldset>
-                  {actions(id)}
-                </form>
+              <SettingsCard title="How you get paid" id="payment-methods">
+                <p className="settings-notice">
+                  {t(
+                    "Sandbox only · EGP only. Clients fund each order in two instalments held in escrow. No card numbers, bank details or payment credentials are collected, and no real payouts are made.",
+                  )}
+                </p>
+                <p className="profile-muted">
+                  {t(
+                    "When escrow is released, the platform fee is deducted and your payout is recorded on the order.",
+                  )}
+                </p>
               </SettingsCard>
               <SettingsCard title="Notifications" id="payment-notifications">
                 <ToggleRows
@@ -1123,16 +1034,11 @@ function SettingsWorkspace({
               <SettingsCard title="Payout history" id="payment-history">
                 <p>
                   {t(
-                    "No payouts yet. This prototype does not create or transfer payout funds.",
+                    "Held, pending and released amounts for every order are listed on your Payments & Escrow page.",
                   )}
                 </p>
-                <p className="profile-muted">
-                  {t(
-                    "Existing order progress and EGP amounts remain available in Orders.",
-                  )}
-                </p>
-                <Link className="profile-text-action" to="/student/orders">
-                  {t("View orders")}
+                <Link className="profile-text-action" to="/payments">
+                  {t("Open Payments & Escrow")}
                 </Link>
               </SettingsCard>
             </div>
@@ -1305,11 +1211,9 @@ function SettingsWorkspace({
             : "Confirm action",
         )}
         description={t(
-          confirmation?.startsWith("remove:")
-            ? "Remove this fictional method from your draft, then save changes to persist it."
-            : ["sessions", "logout"].includes(confirmation)
-              ? "This signs out the current browser session only. Other devices cannot be managed in this frontend preview."
-              : "This records a simulated request only. No account or saved data will be deleted or deactivated.",
+          ["sessions", "logout"].includes(confirmation)
+            ? "This signs out the current browser session only. Other devices cannot be managed in this frontend preview."
+            : "This records a simulated request only. No account or saved data will be deleted or deactivated.",
         )}
         actions={
           <>

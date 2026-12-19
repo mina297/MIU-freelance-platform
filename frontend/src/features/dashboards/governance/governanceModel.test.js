@@ -5,14 +5,12 @@ import {
   adminReducer,
   committees,
   getCommitteeQueueCount,
-  getFinanceOverview,
   initialPlatformSettings,
   searchAdminRecords,
   validatePlatformSettings,
   userRoleOptions,
   userStatusOptions,
 } from "./governanceModel.js";
-import { createCheckoutStore } from "../../checkout/checkoutStore.js";
 const event = {
   reason: "Reviewed fictional case",
   eventId: "event_01",
@@ -228,63 +226,4 @@ test("user directory controls expose the requested role and status choices", () 
     ],
   );
   assert.deepEqual(userStatusOptions, ["Active", "Verified", "In Progress"]);
-});
-
-test("financial overview only totals successful EGP checkout records", () => {
-  const checkout = createCheckoutStore();
-  const initial = getFinanceOverview(checkout.getSnapshot());
-  assert.equal(initial.transactions.length, 0);
-
-  const funded = checkout.fundInitial({
-    orderId: "order_002",
-    session: {
-      status: "authenticated",
-      user: {
-        id: "client_001",
-        displayName: "Nile Studio",
-        role: "client",
-        accountStatus: "active",
-      },
-    },
-    payment: { method: "visa", cardId: "card_visa", acknowledged: true },
-    now: new Date("2026-10-24T12:00:00Z"),
-  });
-  assert.equal(funded.ok, true);
-
-  const overview = getFinanceOverview(checkout.getSnapshot());
-  assert.equal(overview.transactions.length, 1);
-  assert.equal(overview.transactions[0].id, "PAY-order_002");
-  assert.equal(overview.amountPaidMinor, funded.transaction.amountPaidMinor);
-  assert.equal(overview.escrowHeldMinor, funded.transaction.escrowHeldMinor);
-  assert.equal(overview.remainingMinor, funded.transaction.remainingMinor);
-});
-
-test("financial overview rejects invalid currencies and unsafe values", () => {
-  const makeSnapshot = (record) => ({
-    transactions: [{ demo: true, ...record }],
-  });
-  assert.throws(
-    () =>
-      getFinanceOverview(
-        makeSnapshot({
-          currency: "USD",
-          amountPaidMinor: 100,
-          escrowHeldMinor: 100,
-          remainingMinor: 100,
-        }),
-      ),
-    TypeError,
-  );
-  assert.throws(
-    () =>
-      getFinanceOverview(
-        makeSnapshot({
-          currency: "EGP",
-          amountPaidMinor: -1,
-          escrowHeldMinor: 0,
-          remainingMinor: 0,
-        }),
-      ),
-    RangeError,
-  );
 });

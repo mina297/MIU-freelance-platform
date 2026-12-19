@@ -1,83 +1,94 @@
-// Fictional Figma display records; these do not change marketplace contracts.
-export const clientActivity = [
-  {
-    id: "client_activity_delivery",
-    text: "Salma submitted the competition launch visuals for review.",
-    date: "2026-10-11",
-  },
-  {
-    id: "client_activity_proposals",
-    text: "Three new applicants responded to your open projects.",
-    date: "2026-10-10",
-  },
-  {
-    id: "client_activity_completed",
-    text: "Recruitment campaign visual kit completed. Review pending.",
-    date: "2026-10-08",
-  },
-];
+import { formatDate } from "../../../utils/formatDate.js";
 
-export const clientJobs = [
-  {
-    id: "client_brand",
-    title: "Brand identity for the MIU Robotics Club",
-    budget: 7500,
-    status: "Open",
-    applicants: 6,
-    newApplicants: 2,
-    deadline: "2026-10-14",
-  },
-  {
-    id: "client_posters",
-    title: "Robotics outreach workshop posters",
-    budget: 2500,
-    status: "Open",
-    applicants: 4,
-    newApplicants: 1,
-    deadline: "2026-10-20",
-  },
-  {
-    id: "client_launch",
-    title: "Competition launch visuals",
-    budget: 3500,
-    status: "In progress",
-    applicants: 5,
-    student: "Salma Ahmed",
-    deadline: "2026-10-12",
-  },
-  {
-    id: "client_recruitment",
-    title: "Recruitment campaign visual kit",
-    budget: 4000,
-    status: "Completed",
-    applicants: 8,
-    student: "Nour El-Sayed",
-    deadline: "2026-10-08",
-    completedOn: "2026-10-08",
-  },
-];
+// View model for the client dashboard. Every number comes from GET /client/dashboard;
+// nothing here invents or accumulates money.
 
-export function selectClientJobs(jobs, query = "", status = "All") {
-  return jobs.filter(
-    (job) =>
-      (status === "All" || job.status === status) &&
-      job.title.toLowerCase().includes(query.trim().toLowerCase()),
+const PROJECT_LABELS = {
+  DRAFT: "Draft",
+  OPEN: "Open",
+  UNDER_REVIEW: "Under review",
+  SELECTED: "Selected",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+};
+export const PROJECT_FILTERS = ["All", ...Object.values(PROJECT_LABELS)];
+
+export const projectStatusLabel = (status) => PROJECT_LABELS[status] ?? status;
+
+/** A calendar day for a server timestamp, or an empty string when it is not a date. */
+export function shortDate(value) {
+  try {
+    return formatDate(String(value), "en-GB");
+  } catch {
+    return "";
+  }
+}
+
+const count = (group, key) => group?.byStatus?.[key] ?? 0;
+
+/** The four headline numbers. "Active" is any order the freelancer is still working on. */
+export function clientMetrics(summary) {
+  if (!summary) return { open: 0, applicants: 0, active: 0, completed: 0, awaitingPayment: 0 };
+  const orders = summary.orders;
+  return {
+    open: count(summary.projects, "OPEN"),
+    applicants: count(summary.proposalsReceived, "SUBMITTED"),
+    active:
+      count(orders, "IN_PROGRESS") + count(orders, "DELIVERED") + count(orders, "REVISION_REQUESTED"),
+    completed: count(orders, "COMPLETED"),
+    awaitingPayment: count(orders, "AWAITING_PAYMENT"),
+  };
+}
+
+/** Latest projects as table rows (the backend sends the five most recent). */
+export function clientProjectRows(summary) {
+  return (summary?.recentProjects ?? []).map((project) => ({
+    id: project.id,
+    title: project.title,
+    status: projectStatusLabel(project.status),
+    budgetEGP: project.budgetEGP,
+    updatedAt: project.updatedAt,
+  }));
+}
+
+export function selectClientJobs(rows, query = "", status = "All") {
+  return rows.filter(
+    (row) =>
+      (status === "All" || row.status === status) &&
+      row.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
 }
 
-export function clientMetrics(jobs, empty = false) {
-  return {
-    open: jobs.filter((job) => job.status === "Open").length,
-    applicants: jobs
-      .filter((job) => job.status === "Open")
-      .reduce((sum, job) => sum + job.newApplicants, 0),
-    active: jobs.filter((job) => job.status === "In progress").length,
-    // The design supplies an all-time aggregate of 18, with one detailed record.
-    completed: empty
-      ? 0
-      : 18 +
-        (jobs.find((job) => job.id === "client_launch")?.status === "Completed"
-          ? 1
-          : 0),
-  };
+const PROPOSAL_LABELS = [
+  ["SUBMITTED", "Submitted"],
+  ["SHORTLISTED", "Shortlisted"],
+  ["ACCEPTED", "Accepted"],
+  ["REJECTED", "Rejected"],
+  ["WITHDRAWN", "Withdrawn"],
+];
+export const proposalBreakdown = (summary) =>
+  PROPOSAL_LABELS.map(([key, label]) => ({ key, label, value: count(summary?.proposalsReceived, key) }));
+
+const ORDER_LABELS = [
+  ["AWAITING_PAYMENT", "Awaiting payment"],
+  ["IN_PROGRESS", "In progress"],
+  ["DELIVERED", "Delivered"],
+  ["REVISION_REQUESTED", "Revision requested"],
+  ["COMPLETED", "Completed"],
+  ["CANCELLED", "Cancelled"],
+];
+export const orderBreakdown = (summary) =>
+  ORDER_LABELS.map(([key, label]) => ({ key, label, value: count(summary?.orders, key) }));
+
+/** Money cards for the spending summary (escrow stages of this client's orders). */
+export function spendingCards(payments) {
+  if (!payments) return [];
+  return [
+    { label: "Paid so far", value: payments.paidEGP },
+    { label: "Held in escrow", value: payments.heldInEscrowEGP },
+    { label: "Release pending", value: payments.pendingReleaseEGP },
+    { label: "Released", value: payments.releasedEGP },
+    { label: "Refunded", value: payments.refundedEGP },
+    { label: "In dispute", value: payments.disputedEGP },
+  ].map((card) => ({ ...card, value: Number.isFinite(card.value) ? card.value : 0 }));
 }
