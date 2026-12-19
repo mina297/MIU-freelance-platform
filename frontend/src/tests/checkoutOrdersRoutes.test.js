@@ -47,13 +47,12 @@ test("student and client navigation links to the existing guarded, owner-scoped 
       assert.ok(sidebar);
       assert.match(sidebar, new RegExp(`href="/${role}/orders"`));
       assert.match(sidebar, />Orders<|>Orders</);
+      // The list loads the signed-in user's own orders from the API (the server
+      // scopes them), so the first render is the loading state with no order links.
       const list = render(`/${role}/orders`, session);
-      const ownerKey = `${role}Id`;
-      for (const order of orderStore.getSnapshot()) {
-        if (order[ownerKey] === session.user.id)
-          assert.ok(list.includes(`/orders/${order.id}`));
-        else assert.ok(!list.includes(`/orders/${order.id}`));
-      }
+      assert.match(list, /Loading your orders/);
+      for (const order of orderStore.getSnapshot())
+        assert.ok(!list.includes(`/orders/${order.id}`));
       assert.doesNotMatch(
         render(`/${role}/orders`, { status: "anonymous", user: null }),
         /order-list__body/,
