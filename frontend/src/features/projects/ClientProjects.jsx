@@ -1,26 +1,33 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, FilePenLine, Plus } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
-import { projectStore } from "./projectStore.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { loadMyProjects } from "../../api/projectsApi.js";
+import LoadingState from "../../components/feedback/LoadingState.jsx";
+import ErrorState from "../../components/feedback/ErrorState.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import "./project-create.css";
 import ProjectActions from "./ProjectActions.jsx";
 
-export default function ClientProjects() {
+const STATUS_LABELS = {
+  open: "OPEN",
+  selected: "PROPOSAL ACCEPTED",
+  closed: "CLOSED",
+  cancelled: "CANCELLED",
+};
+
+/** `projects` skips the request; tests pass it. */
+export default function ClientProjects({ projects: suppliedProjects }) {
   const { t, locale } = useLanguage();
 
   const { session } = useAuth();
-  const records = useSyncExternalStore(
-    projectStore.subscribe,
-    projectStore.getWorkspaceSnapshot,
-    projectStore.getWorkspaceSnapshot,
+  const remote = useRemoteData(suppliedProjects, loadMyProjects, session.user?.id ?? "");
+  const projects = [...(remote.data ?? [])].sort((a, b) =>
+    String(b.updatedAt).localeCompare(String(a.updatedAt)),
   );
-  const projects = records
-    .filter((project) => project.clientId === session.user.id)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const heading = useRef(null);
   useEffect(() => {
     heading.current?.focus();
@@ -53,15 +60,19 @@ export default function ClientProjects() {
         <div>
           <h2 className="text-2xl font-bold">
             {t("My projects")}{" "}
-            <span className="text-base font-normal">({projects.length})</span>
-          </h2>
-          <p className="mt-2 text-sm text-[color:var(--theme-muted-text,#685963)]">
-            {t(
-              "Fictional demo records only. Saved drafts and changes reset on refresh.",
+            {remote.state === "ready" && (
+              <span className="text-base font-normal">({projects.length})</span>
             )}
-          </p>
+          </h2>
         </div>
-        {!projects.length ? (
+        {remote.state === "loading" ? (
+          <LoadingState message={t("Loading your projects…")} />
+        ) : remote.state === "error" ? (
+          <ErrorState
+            title={t("Your projects could not be loaded")}
+            onRetry={remote.retry}
+          />
+        ) : !projects.length ? (
           <section className="project-create__panel project-create__brief">
             <FilePenLine aria-hidden="true" />
             <h3>{t("No projects yet")}</h3>
@@ -89,24 +100,25 @@ export default function ClientProjects() {
                   <span className="project-create__eyebrow">
                     {draft
                       ? t("PRIVATE DRAFT")
-                      : record.status.replaceAll("_", " ")}
+                      : t(STATUS_LABELS[record.status] ?? record.status.toUpperCase())}
                   </span>
                   <span>
                     {t("Updated")}{" "}
-                    {formatDate(record.updatedAt.slice(0, 10), locale)}
+                    {formatDate(String(record.updatedAt).slice(0, 10), locale)}
                   </span>
                 </div>
                 <h3>
-                  {draft
-                    ? record.values.title.trim() || "Untitled project"
-                    : record.title}
+                  {record.title.trim() || t("Untitled project")}
                 </h3>
                 <p className="project-create__prose">
                   {draft
                     ? t(
                         "Only you can access this draft. Complete the brief before publishing.",
                       )
-                    : `${formatEGP(record.budgetEGP, locale)} · Deadline ${formatDate(record.deadline, locale)}`}
+                    : t("{budget} · Deadline {date}", {
+                        budget: formatEGP(record.budgetEGP, locale),
+                        date: formatDate(record.deadline, locale),
+                      })}
                 </p>
                 <div className="project-create__success-links">
                   {["draft", "open"].includes(record.status) && (
@@ -126,7 +138,7 @@ export default function ClientProjects() {
                     </Link>
                   )}
                 </div>
-                <ProjectActions project={record} session={session} />
+                <ProjectActions project={record} onChanged={remote.retry} />
               </article>
             );
           })

@@ -18,6 +18,9 @@ test("Payments & escrow is one dedicated page for clients and freelancers, and o
       assert.deepEqual(route.roles, ["client", "student"], path);
       assert.equal(route.access, "roles");
     }
+    const checkout = routeConfig.find(item => item.path === "/payments/:orderId/checkout");
+    assert.deepEqual(checkout.roles, ["client"]);
+    assert.equal(checkout.showInNavigation, false);
     for (const gone of ["/escrow/:orderId", "/checkout/:orderId", "/Checkout", "/client/payments", "/client/payments/overview"])
       assert.equal(routeConfig.some((item) => item.path === gone), false, gone);
 
@@ -40,11 +43,16 @@ test("Payments & escrow is one dedicated page for clients and freelancers, and o
       assert.match(detail, /Order payment &amp; escrow/);
       assert.match(detail, /Loading escrow/);
       assert.doesNotMatch(detail, /Pay \d/);
+      if (role === "client") assert.match(render(`/payments/${ORDER}/checkout`, user(role)), /Stripe checkout/);
+      else assert.doesNotMatch(render(`/payments/${ORDER}/checkout`, user(role)), /Loading checkout/);
       // Old addresses are redirects (they render nothing themselves, and are not 404s).
       for (const old of [`/escrow/${ORDER}`, `/checkout/${ORDER}`, "/client/payments", "/Checkout"])
         assert.doesNotMatch(render(old, user(role)), /Page not found|routing placeholder/, old);
     }
     const visitor = { status: "anonymous", user: null };
+    const placeholderCheckout = render("/payments/:orderId/checkout", user("client"));
+    assert.match(placeholderCheckout, /Choose an order from Payments/);
+    assert.doesNotMatch(placeholderCheckout, /Loading checkout/);
     assert.doesNotMatch(render("/payments", visitor), /Sandbox payments|Loading payments/);
     assert.doesNotMatch(render(`/payments/${ORDER}`, visitor), /Loading escrow/);
   } finally {

@@ -10,7 +10,15 @@ Publishing or pausing services updates discovery through `useServiceData`; refre
 
 ## Backend implementation (Phase 2, 18 December 2026)
 
-`GET /api/v1/freelancers` serves the same directory from the database (students with published services, price range, the same sorts), and `GET /api/v1/matching/projects|services|freelancers` adds skills matching. Matching is rule-based, not AI: the visitor picks the skills or category, and every result explains which selected skills it shares. Details: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md). This page still uses the demonstration adapter described above until it is connected.
+`GET /api/v1/freelancers` serves the same directory from the database (students with published services, price range, the same sorts), and `GET /api/v1/matching/projects|services|freelancers` adds skills matching. Matching is rule-based, not AI: the visitor picks the skills or category, and every result explains which selected skills it shares. Details: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
+
+## Frontend connected to the backend (Phase 2, 19 December 2026)
+
+`/freelancers` now loads from `GET /freelancers` through `frontend/src/api/discoveryApi.js`, reading every page. Search, category, skill, starting price and sort are sent to the server, and the list reloads when a filter changes. The price choices become inclusive bounds: under EGP 1,500 is `priceMax=1499.99`, EGP 1,500–3,000 is `priceMin=1500&priceMax=3000`, over EGP 3,000 is `priceMin=3000.01`. Category and skill lists come from `GET /categories` and `GET /skills`. Providers appear by first name and last initial, as the server sends them; each card links to the student's profile and to the matching services.
+
+`/recommendations` calls `GET /matching/projects`, `/matching/services` or `/matching/freelancers` with the visitor's chosen skills and category (nothing is read from the account), and shows the server's order and shared skills. Nothing is requested until a skill or category is chosen. The "Helpful / Not relevant" buttons still stay on the page and are never sent.
+
+The demonstration adapter above (`freelancerModel.js`, `recommendationModel.js`) stays only for the older integration tests.
 
 ## Profile integration dependency
 

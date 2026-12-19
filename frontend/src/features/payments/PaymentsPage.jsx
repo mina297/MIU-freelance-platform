@@ -173,7 +173,7 @@ function PaymentsContent({ role }) {
                         <div><dt>{t("Your payout after fee")}</dt><dd>{money(row.payoutEGP)}</dd></div>
                       )}
                     </dl>
-                    <Link to={`/payments/${row.orderId}`} className="payments-row-link">
+                    <Link to={isClient && row.nextPayment ? `/payments/${row.orderId}/checkout` : `/payments/${row.orderId}`} className="payments-row-link">
                       {isClient && row.nextPayment ? t("Review and pay") : t("View details")}
                     </Link>
                   </Card>

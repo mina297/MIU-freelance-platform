@@ -16,6 +16,7 @@ const { attachSessionUser } = require("./features/auth/attachSessionUser");
 const { createCommunicationRouter } = require("./modules/communication/routes");
 const { createAssistantRouter } = require("./modules/assistant/routes");
 const routes = require("./routes");
+const { createStripeRouter, createStripeWebhookRouter } = require("./modules/payments/stripe.routes");
 const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
 
 function createApp({
@@ -38,8 +39,12 @@ function createApp({
   googleClientId = process.env.GOOGLE_CLIENT_ID,
   verifyGoogleCredential,
   aiProvider,
+  stripePayments = require("./modules/payments").stripe,
 } = {}) {
   const app = express();
+  // Stripe verifies the original bytes. Keep this before every JSON parser/session router.
+  const paymentRoutes = createStripeWebhookRouter(stripePayments);
+  app.use(paymentRoutes);
   app.set("trust proxy", trustedProxySetting(trustedProxies));
   const sharedRateLimitStore = rateLimitStore ?? createPostgresRateLimitStore(getPrisma);
   const authLimits = createAuthLimits({ store: sharedRateLimitStore, secret: rateLimitSecret, loginLimit });
@@ -66,6 +71,7 @@ function createApp({
   const moduleApi = express.Router();
   moduleApi.use(attachSessionUser({ getPrisma, secureCookies, allowedOrigins }));
   moduleApi.use(express.json());
+  moduleApi.use(createStripeRouter(stripePayments));
   const lazyCommunicationPrisma = new Proxy({}, { get: (_, key) => {
     const client = getPrisma(); const value = client[key];
     return typeof value === "function" ? value.bind(client) : value;
