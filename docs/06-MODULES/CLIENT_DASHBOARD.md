@@ -170,3 +170,11 @@ Verified on 23 October 2026:
 
 The sandbox initially prevented Vite from spawning build processes. The final
 build and browser checks succeeded with the approved execution permission.
+
+
+`/client/dashboard` now reads `GET /api/v1/client/dashboard` (frontend `api/dashboardApi.js`).
+The cards (open projects, new applicants, active and completed orders), the latest-projects
+table, the proposal and order breakdowns and the spending summary (paid, held in escrow,
+release pending, released, refunded, in dispute) all come from the database. The fictional
+jobs, activity feed, review dialog and preview-state selector were removed. "Post a Job",
+applicants, orders and payments link to the real pages. Payments stay sandbox.
