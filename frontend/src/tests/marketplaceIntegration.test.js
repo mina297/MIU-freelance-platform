@@ -133,11 +133,12 @@ test("project flow connects private draft, publication, discovery, proposal acce
     for (const current of [client, student]) {
       assert.match(
         render(`/${current.user.role}/orders`, current),
-        /Integration React brief/,
+        /Loading your orders/,
       );
+      // Order lists and pages load from the API now (see features/orders tests).
       const html = render(`/orders/${orderId}`, current);
       assert.equal((html.match(/<main\b/g) ?? []).length, 1);
-      assert.match(html, /Order workspace/);
+      assert.match(html, /Loading order/);
     }
     assert.equal(
       orderWorkspaceStore.saveRequirements(
@@ -156,10 +157,6 @@ test("project flow connects private draft, publication, discovery, proposal acce
         "integration-message",
       ).ok,
       true,
-    );
-    assert.match(
-      render(`/orders/${orderId}`),
-      /Integration private student message/,
     );
     assert.equal(orderWorkspaceStore.read(orderId, outsider), null);
     assert.doesNotMatch(
@@ -327,14 +324,8 @@ test("service flow connects drafts, provider discovery, recommendations, package
       ).ok,
       false,
     );
-    assert.match(
-      render(`/orders/${result.order.id}`),
-      /Integration basic|Saved package terms/,
-    );
-    assert.match(
-      render("/student/orders", provider),
-      /Integration service offer/,
-    );
+    assert.match(render(`/orders/${result.order.id}`), /Loading order/);
+    assert.match(render("/student/orders", provider), /Loading your orders/);
     assert.equal(
       orderWorkspaceStore.sendMessage(
         result.order.id,
@@ -343,10 +334,6 @@ test("service flow connects drafts, provider discovery, recommendations, package
         "service-message",
       ).ok,
       true,
-    );
-    assert.match(
-      render(`/orders/${result.order.id}`),
-      /Integration service private message/,
     );
     assert.doesNotMatch(
       render(`/orders/${result.order.id}`, outsider),
