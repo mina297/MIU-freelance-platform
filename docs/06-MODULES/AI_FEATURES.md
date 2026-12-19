@@ -311,6 +311,8 @@ Do not send real identity documents to unapproved AI services.
 
 ### Phase 1 skills-matching demonstration — 24 October 2026
 
+> Phase 2 (19 December 2026): `/recommendations` now uses the backend's rule-based matching (`GET /matching/*`); see [Freelancer Discovery](FREELANCER_DISCOVERY.md). It is still not AI.
+
 `/recommendations` is a public, opt-in demonstration for FR-S04 and FR-C07. Visitors choose projects, services or student service providers, plus skills and/or a category. No choices are inferred from the current account. Until a choice is made, the screen gives guidance rather than presenting invented personalized results.
 
 The local deterministic model counts unique selected skill tags shared by each listing. Category is a strict filter; if skills are selected, at least one must overlap. Only open projects and published services are considered. Results sort by shared selected-skill count, then title/name and stable ID. Category-only matches are alphabetical. No confidence percentage, qualification score or success probability is displayed; price does not affect ranking. Each card explains its matched tags/category and identifies partial overlap.

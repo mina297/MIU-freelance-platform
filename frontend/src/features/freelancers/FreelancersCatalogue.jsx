@@ -2,7 +2,9 @@ import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search, UsersRound } from "lucide-react";
-import { useServiceData } from "../services/useServiceData.js";
+import { useRemoteData } from "../../hooks/useRemoteData.js";
+import { loadFreelancers, loadTaxonomy } from "../../api/discoveryApi.js";
+import { marketplaceCategories } from "../../data/fixtures/marketplace.js";
 import Input from "../../components/ui/Input.jsx";
 import Select from "../../components/ui/Select.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -11,32 +13,51 @@ import LoadingState from "../../components/feedback/LoadingState.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
 import FreelancerCard from "./FreelancerCard.jsx";
 import {
-  discoverFreelancers,
   emptyFreelancerFilters,
   freelancerPriceOptions,
 } from "./freelancerModel.js";
 import "../services/services-catalogue.css";
 import "./freelancers.css";
 
+/**
+ * The public freelancer directory. Filters run on the server (GET /freelancers);
+ * `taxonomy` and `freelancers` skip the requests (tests, previews).
+ */
 export default function FreelancersCatalogue({
-  data: suppliedData,
-  state = "ready",
-  onRetry,
+  taxonomy: suppliedTaxonomy,
+  freelancers: suppliedFreelancers,
 }) {
   const { t } = useLanguage();
 
-  const data = useServiceData(suppliedData);
   const [params] = useSearchParams();
   const query = params.get("q") ?? "";
   const categoryId = params.get("category") ?? "";
   const [filters, setFilters] = useState(() => ({
     ...emptyFreelancerFilters,
     query,
-    categoryId: data.categories.some(({ id }) => id === categoryId) ? categoryId : "",
+    // The shared category ids match the backend taxonomy seed.
+    categoryId: marketplaceCategories.some(({ id }) => id === categoryId) ? categoryId : "",
   }));
   const [draft, setDraft] = useState(query);
-  const ready = state === "ready";
-  const results = ready ? discoverFreelancers(filters, data) : [];
+  const labels = useRemoteData(suppliedTaxonomy, loadTaxonomy, "taxonomy");
+  const found = useRemoteData(
+    suppliedFreelancers,
+    () => loadFreelancers(filters),
+    JSON.stringify(filters),
+  );
+  const data = labels.data ?? { categories: [], skills: [] };
+  const ready = labels.state === "ready";
+  const state =
+    labels.state === "error" || found.state === "error"
+      ? "error"
+      : labels.state === "loading" || found.state === "loading"
+        ? "loading"
+        : "ready";
+  const onRetry = () => {
+    if (labels.state === "error") labels.retry();
+    if (found.state === "error") found.retry();
+  };
+  const results = found.data ?? [];
   const update = (key) => (event) =>
     setFilters((current) => ({ ...current, [key]: event.target.value }));
   const reset = () => {
@@ -175,7 +196,7 @@ export default function FreelancersCatalogue({
               <h2 id="freelancer-results-title">
                 {t("Freelancers to explore")}
               </h2>
-              {ready && (
+              {state === "ready" && (
                 <p role="status">
                   {results.length}{" "}
                   {results.length === 1 ? t("provider") : t("providers")}{" "}
@@ -199,7 +220,7 @@ export default function FreelancersCatalogue({
               </option>
             </Select>
           </div>
-          {active && ready && (
+          {active && state === "ready" && (
             <div className="services-active">
               <p>
                 {t(
@@ -213,7 +234,7 @@ export default function FreelancersCatalogue({
           )}
           {state === "loading" ? (
             <LoadingState message={t("Loading student service providers…")} />
-          ) : !ready ? (
+          ) : state === "error" ? (
             <ErrorState
               title={t("Freelancer discovery is unavailable")}
               description={t(

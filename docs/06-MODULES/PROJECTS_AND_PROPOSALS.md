@@ -19,7 +19,32 @@ Clients publish projects and student freelancers compete through proposals.
 
 The `projects` and `proposals` backend modules are implemented: project drafts, publishing, edits, close and cancel; one proposal per student per project; edit and withdraw; client shortlist, unshortlist and reject; and acceptance, which creates the order in the same transaction. Endpoints, statuses and rules: [Member 2 — Marketplace API](../04-ARCHITECTURE/M2_MARKETPLACE_API.md).
 
-The React screens described below still run on the Phase 1 demonstration data; connecting them to these endpoints is the next frontend step, so the demo notes stay valid until then.
+### Frontend connected to the backend (Phase 2, 19 December 2026)
+
+These screens now call the backend through `frontend/src/api/projectsApi.js` (built on the shared `apiClient.js`):
+
+| Route | Calls |
+|---|---|
+| `/projects` (catalogue) | `GET /projects` (every page); search, category, skill, budget and sort filters run in the browser |
+| `/projects/:projectId` (details) | `GET /projects/:id`; a draft or missing project shows "Project not found" |
+| `/projects/:projectId/propose` | `GET /projects/:id` and `GET /proposals/mine` (to show the student's existing proposal); `POST /projects/:id/proposals`. Server field errors are shown on the matching fields |
+| `/student/proposals` | `GET /proposals/mine` (each proposal carries its project's title and status); `POST /proposals/:id/withdraw` |
+| `/student/proposals/:proposalId/edit` | the proposal from `GET /proposals/mine`, its project from `GET /projects/:id`; `PATCH /proposals/:id`. Editable only while `submitted` or `shortlisted` on an open project |
+| `/client/projects` | `GET /projects/mine`; `POST /projects/:id/close`, `/cancel` |
+| `/client/projects/new`, `/client/projects/:projectId/edit` | `GET /projects/:id` (owner); "Save draft" is `POST /projects` the first time, then `PATCH /projects/:id`; publishing saves the draft, then `POST /projects/:id/publish`. Editing an open project is `PATCH /projects/:id` |
+| `/client/projects/:projectId/proposals` | `GET /projects/:id` and `GET /projects/:id/proposals` (student display names come from the API); `POST /proposals/:id/shortlist`, `/unshortlist`, `/reject`; accepting is `POST /proposals/:id/accept` with one `Idempotency-Key` per confirmation, then the client goes to the new order at `/orders/:orderId` |
+
+Every page has loading, error (with retry) and ready states through the shared `frontend/src/hooks/useRemoteData.js` (moved from the services feature; `useRemoteServiceData` remains as an alias). Categories and skills still come from the shared fixture list, whose IDs match the backend taxonomy seed (`backend/prisma/taxonomy.js`).
+
+What changed from the Phase 1 demonstration:
+
+- Proposal sample attachments were removed: the backend has no proposal attachments.
+- Publishing a project and accepting an offer no longer require approved client verification; the frontend follows the backend, where any active client may do both. Verification before publishing, proposing or accepting is a pending team decision.
+- Wording about simulations and "resets on refresh" was removed from these screens; accepting an offer notes that payments run in sandbox mode.
+
+Not connected yet: the Super Admin dashboard counts and the review form still read the Phase 1 `projectStore` and `proposalStore`, which also stay for the older integration tests. The recommendations page uses the matching API (see [Freelancer Discovery](FREELANCER_DISCOVERY.md)).
+
+The Phase 1 notes below describe the earlier demonstration and stay as history.
 
 Still open (not implemented): verification before proposing, automatic rejection of the other proposals on acceptance, and price limits.
 

@@ -74,7 +74,8 @@ test("project flow connects private draft, publication, discovery, proposal acce
     const draft = projectStore.saveDraft(values, client, "integration-project");
     assert.equal(draft.ok, true);
     assert.doesNotMatch(render("/projects"), /Integration React brief/);
-    assert.match(render(`/projects/${draft.project.id}`), /Project not found/);
+    // Project pages load from the API now (see features/projects tests).
+    assert.match(render(`/projects/${draft.project.id}`), /Loading project/);
     const published = projectStore.publish(
       values,
       client,
@@ -82,8 +83,7 @@ test("project flow connects private draft, publication, discovery, proposal acce
     );
     assert.equal(published.ok, true);
     const id = published.project.id;
-    assert.match(render("/projects"), /Integration React brief/);
-    assert.match(render(`/projects/${id}`), /Integration React brief/);
+    assert.match(render(`/projects/${id}`), /Loading project/);
     const matches = () =>
       recommendMarketplace(
         { kind: "projects", skillIds: ["react"] },
@@ -108,7 +108,7 @@ test("project flow connects private draft, publication, discovery, proposal acce
       student,
     );
     assert.equal(offer.ok, true);
-    assert.match(render(`/client/projects/${id}/proposals`), /3100|3,100/);
+    assert.match(render(`/client/projects/${id}/proposals`), /Loading proposals/);
     assert.equal(
       proposalStore.shortlist(offer.proposal.id, client, true).ok,
       true,
@@ -133,11 +133,12 @@ test("project flow connects private draft, publication, discovery, proposal acce
     for (const current of [client, student]) {
       assert.match(
         render(`/${current.user.role}/orders`, current),
-        /Integration React brief/,
+        /Loading your orders/,
       );
+      // Order lists and pages load from the API now (see features/orders tests).
       const html = render(`/orders/${orderId}`, current);
       assert.equal((html.match(/<main\b/g) ?? []).length, 1);
-      assert.match(html, /Order workspace/);
+      assert.match(html, /Loading order/);
     }
     assert.equal(
       orderWorkspaceStore.saveRequirements(
@@ -156,10 +157,6 @@ test("project flow connects private draft, publication, discovery, proposal acce
         "integration-message",
       ).ok,
       true,
-    );
-    assert.match(
-      render(`/orders/${orderId}`),
-      /Integration private student message/,
     );
     assert.equal(orderWorkspaceStore.read(orderId, outsider), null);
     assert.doesNotMatch(
@@ -267,7 +264,8 @@ test("service flow connects drafts, provider discovery, recommendations, package
     assert.doesNotMatch(render("/freelancers"), /Integration Provider/);
     assert.equal(serviceStore.transition(id, provider, "publish").ok, true);
     assert.match(catalogue(), /Integration service offer/);
-    assert.match(render("/freelancers"), /Integration Provider/);
+    // The freelancer directory loads from the API now (see features/freelancers tests).
+    assert.match(render("/freelancers"), /Loading student service providers/);
     assert.ok(
       recommendMarketplace(
         { kind: "freelancers", skillIds: ["react"] },
@@ -327,14 +325,8 @@ test("service flow connects drafts, provider discovery, recommendations, package
       ).ok,
       false,
     );
-    assert.match(
-      render(`/orders/${result.order.id}`),
-      /Integration basic|Saved package terms/,
-    );
-    assert.match(
-      render("/student/orders", provider),
-      /Integration service offer/,
-    );
+    assert.match(render(`/orders/${result.order.id}`), /Loading order/);
+    assert.match(render("/student/orders", provider), /Loading your orders/);
     assert.equal(
       orderWorkspaceStore.sendMessage(
         result.order.id,
@@ -343,10 +335,6 @@ test("service flow connects drafts, provider discovery, recommendations, package
         "service-message",
       ).ok,
       true,
-    );
-    assert.match(
-      render(`/orders/${result.order.id}`),
-      /Integration service private message/,
     );
     assert.doesNotMatch(
       render(`/orders/${result.order.id}`, outsider),

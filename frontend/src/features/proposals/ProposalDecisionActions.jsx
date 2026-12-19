@@ -2,50 +2,62 @@ import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useRef, useState } from "react";
 import Button from "../../components/ui/Button.jsx";
 import Modal from "../../components/ui/Modal.jsx";
-import { proposalStore } from "./proposalStore.js";
-import { studentName } from "./clientProposalModel.js";
-import { clientEligibility } from "../projects/projectCreation.js";
+import {
+  acceptProposal,
+  decideProposal,
+  projectFailure,
+} from "../../api/projectsApi.js";
+import { newIdempotencyKey } from "../../api/apiClient.js";
+import { proposalStudentName } from "./clientProposalModel.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 
-export default function ProposalDecisionActions({
-  proposal,
-  project,
-  session,
-  onResult,
-}) {
+/**
+ * Accept or reject one proposal. Accepting creates the order on the server, so
+ * onResult receives { order }; rejecting gives { proposal }.
+ */
+export default function ProposalDecisionActions({ proposal, project, onResult }) {
   const { t, locale } = useLanguage();
 
   const [decision, setDecision] = useState(null);
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  // One key per opened dialog, so a repeated click cannot create a second order.
+  const [acceptKey, setAcceptKey] = useState(null);
   const keepButton = useRef(null);
   const eligible =
     project.status === "open" &&
     ["submitted", "shortlisted"].includes(proposal.status);
   const accepting = decision === "accept";
+  function open(next) {
+    setDecision(next);
+    setAcceptKey(next === "accept" ? newIdempotencyKey() : null);
+  }
   function dismiss() {
+    if (sending) return;
     setDecision(null);
     setError("");
   }
-  function confirm() {
-    const result = proposalStore.decide(proposal.id, session, decision);
+  async function confirm() {
+    if (sending) return;
+    setSending(true);
+    const result = accepting
+      ? await acceptProposal(proposal.id, { idempotencyKey: acceptKey })
+      : await decideProposal(proposal.id, "reject");
+    setSending(false);
     if (!result.ok) {
-      setError(result.error);
+      setError(projectFailure(result));
       return;
     }
-    dismiss();
-    onResult(result);
+    setDecision(null);
+    setError("");
+    onResult(accepting ? { order: result.data } : { proposal: result.data });
   }
   return (
     <>
       {eligible && (
         <div className="client-proposals__decisions">
-          <Button
-            disabled={Boolean(clientEligibility(session, true))}
-            onClick={() => setDecision("accept")}
-          >
-            {t("Accept offer")}
-          </Button>
-          <Button variant="outline" onClick={() => setDecision("reject")}>
+          <Button onClick={() => open("accept")}>{t("Accept offer")}</Button>
+          <Button variant="outline" onClick={() => open("reject")}>
             {t("Reject offer")}
           </Button>
         </div>
@@ -54,43 +66,49 @@ export default function ProposalDecisionActions({
         open={Boolean(decision)}
         onClose={dismiss}
         initialFocusRef={keepButton}
-        title={t(accepting ? t("Accept this offer?") : t("Reject this offer?"))}
-        description={t(
+        title={accepting ? t("Accept this offer?") : t("Reject this offer?")}
+        description={
           accepting
             ? t(
-                "Select this proposal and create an order awaiting payment in the demo. Other proposals keep their current statuses.",
+                "Accepting selects this proposal and creates an order awaiting payment. The project stops taking proposals; other proposals keep their current status.",
               )
-            : t(
-                "Mark this proposal as rejected in the demo. This cannot be undone in the current preview.",
-              ),
-        )}
+            : t("The student will see that this proposal was rejected. This cannot be undone.")
+        }
         className="project-create__dialog"
         actions={
           <>
-            <Button ref={keepButton} variant="outline" onClick={dismiss}>
+            <Button
+              ref={keepButton}
+              variant="outline"
+              disabled={sending}
+              onClick={dismiss}
+            >
               {t("Keep proposal unchanged")}
             </Button>
             <Button
               variant={accepting ? "primary" : "destructive"}
+              disabled={sending}
               onClick={confirm}
             >
-              {accepting
-                ? t("Confirm demo acceptance")
-                : t("Confirm rejection")}
+              {sending
+                ? t("Saving…")
+                : accepting
+                  ? t("Confirm acceptance")
+                  : t("Confirm rejection")}
             </Button>
           </>
         }
       >
-        <p className="font-semibold">{studentName(proposal.studentId)}</p>
+        <p className="font-semibold">{proposalStudentName(proposal)}</p>
         <p className="mt-3">
           {formatEGP(proposal.priceEGP, locale)} · {proposal.deliveryDays}{" "}
           {t("days delivery")}
         </p>
-        <p className="mt-3 text-sm">
-          {t(
-            "Simulation only. No notifications, payments or escrow funding occur. Changes reset on refresh.",
-          )}
-        </p>
+        {accepting && (
+          <p className="mt-3 text-sm">
+            {t("Payments run in sandbox mode, so no real money moves.")}
+          </p>
+        )}
         {error && (
           <p role="alert" className="project-create__alert mt-4">
             {t(error)}

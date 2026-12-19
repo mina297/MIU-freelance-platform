@@ -1,55 +1,54 @@
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { proposalLabel } from "./clientProposalModel.js";
 import { Link } from "react-router-dom";
-import { orderStore } from "../orders/orderStore.js";
-import { useAuth } from "../../hooks/useAuth.js";
-import { proposalStore } from "./proposalStore.js";
-import ProposalAttachments from "./ProposalAttachments.jsx";
-import { MOCK_PROPOSAL_ATTACHMENTS } from "./mockAttachments.js";
+import { projectFailure, submitProposal as sendProposal } from "../../api/projectsApi.js";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-[color:var(--theme-border,#ab95a1)] bg-[color:var(--theme-accent-surface,#faf7f9)] px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red";
 
-export default function ProposalForm({ project }) {
+const FIELDS = ["priceEGP", "deliveryDays", "coverMessage"];
+
+/** Quick checks before sending; the server validates again. */
+function check(values) {
+  const errors = {};
+  if (!/^\d+(\.\d{1,2})?$/.test(String(values.priceEGP ?? "").trim()) || Number(values.priceEGP) <= 0)
+    errors.priceEGP = "Enter a positive EGP price with at most two decimal places.";
+  if (!/^\d+$/.test(String(values.deliveryDays ?? "").trim()) || Number(values.deliveryDays) < 1)
+    errors.deliveryDays = "Enter the delivery time in whole days, at least one.";
+  if (!String(values.coverMessage ?? "").trim()) errors.coverMessage = "Write a cover message.";
+  return errors;
+}
+
+export default function ProposalForm({ project, proposal, onSubmitted }) {
   const { t, locale } = useLanguage();
 
-  const { session } = useAuth();
   const [errors, setErrors] = useState({});
-  const [attachmentIds, setAttachmentIds] = useState([]);
-  useSyncExternalStore(
-    proposalStore.subscribe,
-    proposalStore.getSnapshot,
-    proposalStore.getSnapshot,
-  );
-  const proposal = proposalStore.find(project.id, session.user?.id);
-  const orders = useSyncExternalStore(
-    orderStore.subscribe,
-    orderStore.getSnapshot,
-    orderStore.getSnapshot,
-  );
-  const order =
-    proposal &&
-    orders.find(
-      (record) =>
-        record.proposalId === proposal.id &&
-        record.studentId === session.user?.id,
-    );
-  function submitProposal(event) {
+  const [sending, setSending] = useState(false);
+  async function submitProposal(event) {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    values.attachmentIds = attachmentIds;
-    const result = proposalStore.submit(values, project.id, session);
-    const nextErrors = result.errors ?? {};
+    if (sending) return;
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    let nextErrors = check(values);
+    if (!Object.keys(nextErrors).length) {
+      setSending(true);
+      const result = await sendProposal(project.id, values);
+      setSending(false);
+      if (result.ok) {
+        onSubmitted?.();
+        return;
+      }
+      nextErrors = {
+        ...Object.fromEntries((result.details ?? []).filter((item) => FIELDS.includes(item?.field)).map((item) => [item.field, item.message])),
+        form: projectFailure(result),
+      };
+    }
     setErrors(nextErrors);
-    const field = ["priceEGP", "deliveryDays", "coverMessage"].find(
-      (name) => nextErrors[name],
-    );
-    if (field) event.currentTarget.elements.namedItem(field)?.focus();
-    else if (nextErrors.attachmentIds)
-      event.currentTarget.querySelector('input[name="attachmentIds"]')?.focus();
+    const field = FIELDS.find((name) => nextErrors[name]);
+    if (field) form.elements.namedItem(field)?.focus();
   }
   if (proposal)
     return (
@@ -58,26 +57,26 @@ export default function ProposalForm({ project }) {
         className="mt-8 rounded-2xl border-2 border-[color:var(--theme-border,#b5869a)] bg-[color:var(--theme-accent-surface,#f8e7ed)] p-7"
       >
         <h2 className="text-2xl font-bold">
-          {t("Proposal submitted — simulation")}
+          {t("Proposal sent")}
         </h2>
         <p className="mt-3 font-semibold">
-          {t("Current demo status:")} {proposalLabel(proposal.status)}
+          {t("Current status:")} {t(proposalLabel(proposal.status))}
         </p>
         <p className="mt-3">
           {t(
-            "Your demo proposal is recorded. No client was contacted. This record resets on refresh.",
+            "The client can now review your proposal. You can edit or withdraw it from My proposals while it is not yet decided.",
           )}
         </p>
         <dl className="mt-5 space-y-3">
-          {order && (
+          {proposal.status === "accepted" && (
             <div>
               <dt className="font-bold">{t("Project order")}</dt>
               <dd>
                 <Link
                   className="inline-flex min-h-11 items-center text-[var(--theme-accent,var(--color-miu-red))] underline"
-                  to={`/orders/${order.id}`}
+                  to="/student/orders"
                 >
-                  {t("View demo order")}
+                  {t("View your orders")}
                 </Link>
               </dd>
             </div>
@@ -96,29 +95,6 @@ export default function ProposalForm({ project }) {
             <dt className="font-bold">{t("Cover message")}</dt>
             <dd className="whitespace-pre-wrap break-words">
               {proposal.coverMessage}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-bold">{t("Sample attachments")}</dt>
-            <dd>
-              {proposal.attachmentIds.length ? (
-                <ul className="mt-2 list-inside list-disc break-words">
-                  {proposal.attachmentIds.map((id) => (
-                    <li key={id}>
-                      {
-                        MOCK_PROPOSAL_ATTACHMENTS.find(
-                          (sample) => sample.id === id,
-                        )?.name
-                      }
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                t("No sample attachments selected")
-              )}
-              <p className="mt-2 text-sm">
-                {t("Fictional metadata only; no files were uploaded.")}
-              </p>
             </dd>
           </div>
         </dl>
@@ -218,20 +194,13 @@ export default function ProposalForm({ project }) {
             </p>
           </div>
         </div>
-        <div className="px-5 pb-7 sm:px-7">
-          <ProposalAttachments
-            selectedIds={attachmentIds}
-            onChange={setAttachmentIds}
-            error={t(errors.attachmentIds)}
-          />
-        </div>
         <div className="border-t border-[color:var(--theme-border,#c9bac1)] bg-[color:var(--theme-accent-surface,#faf7f9)] p-5 sm:p-7">
           <p
             id="proposal-preview-note"
             className="text-sm leading-6 text-[color:var(--theme-muted-text,#694c5b)]"
           >
             {t(
-              "Simulated submission only. Submitted proposals stay in memory until refresh. Leaving before submitting clears your draft, including sample attachment selections.",
+              "You can send one proposal per project. Leaving before sending clears your draft.",
             )}
           </p>
           <div
@@ -245,10 +214,11 @@ export default function ProposalForm({ project }) {
           </div>
           <button
             type="submit"
+            disabled={sending}
             aria-describedby="proposal-preview-note"
             className="mt-4 min-h-12 w-full rounded-xl bg-miu-red px-5 font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red sm:w-auto"
           >
-            {t("Submit demo proposal")}
+            {sending ? t("Sending…") : t("Send proposal")}
           </button>
         </div>
       </form>

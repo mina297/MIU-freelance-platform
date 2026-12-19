@@ -75,6 +75,8 @@ Roles: **public** = no session; **client** / **student** = signed-in active acco
 | `GET /orders` | participant | Own orders; filter by `status` and `source`. |
 | `GET /orders/:id` | participant | Everyone else gets 404. |
 
+Order responses from `GET /orders` and `GET /orders/:id` also carry `title` (the service or project title), `clientName` and `studentName` (full names; participants already see these on the payments pages). Other order responses (create, accept, deliveries) leave these three fields `null`.
+
 The order stores a copy of the agreed terms (price, delivery days, brief or package), so later edits to the project or service do not change it. New orders start in `AWAITING_PAYMENT`; the payments module moves them to `IN_PROGRESS`.
 
 ### Deliveries
