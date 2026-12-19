@@ -315,3 +315,40 @@ describe("orders HTTP access control", () => {
     assert.equal((await (await call("/orders")).json()).data.length, 1);
   });
 });
+
+describe("order display fields", () => {
+  // A minimal fake that returns the related rows the service asks for with include.
+  const row = {
+    id: uuid(7), source: "SERVICE", projectId: null, proposalId: null, serviceId: uuid(8), servicePackageId: uuid(9),
+    clientId: client.id, studentId: student.id, agreedAmountPiastres: 150000, deliveryDays: 4, status: "AWAITING_PAYMENT",
+    terms: { type: "service" }, createdAt: NOW, updatedAt: NOW,
+  };
+  const related = {
+    service: { title: "Fictional landing page" }, project: null,
+    client: { firstName: "Nour", lastName: "Fictional" }, student: { firstName: "Salma", lastName: "Example" },
+  };
+  const calls = [];
+  const prisma = {
+    order: {
+      findUnique: async (args) => { calls.push(args); return { ...row, ...(args.include ? related : {}) }; },
+      findMany: async (args) => { calls.push(args); return [{ ...row, ...(args.include ? related : {}) }]; },
+      count: async () => 1,
+    },
+  };
+  const orders = createOrdersService({ prisma, projects: {}, proposals: {}, quotes: {} });
+
+  test("get and list name the listing and both participants", async () => {
+    const one = await orders.getOrder(client, row.id);
+    assert.equal(one.title, "Fictional landing page");
+    assert.equal(one.clientName, "Nour Fictional");
+    assert.equal(one.studentName, "Salma Example");
+    assert.equal(one.agreedAmountEGP, 1500);
+    const list = await orders.listOrders(student, {});
+    assert.equal(list.data[0].title, "Fictional landing page");
+    assert.ok(calls.every((args) => args.include?.client && args.include?.student));
+  });
+
+  test("a foreign order is still a 404 with the display include", async () => {
+    await rejects(orders.getOrder(otherClient, row.id), 404, "NOT_FOUND");
+  });
+});
