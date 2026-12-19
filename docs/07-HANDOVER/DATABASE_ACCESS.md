@@ -7,6 +7,19 @@ tags: [MIU, database, supabase, backend]
 
 # Shared Database Access (Supabase)
 
+### Member 1 provider/policy follow-up
+
+`20261219100000_notification_delivery_verification_policy` and
+`20261219101000_verification_attempt_retention` were applied using guarded
+`prisma migrate deploy` after local tests/browser checks. Checksums and the two
+remote-only M3 finance migrations were preserved; no reset/seed was used.
+Postchecks confirmed MIU_ID, both retention columns, email-queue RLS and no
+direct browser grants. Initial connections exceeded the runtime five-second
+budget; deployment used a dedicated 20-second connection budget. DIRECT_URL
+must use verify-full and the same trusted Supabase CA as DATABASE_URL, rather
+than a missing/disabled certificate check. See
+[provider/policy handover](MEMBER1_PROVIDERS_AND_POLICY.md).
+
 The backend uses one shared hosted PostgreSQL database (Supabase) through Prisma 7.
 
 > **The database password is NOT stored in this repository.** Get it privately from
@@ -68,6 +81,33 @@ Expected: `Database connection successful.`
 - Use fictional data only. No real identities, ID images or payment details.
 
 ## 6. Migration state (checked 17 December 2026)
+
+### Communication activation — checked 18 December 2026
+
+`20261219090000_add_order_communication` was applied successfully after local
+integration/browser validation. Guarded preflight confirmed it was the only
+pending local migration, applied checksums matched and there were no unresolved
+failed migrations. An older resolved rollback record was preserved. Postchecks
+confirmed all four new tables, RLS, no direct browser-role grants and readable
+Prisma models. No existing user/order was reset or seeded, connection settings
+were unchanged and M3's two remote-only finance migrations were preserved.
+Those finance files still need synchronizing into this checkout through normal
+team integration; their history was not removed or resolved by this deployment.
+
+### Verification activation — checked 18 December 2026
+
+`20261218220000_add_verification_cases` was applied successfully to the shared
+database after explicit user authorization. Preflight verified that it was the
+only pending local migration, matched applied checksums were unchanged and no
+migration had failed. Post-deploy checks confirmed the new table/indexes, RLS
+and revoked direct browser-role SELECT access. Existing user data was not
+reset/seeded and local connection settings were not changed.
+
+The shared database also has `20261218220000_escrow_funding_and_fee` and
+`20261218230000_escrow_actions`, which were absent from this checkout and left
+unchanged. Synchronize the team's migration files before future schema work;
+do not remove/resolve those history entries to make a checkout match. The table
+below is the earlier 17 December snapshot, not the current full migration list.
 
 | Migration | In `main` | Applied on Supabase |
 | --- | --- | --- |

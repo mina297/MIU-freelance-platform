@@ -19,6 +19,7 @@ import {
   Maximize2,
   CirclePlus,
   CircleHelp,
+  LoaderCircle,
 } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext.js";
 import { useAuth } from "../../hooks/useAuth.js";
@@ -26,6 +27,7 @@ import Button from "../../components/ui/Button.jsx";
 import Input from "../../components/ui/Input.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Dropdown from "../../components/ui/Dropdown.jsx";
+import { assistantApi } from "./assistantApi.js";
 import portrait from "./assets/miu-assistant-character.jpg";
 import AssistantCharacter from "./AssistantCharacter.jsx";
 import {
@@ -48,7 +50,7 @@ const ACTION_ICONS = {
 
 export function ChatbotMessages({ messages }) {
   const { t } = useLanguage();
-  return messages.map(({ id, author, text, links, suggested }) => (
+  return messages.map(({ id, author, text, links, suggested, automated }) => (
     <div key={id} className={`chatbot-message chatbot-message--${author}`}>
       {author === "assistant" && (
         <img
@@ -61,11 +63,19 @@ export function ChatbotMessages({ messages }) {
       )}
       <div className="chatbot-message-content">
         <span className="chatbot-sr-only">
-          {t(author === "user" ? "You" : "Simulated assistant")}
+          {t(
+            author === "user"
+              ? "You"
+              : automated
+                ? "AI assistant (Groq)"
+                : "Simulated assistant",
+          )}
         </span>
         <div className="chatbot-bubble">
           <p dir="auto">
-            {author === "assistant" || suggested ? t(text) : text}
+            {(author === "assistant" && !automated) || suggested
+              ? t(text)
+              : text}
           </p>
         </div>
         {links?.some(({ to }) => GUIDANCE_ROUTES.has(to)) && (
@@ -85,11 +95,32 @@ export function ChatbotMessages({ messages }) {
 }
 
 export default function ChatbotWidget() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { session } = useAuth();
   const [stored, setConversation] = useState(createConversation);
+  const [groqAvailable, setGroqAvailable] = useState(false);
+  const [sending, setSending] = useState(false);
+  const pending = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void assistantApi.config(controller.signal).then((result) => {
+      if (!controller.signal.aborted)
+        setGroqAvailable(result.ok && result.data.available);
+    });
+    return () => controller.abort();
+  }, []);
   const conversation = syncConversation(stored, session);
-  if (conversation !== stored) setConversation(conversation);
+  if (conversation !== stored) {
+    setConversation(conversation);
+    setSending(false);
+  }
+  useEffect(() => {
+    pending.current?.abort();
+    pending.current = null;
+    return () => {
+      pending.current?.abort();
+    };
+  }, [conversation.accountId]);
   const panelId = useId();
   const widget = useRef(null);
   const launcher = useRef(null);
@@ -143,7 +174,7 @@ export default function ChatbotWidget() {
   useEffect(() => {
     if (conversation.open && transcript.current)
       transcript.current.scrollTop = transcript.current.scrollHeight;
-  }, [conversation.open, conversation.messages]);
+  }, [conversation.open, conversation.messages, sending]);
 
   const capture = useCallback((event) => {
     previousPosition.current = mascot.current?.getBoundingClientRect();
@@ -171,8 +202,70 @@ export default function ChatbotWidget() {
     return () =>
       document.removeEventListener("click", dismissOnOutsideClick, true);
   }, [conversation.open, minimize]);
-  function send(value, options) {
-    setConversation((state) => sendMessage(state, value, options));
+  async function send(value, options) {
+    if (pending.current) return;
+    if (!groqAvailable || options?.suggested) {
+      setConversation((state) => sendMessage(state, value, options));
+      return;
+    }
+    if (!value.trim() || value.length > MAX_MESSAGE_LENGTH) {
+      setConversation((state) => ({
+        ...state,
+        error: "Write a message of up to 500 characters.",
+      }));
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    setSending(true);
+    const currentAccount = conversation.accountId;
+    const history = conversation.messages
+      .filter((item) => item.id !== "welcome")
+      .slice(-8)
+      .map((item) => ({
+        role: item.author,
+        content:
+          item.automated || item.author === "user" ? item.text : t(item.text),
+      }));
+    setConversation((state) => ({ ...state, error: "" }));
+    const result = await assistantApi.chat(
+      {
+        message: value,
+        history,
+        locale: language === "ar" ? "ar" : "en",
+        consentAccepted: true,
+      },
+      controller.signal,
+    );
+    if (pending.current !== controller || controller.signal.aborted) return;
+    pending.current = null;
+    setSending(false);
+    setConversation((state) =>
+      state.accountId !== currentAccount
+        ? state
+        : !result.ok
+          ? { ...state, error: result.error }
+          : {
+              ...state,
+              draft: "",
+              error: "",
+              nextId: state.nextId + 2,
+              messages: [
+                ...state.messages,
+                {
+                  id: `message-${state.nextId}`,
+                  author: "user",
+                  text: value.trim(),
+                },
+                {
+                  id: `message-${state.nextId + 1}`,
+                  author: "assistant",
+                  text: result.data.data.text,
+                  automated: true,
+                },
+              ],
+            },
+    );
     input.current?.focus({ preventScroll: true });
   }
   function action(event, close, update) {
@@ -187,7 +280,9 @@ export default function ChatbotWidget() {
       className="chatbot-widget"
       data-open={conversation.open}
       data-collapsed={conversation.collapsed}
-      aria-label={t("Simulated platform assistant")}
+      aria-label={t(
+        groqAvailable ? "AI assistant (Groq)" : "Simulated platform assistant",
+      )}
     >
       <Card
         as="section"
@@ -245,6 +340,9 @@ export default function ChatbotWidget() {
                   type="button"
                   onClick={(event) =>
                     action(event, close, () => {
+                      pending.current?.abort();
+                      pending.current = null;
+                      setSending(false);
                       setConversation((state) => ({
                         ...createConversation(state.accountId),
                         open: true,
@@ -294,7 +392,13 @@ export default function ChatbotWidget() {
           </Dropdown>
           <div className="chatbot-heading-copy">
             <h3>{t("Questions? I’m here to help.")}</h3>
-            <p>{t("Demo assistant · Predefined replies")}</p>
+            <p>
+              {t(
+                groqAvailable
+                  ? "AI assistant · Powered by Groq"
+                  : "Demo assistant · Predefined replies",
+              )}
+            </p>
           </div>
         </header>
         <div
@@ -307,7 +411,33 @@ export default function ChatbotWidget() {
           tabIndex={0}
         >
           <ChatbotMessages messages={conversation.messages} />
-          {conversation.messages.length === 1 && (
+          {sending && (
+            <div
+              className="chatbot-message chatbot-message--assistant"
+              role="status"
+            >
+              <img
+                className="chatbot-message-avatar"
+                src={portrait}
+                alt=""
+                width="28"
+                height="28"
+              />
+              <div className="chatbot-message-content">
+                <div className="chatbot-bubble">
+                  <p className="flex items-center gap-2">
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                    {t("Groq is replying…")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          {conversation.messages.length === 1 && !sending && (
             <div
               className="chatbot-suggestions"
               role="group"
@@ -344,6 +474,7 @@ export default function ChatbotWidget() {
               placeholder={t("Compose your message…")}
               maxLength={MAX_MESSAGE_LENGTH}
               value={conversation.draft}
+              disabled={sending}
               helperText={t(
                 "Use fictional details only. Do not share passwords, IDs or payment details.",
               )}
@@ -360,6 +491,7 @@ export default function ChatbotWidget() {
               type="submit"
               className="chatbot-send"
               aria-label={t("Send message")}
+              disabled={sending}
             >
               <SendHorizontal size={21} aria-hidden="true" />
             </button>
@@ -367,8 +499,14 @@ export default function ChatbotWidget() {
           <span className="chatbot-sr-only" role="status">
             {t(conversation.error)}
           </span>
+          {conversation.error && <p role="alert">{t(conversation.error)}</p>}
           <p id={`${panelId}-notice`} className="chatbot-notice">
-            {t("Demo replies · Not a real AI service")}
+            {t(
+              groqAvailable
+                ? "Messages are sent to Groq. AI replies can be wrong."
+                : "Demo replies · Not a real AI service",
+            )}{" "}
+            <Link to="/support/contact">{t("Contact support")}</Link>
           </p>
         </div>
       </Card>

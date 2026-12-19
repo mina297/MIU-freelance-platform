@@ -26,6 +26,7 @@ router.use(require("./modules/admin"));
 router.use(require("./modules/payments").router);
 router.use(require("./modules/cases").router);
 router.use(require("./modules/moderation").router);
+router.use(require("./modules/verification").router);
 
 router.use(require("./modules/help").router);
 

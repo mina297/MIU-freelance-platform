@@ -7,6 +7,93 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Member 1 provider/policy follow-up — current
+
+Groq chatbot/participant translation integration is implemented but awaits the
+user's API key/model for live inference. Mail outbox, independent email/in-app
+channels, unread-message reminders, MIU-connected client declaration and the
+approved three-attempt/30-day evidence policy are implemented. Both migrations
+are deployed. Earlier OD-18/OD-19 and statements that all notification delivery
+is unimplemented are superseded by
+[the latest handover](MEMBER1_PROVIDERS_AND_POLICY.md). The user confirmed the
+recovery email reached their inbox; reset-link use/password change remains
+user-operated. No actual biometric provider/real evidence handling is enabled.
+Other event producers/deadline reminders, mail webhooks, real Groq acceptance
+and a full native-device/screen-reader review remain outside validated results.
+
+## Phase 2 Member 1 Task 6 — 18 December 2026
+
+Participant messages/private uploads and in-app notifications/unread/preferences
+are implemented; see [Task 6 handover](MEMBER1_BACKEND_TASK6.md). Older claims
+that no conversation endpoint exists are superseded for existing order
+participants only; unsolicited pre-order contact is not implemented.
+
+External AI/translation, email/reminder workers, other event producers,
+automatic upload expiry and malware scanning remain unavailable. Remote
+delivery history is displayed; delivery action forms/checkout remain M2/M3
+integrations. M3 dashboard wiring and M2 BR-06 gates are not certified complete
+by this work. Shared-module review is pending. Tests used fictional local
+accounts only; see DATABASE_ACCESS.md for shared migration state.
+
+## Identity verification backend — 18 December 2026
+
+### Latest frontend and isolated-journey follow-up
+
+The three verification routes now render their actual feature screens, not
+placeholders. Local signed-in browser acceptance covered consent/framing
+validation, student/client submission, temporary client-path disclosure,
+unassigned-reviewer isolation, assigned review, mandatory decision/reason,
+resubmission and preserved attempts, rejection, escalation and final admin
+approval. The applicant's committee route is denied. At 390px the verification
+form/status/reviewer detail fit without horizontal overflow; Arabic status is
+RTL and translated. Loading-error, unavailable and retry states were exercised.
+No camera or real documents were used. No page layout or CSS was changed in
+this follow-up.
+
+The five verification lint findings were fixed by separating user-triggered
+loading changes from asynchronous response callbacks, removing redundant
+keyed-detail resets and moving date formatting to the model. Frontend focused
+tests pass 11/11; lint and build pass (existing chunk-size advisory remains).
+Backend focused verification/provider/case tests pass 29/29. The database
+integration run passes 34/34, including a new guard that proves unrelated
+rate-limit records survive fixture aging and cleanup.
+
+Older auth integration hooks used whole-table rate-limit deletion; those hooks
+now track and clean only their process's keys with a per-process secret shared
+by its app instances. Test aging/inspection is scoped to the same keys. No
+security policy or production rate-limit behavior changed. The browser journey
+creates its own unique fixtures and does not require clearing existing cases
+or resetting everyone's verification status.
+
+After the user authorized activation, the verification migration was applied
+successfully to Supabase on 18 December 2026. Verification was the only pending
+local migration; existing financial migrations were preserved. Post-deploy
+checks confirmed completed history, indexes, RLS and no direct browser-role
+SELECT grants. A read-only status-service call against Supabase succeeded with
+`simulated: true`; backend health was 200 and anonymous status access was 401.
+No account statuses, submissions or runtime `.env` were changed. Previous
+“Verification is not available yet” screens can retry/reload. An authenticated
+Supabase browser submission was not performed; browser acceptance above used
+the isolated local test DB.
+Real identity-provider processing, BR-06 marketplace wiring, notifications and
+the open policy decisions below remain pending. The older paragraph below
+describes the earlier backend-only milestone and is superseded by this update.
+
+Backend implemented with simulated evidence only (submission, attempt history, one active
+case per user enforced by the database, committee review through Member 3's case system,
+escalation, audited evidence access, BR-06 eligibility helper). Isolated PostgreSQL
+integration now passes 32/32 including 10 verification tests; backend unit run 378 of 379
+passed in one run (one slow hashing test hit the 30 s limit and passed alone, 15/15).
+Not done: the three frontend screens (`/verify`, `/verify/pending`,
+`/committee/verification` still show placeholders; design needs approval), BR-06 is **not
+enforced** by any marketplace route until Member 2 wires `requireVerified`, applicant
+notifications. The Supabase migration and frontend placeholders mentioned in
+this historical milestone are resolved by the newer sections above. The integration database
+(`miu_freelance_test`, `127.0.0.1:55436`) had to be recreated because it was absent; three
+existing integration tests were corrected for the faster login's `$queryRaw`. Open
+decisions OD-18 to OD-20 below. See
+[Member 1 verification](MEMBER1_BACKEND_VERIFICATION.md).
+
 ## Task 5 final acceptance — 18 December 2026
 
 The previously pending local real-database and signed-in browser checks below
@@ -372,6 +459,9 @@ pagination exposes only the available records. See
 | OD-15 | Permissions           | Finalize fine-grained committee authorization rules.                                                                                                                                                                                                                                 |
 | OD-16 | Academic Deliverables | Confirm whether the complete working React frontend is mandatory for the Phase 1 discussion beyond SRS/prototypes.                                                                                                                                                                   |
 | OD-17 | Public Policy Content | Supply and approve Terms and Privacy text, responsible owner and publication/version details against actual project practices. Member 4 pages are explicitly labeled placeholders; route integration remains with Member 1. Related unresolved decisions include OD-03 and OD-05–07. |
+| OD-18 | Client Affiliation | Approve the account-origin method that distinguishes an MIU-connected client from an external one (FR-C02). **Interim, incomplete:** every client is currently asked for a government ID (flagged `provisional` in the API). No client is labelled external or MIU-connected and no verification claims MIU affiliation. |
+| OD-19 | Verification Retries | Decide any limit on resubmissions, whether a rejected user may reapply on their own, and who may reopen a rejected case. Currently a reviewer must request each resubmission and there is no attempt limit. |
+| OD-20 | Evidence Retention | Approve the identity-evidence retention period, storage and provider. Until then only simulated evidence exists, and BR-06 enforcement points are Member 2's to choose. |
 
 **23 October 2026 — OD-12 presentation update:** Member 4's controlled
 `components/navigation/LanguageSwitcher.jsx` is implemented using the existing

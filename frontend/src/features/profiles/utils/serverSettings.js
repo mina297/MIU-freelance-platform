@@ -12,6 +12,7 @@ export function settingsFromProfile(profile, email = "") {
   return {
     ...defaults,
     account: { ...defaults.account, ...stored.account, email },
+    notifications: { ...defaults.notifications, ...stored.notifications },
     privacy: {
       ...defaults.privacy,
       ...stored.privacy,
@@ -40,7 +41,7 @@ export function settingsData(data, section, value) {
 }
 
 export function saveRemoteSettings(section, value, { patch = false } = {}) {
-  if (!["account", "privacy", "preferences"].includes(section))
+  if (!["account", "privacy", "preferences", "notifications"].includes(section))
     return Promise.reject(
       new Error("These profile settings are not available yet."),
     );
