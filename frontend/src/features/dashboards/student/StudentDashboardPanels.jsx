@@ -1,310 +1,171 @@
 import { useLanguage } from "../../../i18n/LanguageContext.js";
 import { Link } from "react-router-dom";
 import { formatEGP } from "../../../utils/formatEGP.js";
-import { formatDate } from "../../../utils/formatDate.js";
-import { applications, dashboardStudent } from "./studentDashboardModel.js";
+import {
+  applicationRows,
+  earningsCards,
+  orderBreakdown,
+  shortDate,
+  studentMetrics,
+} from "./studentDashboardModel.js";
 import { Icon } from "./StudentDashboardUi.jsx";
 import { Badge, DashboardStat } from "../shared/DashboardUi.jsx";
-const date = (value, locale) => formatDate(value, locale);
-function Empty({ children }) {
+
+function Empty({ children, to = "/projects", action = "Browse Jobs →" }) {
   const { t } = useLanguage();
 
   return (
     <div className="sd-empty">
       <p>{children}</p>
-      <Link to="/projects">{t("Browse Jobs →")}</Link>
+      <Link to={to}>{t(action)}</Link>
     </div>
   );
 }
 
-export function ApplicationsTable({ rows, openDetail }) {
+export function ApplicationsTable({ rows }) {
   const { t, locale } = useLanguage();
 
   return (
     <section className="sd-panel sd-applications">
       <div className="sd-panel-heading">
         <h2>{t("My Applications")}</h2>
-        <p>
-          {rows.length} {t("sent this month •")}{" "}
-          {rows.filter((row) => row.status === "Pending").length}{" "}
-          {t("awaiting a response")}
-        </p>
+        <p>{t("Your most recent proposals")}</p>
       </div>
       {rows.length ? (
         <>
           <div className="sd-table-head">
             <span>{t("Job")}</span>
-            <span>{t("Client")}</span>
             <span>{t("Proposed price")}</span>
             <span>{t("Status")}</span>
-            <span>{t("Date")}</span>
+            <span>{t("Last updated")}</span>
             <span />
           </div>
           {rows.map((row) => (
             <article className="sd-table-row" key={row.id}>
               <h3>{row.title}</h3>
-              <div className="sd-cell">
-                <small>{t("Client")}</small>
-                {row.client}
-              </div>
               <div className="sd-cell sd-price">
                 <small>{t("Proposed price")}</small>
-                {formatEGP(row.price, locale)}
+                {formatEGP(row.priceEGP, locale)}
               </div>
               <div className="sd-status">
                 <Badge status={row.status} />
               </div>
               <div className="sd-cell">
-                <small>{t("Date")}</small>
-                {date(row.date, locale)}
+                <small>{t("Last updated")}</small>
+                {shortDate(row.updatedAt, locale)}
               </div>
-              <button
-                className="sd-more"
-                onClick={() =>
-                  openDetail({
-                    title: row.title,
-                    body: `${row.client} · ${formatEGP(row.price, locale)} · ${row.status}. Proposal editing and withdrawal await the marketplace module.`,
-                  })
-                }
-                aria-label={t("View application: {value0}", {
-                  value0: row.title,
-                })}
-              >
-                <Icon name="more" />
-              </button>
+              <Link className="sd-more" to="/student/proposals" aria-label={t("View application: {value0}", { value0: row.title })}>
+                {t("View")}
+              </Link>
             </article>
           ))}
-          <p className="sd-table-footer">
-            {t("Showing all")} {rows.length} {t("applications • October 2026")}
-          </p>
         </>
       ) : (
-        <Empty>
-          {t("No applications yet. Your next opportunity starts here.")}
+        <Empty>{t("No applications yet. Your next opportunity starts here.")}</Empty>
+      )}
+    </section>
+  );
+}
+
+export function OrdersPanel({ summary, heading }) {
+  const { t } = useLanguage();
+  const metrics = studentMetrics(summary);
+  return (
+    <section className="sd-panel sd-summary">
+      <h2>{t(heading)}</h2>
+      <p>
+        {metrics.active} {t("in progress")} • {metrics.completed} {t("completed")}
+      </p>
+      {summary.orders.total ? (
+        <ul>
+          {orderBreakdown(summary).map((item) => (
+            <li key={item.key}>
+              <span>{t(item.label)}</span> <b>{item.value}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty to="/student/services" action="Manage my services →">
+          {t("No active projects or service orders yet.")}
         </Empty>
       )}
+      <Link className="sd-button sd-secondary" to="/student/orders">
+        {t("Open my orders")}
+      </Link>
     </section>
   );
 }
 
-export function ActiveJobs({ jobs, openDetail, showAll }) {
+export function StudentSectionViews({ section, summary, name, navigate }) {
   const { t, locale } = useLanguage();
-
-  return (
-    <section>
-      <div className="sd-section-heading">
-        <div>
-          <h2>{t("Active Jobs")}</h2>
-          <p>
-            {jobs.length} {t("projects in progress")}
-            {jobs.length > 0 ? t(" • both on track") : ""}
-          </p>
-        </div>
-        {showAll && <button onClick={showAll}>{t("View all →")}</button>}
-      </div>
-      {jobs.length ? (
-        <div className="sd-job-grid">
-          {jobs.map((job) => {
-            const application = applications.find(
-              (row) => row.id === job.applicationId,
-            );
-            return (
-              <article className="sd-panel sd-job" key={job.id}>
-                <div className="sd-job-status">
-                  <Badge status="In progress" />
-                  <span>{t("On track")}</span>
-                </div>
-                <div>
-                  <h3>{application.title}</h3>
-                  <p>{application.client}</p>
-                </div>
-                <dl>
-                  <div>
-                    <dt>{t("Agreed price")}</dt>
-                    <dd>{formatEGP(application.price, locale)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t("Deadline")}</dt>
-                    <dd>{date(job.deadline, locale)}</dd>
-                  </div>
-                </dl>
-                <div className="sd-progress">
-                  <div>
-                    <span>{t("Project progress")}</span>
-                    <strong>{job.progress}%</strong>
-                  </div>
-                  <progress
-                    max="100"
-                    value={job.progress}
-                    aria-label={t("{value0} progress", {
-                      value0: application.title,
-                    })}
-                  />
-                  <strong>{job.milestone}</strong>
-                  <p>{job.next}</p>
-                </div>
-                <button
-                  className="sd-button sd-secondary button-text-only"
-                  onClick={() =>
-                    openDetail({
-                      title: application.title,
-                      body: `${job.milestone}. ${job.next} Deadline: ${date(job.deadline, locale)}. This preview shows mock project progress. Messaging, delivery, and escrow actions await the order workspace.`,
-                    })
-                  }
-                >
-
-                  {t("View job")}
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <Empty>{t("No active projects or service orders yet.")}</Empty>
-      )}
-    </section>
-  );
-}
-
-export function StudentSectionViews({
-  section,
-  rows,
-  jobs,
-  scenario,
-  setDetail,
-  navigate,
-  notifications,
-  setNotifications,
-}) {
-  const { t, locale } = useLanguage();
+  const metrics = studentMetrics(summary);
+  const money = (amount) => formatEGP(amount, locale);
   return (
     <>
-      {" "}
       {section === "overview" && (
         <div className="sd-stats">
           {[
-            ["Applications sent", rows.length, "This month", "send"],
-            [
-              "Active jobs",
-              jobs.length,
-              jobs.length ? "On track" : "No active work",
-              "briefcase",
-            ],
-            [
-              "Completed jobs",
-              scenario === "empty" ? 0 : dashboardStudent.completedJobs,
-              "All time",
-              "check",
-            ],
-            [
-              "My rating",
-              scenario === "empty" ? "—" : dashboardStudent.rating,
-              scenario === "empty" ? "No reviews yet" : "32 client reviews",
-              "star",
-            ],
+            ["Applications sent", metrics.applications, metrics.pending ? "Waiting for a response" : "All time", "send"],
+            ["Active jobs", metrics.active, metrics.active ? "Work in progress" : "No active work", "briefcase"],
+            ["Completed jobs", metrics.completed, "Accepted orders", "check"],
+            ["Published services", metrics.publishedServices, "Visible to clients", "star"],
           ].map(([title, value, caption, icon]) => (
-            <DashboardStat
-              key={title}
-              label={title}
-              value={value}
-              caption={caption}
-              icon={<Icon name={icon} />}
-            />
+            <DashboardStat key={title} label={title} value={value} caption={caption} icon={<Icon name={icon} />} />
           ))}
         </div>
       )}
       {["overview", "applications"].includes(section) && (
-        <ApplicationsTable rows={rows} openDetail={setDetail} />
+        <ApplicationsTable rows={applicationRows(summary)} />
       )}
       {["overview", "active"].includes(section) && (
-        <ActiveJobs
-          jobs={jobs}
-          openDetail={setDetail}
-          showAll={section === "overview" ? () => navigate("active") : null}
-        />
-      )}
-      {section === "overview" && (
-        <div className="sd-supplement">
-          <section className="sd-panel sd-summary">
-            <h2>{t("Earnings summary")}</h2>
-            <strong>
-              {formatEGP(
-                scenario === "empty" ? 0 : dashboardStudent.earningsEGP,
-                locale,
-              )}
-            </strong>
-            <p>{t("Simulated gross earnings · all time")}</p>
-            <small>
-              {t(
-                "No real funds, payouts, or escrow. Fees and available balance are not calculated.",
-              )}
-            </small>
-          </section>
-          <section className="sd-panel sd-summary">
-            <h2>{t("Recent activity")}</h2>
-            {rows.length ? (
-              <ul>
-                {rows.slice(0, 3).map((row) => (
-                  <li key={row.id}>
-                    <span>
-                      {row.title} · {row.status}
-                    </span>
-                    <time dateTime={row.date}>{date(row.date, locale)}</time>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{t("No recent activity yet.")}</p>
-            )}
-          </section>
-        </div>
-      )}
-      {section === "completed" && (
-        <section className="sd-panel sd-summary">
-          <h2>{t("Completed work")}</h2>
-          <p>
-            {scenario === "empty" ? 0 : dashboardStudent.completedJobs}{" "}
-            {t("completed jobs in the design’s summary.")}
-          </p>
-          <p>
-            {t(
-              "Individual completed-order records are not included in this design fixture. Order history and eligible reviews await marketplace integration.",
-            )}
-          </p>
+        <section>
+          <div className="sd-section-heading">
+            <div>
+              <h2>{t("Active Jobs")}</h2>
+              <p>
+                {metrics.active} {t("projects in progress")}
+              </p>
+            </div>
+            {section === "overview" && <button onClick={() => navigate("active")}>{t("View all →")}</button>}
+          </div>
+          <OrdersPanel summary={summary} heading="Orders" />
         </section>
       )}
+      {section === "overview" && (
+        <section className="sd-panel sd-summary">
+          <h2>{t("Earnings summary")}</h2>
+          <strong>{money(summary.earnings.payoutEGP ?? 0)}</strong>
+          <p>{t("Paid out to you after the platform fee")}</p>
+          <ul>
+            {earningsCards(summary.earnings)
+              .filter((card) => card.label !== "Payout received")
+              .map((card) => (
+                <li key={card.label}>
+                  <span>{t(card.label)}</span> <b>{money(card.value)}</b>
+                </li>
+              ))}
+          </ul>
+          <small>{t("Sandbox payments. No real money moves.")}</small>
+          <Link to="/payments">{t("Open Payments & escrow")}</Link>
+        </section>
+      )}
+      {section === "completed" && <OrdersPanel summary={summary} heading="Completed work" />}
       {section === "profile" && (
         <section className="sd-panel sd-summary">
-          <h2>{dashboardStudent.name}</h2>
-          <p>{dashboardStudent.course}</p>
-          <p>
-            {t(
-              "Demo profile · skills: illustration, visual identity, infographic design.",
-            )}
-          </p>
-          <p>{t("Profile and portfolio editing await the profile module.")}</p>
+          <h2>{name}</h2>
+          <p>{t("Your public profile, skills and portfolio.")}</p>
+          <Link className="sd-button sd-secondary" to="/profile">
+            {t("My profile")}
+          </Link>
         </section>
       )}
       {section === "settings" && (
         <section className="sd-panel sd-summary">
-          <h2>{t("Demo preferences")}</h2>
-          <label>
-            <input
-              type="checkbox"
-              checked={notifications}
-              onChange={(event) => setNotifications(event.target.checked)}
-            />{" "}
-            {t("Show demo notification reminders")}
-          </label>
-          <p role="status">
-            {t("Reminders")} {notifications ? t("enabled") : t("disabled")}{" "}
-            {t("for this visit.")}
-          </p>
-          <p>
-            {t(
-              "Password, language, and active-session settings await the account module.",
-            )}
-          </p>
+          <h2>{t("Account settings")}</h2>
+          <p>{t("Password, language and session management are in your account settings.")}</p>
+          <Link className="sd-button sd-secondary" to="/profile/edit">
+            {t("Edit my profile")}
+          </Link>
         </section>
       )}
     </>
