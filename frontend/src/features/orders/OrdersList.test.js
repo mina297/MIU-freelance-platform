@@ -2,11 +2,49 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 
-test("role-specific order lists show only own live records, safe metrics, recovery states and working detail links", async () => {
+// Fictional orders in the shape api/ordersApi.js toOrderView returns.
+const ORDERS = [
+  {
+    id: "order-a", source: "service", sourceId: "service-1", status: "awaiting_payment",
+    title: "Fictional landing page", clientId: "client-1", studentId: "student-1",
+    clientName: "Nour Client", studentName: "Salma Student", agreedAmountEGP: 1500,
+    deliveryDays: 4, packageName: "Basic",
+    terms: {
+      type: "service",
+      package: { id: "p1", name: "Basic", description: "One page", includedFeatures: ["Page design"], priceEGP: 1200, deliveryDays: 3 },
+      extras: [{ id: "e1", title: "Extra section", description: "One more", additionalPriceEGP: 300, additionalDays: 1 }],
+      totalEGP: 1500, deliveryDays: 4,
+    },
+    createdAt: "2026-12-10T10:00:00.000Z",
+  },
+  {
+    id: "order-b", source: "project", sourceId: "project-1", status: "delivered",
+    title: "Fictional event poster", clientId: "client-1", studentId: "student-1",
+    clientName: "Nour Client", studentName: "Salma Student", agreedAmountEGP: 900,
+    deliveryDays: 5, packageName: null,
+    terms: {
+      type: "project",
+      project: { id: "project-1", title: "Fictional event poster", description: "A poster", scope: "A4 poster", deliverables: ["PDF"] },
+      proposal: { id: "proposal-1", priceEGP: 900, deliveryDays: 5 },
+    },
+    createdAt: "2026-12-12T10:00:00.000Z",
+  },
+];
+
+const client = {
+  status: "authenticated",
+  user: { id: "client-1", role: "client", displayName: "Nour Client", accountStatus: "active", verificationStatus: "approved" },
+};
+const student = {
+  status: "authenticated",
+  user: { id: "student-1", role: "student", displayName: "Salma Student", accountStatus: "active", verificationStatus: "approved" },
+};
+
+test("order lists and the order page render API orders with loading, empty, error and role-specific actions", async () => {
   const vite = await createServer({
     root: fileURLToPath(new URL("../../../", import.meta.url)),
     server: { middlewareMode: true, hmr: false },
@@ -15,40 +53,10 @@ test("role-specific order lists show only own live records, safe metrics, recove
   });
   try {
     const { default: Router } = await vite.ssrLoadModule("/src/app/router.jsx");
-    const { default: List } = await vite.ssrLoadModule(
-      "/src/features/orders/OrdersList.jsx",
-    );
-    const { AuthContext } = await vite.ssrLoadModule(
-      "/src/contexts/AuthContext.js",
-    );
-    const { orderStore } = await vite.ssrLoadModule(
-      "/src/features/orders/orderStore.js",
-    );
-    const { serviceStore } = await vite.ssrLoadModule(
-      "/src/features/services/serviceStore.js",
-    );
-    const { quoteServiceOrder } = await vite.ssrLoadModule(
-      "/src/features/services/serviceOrderModel.js",
-    );
-    const client = {
-      status: "authenticated",
-      user: {
-        id: "client_001",
-        role: "client",
-        displayName: "Nile Studio",
-        accountStatus: "active",
-        verificationStatus: "approved",
-      },
-    };
-    const student = {
-      ...client,
-      user: { ...client.user, id: "student_002", role: "student" },
-    };
-    const render = (
-      path,
-      session = client,
-      component = React.createElement(Router),
-    ) =>
+    const { default: List } = await vite.ssrLoadModule("/src/features/orders/OrdersList.jsx");
+    const { default: Summary } = await vite.ssrLoadModule("/src/features/orders/OrderSummary.jsx");
+    const { AuthContext } = await vite.ssrLoadModule("/src/contexts/AuthContext.js");
+    const render = (path, session, element, pattern) =>
       renderToStaticMarkup(
         React.createElement(
           MemoryRouter,
@@ -56,119 +64,60 @@ test("role-specific order lists show only own live records, safe metrics, recove
           React.createElement(
             AuthContext.Provider,
             { value: { session } },
-            component,
+            pattern
+              ? React.createElement(Routes, null, React.createElement(Route, { path: pattern, element }))
+              : element,
           ),
         ),
       );
-    const before = orderStore.getSnapshot();
-    const clientList = render("/client/orders");
-    assert.match(clientList, /Client orders/);
-    assert.match(clientList, /5,400/);
-    assert.match(clientList, /href="\/orders\/order_001"/);
-    assert.match(clientList, /href="\/orders\/order_002"/);
-    assert.match(clientList, /do not represent processed payments/);
-    assert.equal((clientList.match(/<main\b/g) ?? []).length, 1);
-    assert.equal((clientList.match(/<h1\b/g) ?? []).length, 1);
-    const studentList = render("/student/orders", student);
-    assert.match(studentList, /Student orders/);
-    assert.match(studentList, /3,200/);
-    assert.doesNotMatch(
-      studentList,
-      /order_002|2,200|5,400|Responsive landing page design/,
-    );
-    for (const session of [
-      student,
-      { status: "anonymous", user: null },
-      { ...client, status: "expired" },
-      { ...client, user: { ...client.user, accountStatus: "suspended" } },
-    ])
-      assert.doesNotMatch(
-        render("/client/orders", session),
-        /order_001|order_002|5,400/,
-      );
-    assert.doesNotMatch(
-      render("/student/orders", client),
-      /order_001|order_002|5,400/,
-    );
-    const empty = render("/client/orders", {
-      ...client,
-      user: { ...client.user, id: "empty-client" },
-    });
-    assert.match(empty, /No orders yet/);
-    assert.doesNotMatch(empty, /order_001|5,400/);
-    for (const state of ["loading", "error"]) {
-      const screen = render(
-        "/client/orders",
-        client,
-        React.createElement(List, { role: "client", state }),
-      );
-      assert.doesNotMatch(
-        screen,
-        /order_001|order_002|5,400|2 of 2 orders shown/,
-      );
-      assert.match(
-        screen,
-        state === "loading" ? /Loading your orders/ : /could not be displayed/,
-      );
-    }
-    assert.equal(orderStore.getSnapshot(), before);
-    const selection = { packageId: "package_005", extraIds: [] };
-    const quote = quoteServiceOrder(
-      "service_001",
-      selection,
-      client,
-      serviceStore.getSnapshot(),
-    );
-    const created = orderStore.createFromService(
-      "service_001",
-      { ...selection, expectedRevision: quote.revision },
-      client,
-      "list-test",
-      serviceStore.getSnapshot,
-    );
-    assert.equal(created.ok, true);
-    assert.match(render("/client/orders"), new RegExp(created.order.id));
-    const salma = {
-      ...student,
-      user: {
-        ...student.user,
-        id: "student_001",
-        displayName: "Salma Farid",
-        verificationStatus: "pending",
-      },
+
+    // Through the router both pages first load from the API.
+    assert.match(render("/client/orders", client, React.createElement(Router)), /Loading your orders/);
+    assert.match(render("/orders/order-a", client, React.createElement(Router)), /Loading order/);
+
+    const list = render("/client/orders", client, React.createElement(List, { role: "client", orders: ORDERS }));
+    for (const text of ["Fictional landing page", "Fictional event poster", "Salma Student", "Package: Basic", "Awaiting payment", "Delivered", "2 of 2 orders shown"])
+      assert.ok(list.includes(text), text);
+    assert.match(list, /href="\/orders\/order-a"/);
+    assert.ok(list.indexOf("Fictional event poster") < list.indexOf("Fictional landing page"), "newest first");
+    const studentList = render("/student/orders", student, React.createElement(List, { role: "student", orders: ORDERS }));
+    assert.match(studentList, /Client:.*Nour Client/s);
+    assert.match(render("/client/orders", client, React.createElement(List, { role: "client", orders: [] })), /No orders yet/);
+    const failed = render("/client/orders", client, React.createElement(List, { role: "client", state: "error", onRetry: () => {} }));
+    assert.match(failed, /could not be displayed/);
+    assert.match(failed, /Try again/);
+    assert.match(render("/client/orders", student, React.createElement(List, { role: "client", orders: ORDERS })), /Order list unavailable/);
+
+    const page = (order, session, work = { requirements: [], deliveries: [], review: null }) =>
+      render(`/orders/${order.id}`, session, React.createElement(Summary, { data: { order, work } }), "/orders/:orderId");
+    const service = page(ORDERS[0], client);
+    for (const text of ["Fictional landing page", "Awaiting payment", "Saved package terms:", "Extra section", "Pay the first 50% (sandbox)", "Add a requirement note", "Work starts after the first payment"])
+      assert.ok(service.includes(text), text);
+    assert.match(service, /href="\/payments\/order-a"/);
+    assert.doesNotMatch(service, /Submit delivery|Accept delivery/);
+
+    const delivered = {
+      requirements: [{ id: "n1", note: "Use the <b>blue</b> palette", createdAt: "2026-12-12T11:00:00.000Z" }],
+      deliveries: [{ id: "d1", number: 1, message: "First draft", createdAt: "2026-12-13T10:00:00.000Z", revisionRequest: null }],
+      review: null,
     };
-    assert.match(
-      render("/student/orders", salma),
-      new RegExp(created.order.id),
-    );
-    assert.doesNotMatch(
-      render("/student/orders", student),
-      new RegExp(created.order.id),
-    );
-    assert.match(
-      render(`/orders/${created.order.id}`),
-      /href="\/client\/orders"/,
-    );
-    assert.match(
-      render("/orders/order_001", student),
-      /href="\/student\/orders"/,
-    );
-    assert.equal(orderStore.getSnapshot().length, before.length + 1);
-    const { proposalStore } = await vite.ssrLoadModule(
-      "/src/features/proposals/proposalStore.js",
-    );
-    const accepted = proposalStore.decide("proposal_001", client, "accept");
-    assert.equal(accepted.ok, true);
-    assert.match(render("/client/orders"), new RegExp(accepted.order.id));
-    assert.match(
-      render("/student/orders", salma),
-      new RegExp(accepted.order.id),
-    );
-    assert.doesNotMatch(
-      render("/student/orders", student),
-      new RegExp(accepted.order.id),
-    );
-    assert.equal(orderStore.getSnapshot().length, before.length + 2);
+    const clientView = page(ORDERS[1], client, delivered);
+    for (const text of ["Agreed brief", "Accepted proposal:", "Delivery 1", "First draft", "Accept delivery and complete order", "Request changes"])
+      assert.ok(clientView.includes(text), text);
+    assert.match(clientView, /&lt;b&gt;blue&lt;\/b&gt;/);
+    const studentView = page(ORDERS[1], student, delivered);
+    assert.doesNotMatch(studentView, /Accept delivery|Request changes|Add a requirement note|Submit delivery/);
+    const inProgress = page({ ...ORDERS[1], status: "revision_requested" }, student, delivered);
+    assert.match(inProgress, /Submit delivery/);
+    const completed = page({ ...ORDERS[1], status: "completed" }, client, { ...delivered, review: null });
+    assert.match(completed, /Publish review/);
+    const reviewed = page({ ...ORDERS[1], status: "completed" }, student, {
+      ...delivered,
+      review: { id: "r1", rating: 4, comment: "Clear and on time", createdAt: "2026-12-14T10:00:00.000Z" },
+    });
+    assert.match(reviewed, /4 of 5/);
+    assert.match(reviewed, /Clear and on time/);
+    assert.doesNotMatch(reviewed, /Publish review/);
   } finally {
     await vite.close();
   }
