@@ -521,6 +521,9 @@ model Payment {
   idempotencyKey String
   provider       String              @default("TEST_SANDBOX")
   providerRef    String              @unique
+  stripeTransactionId String?
+  paidAt         DateTime?
+  paymentDetails Json?
   failureCode    String?
   transaction    PaymentTransaction?
   events         ProviderEvent[]
