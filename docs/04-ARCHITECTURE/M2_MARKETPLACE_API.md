@@ -101,7 +101,7 @@ The order stores a copy of the agreed terms (price, delivery days, brief or pack
 
 | Method and path | Who | Notes |
 | --- | --- | --- |
-| `GET /freelancers` | public | Students with published services. Price range, sorts `name`, `name_desc`, `price_low`, `services`. |
+| `GET /freelancers` | public | Students with published services. Price range, sorts `name`, `name_desc`, `price_low`, `services`. Each provider carries `hasPublicProfile`. |
 | `GET /matching/projects`, `/matching/services`, `/matching/freelancers` | public | Query `skills` (comma list, ≤ 10) and/or `category`, `limit` (≤ 50). |
 
 Matching is **rule-based, not AI**. The visitor chooses the skills; nothing is inferred from the account. Each result carries an explanation (“Matches 2 of your 3 selected skills: React, Figma.”) with the shared skill ids, and results are ranked by shared skills, then title, then id. At most 500 candidates are read per request.

@@ -16,6 +16,16 @@ function createDisplayNames(getPrisma) {
       const rows = await getPrisma().user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true } });
       return new Map(rows.map((row) => [row.id, `${row.firstName} ${row.lastName}`.trim()]));
     },
+    // Ids whose public student profile opens: the same rule as isPubliclyVisible in
+    // features/profiles/publicSummary.js (active student with a published profile).
+    async getPublicStudentIds(ids) {
+      if (!ids.length) return new Set();
+      const rows = await getPrisma().user.findMany({
+        where: { id: { in: ids }, role: "STUDENT", accountStatus: "ACTIVE", profile: { is: { isPublic: true } } },
+        select: { id: true },
+      });
+      return new Set(rows.map((row) => row.id));
+    },
   };
 }
 

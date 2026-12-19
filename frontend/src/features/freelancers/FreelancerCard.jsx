@@ -22,12 +22,14 @@ export default function FreelancerCard({ person }) {
         <div>
           <p className="services-eyebrow">{t("STUDENT SERVICE PROVIDER")}</p>
           <h3>{person.displayName}</h3>
-          <Link
-            to={`/students/${person.id}`}
-            className="text-sm text-[var(--theme-accent,var(--color-miu-red))] underline"
-          >
-            {t("View student profile")}
-          </Link>
+          {person.hasPublicProfile !== false && (
+            <Link
+              to={`/students/${person.id}`}
+              className="text-sm text-[var(--theme-accent,var(--color-miu-red))] underline"
+            >
+              {t("View student profile")}
+            </Link>
+          )}
           <p>
             {person.services.length} {t("matching published")}{" "}
             {person.services.length === 1 ? t("service") : t("services")}
