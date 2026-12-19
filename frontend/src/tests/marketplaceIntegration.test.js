@@ -203,6 +203,19 @@ test("service flow connects drafts, provider discovery, recommendations, package
   const { vite, load, render } = await setup();
   try {
     const { serviceStore } = await load("features/services/serviceStore.js");
+    // /services loads from the API; the catalogue page is rendered from the
+    // demo store snapshot here so this Phase 1 flow stays covered.
+    const { default: Catalogue } = await load(
+      "features/services/ServicesCatalogue.jsx",
+    );
+    const catalogue = () =>
+      renderToStaticMarkup(
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(Catalogue, { data: serviceStore.getSnapshot() }),
+        ),
+      );
     const { orderStore } = await load("features/orders/orderStore.js");
     const { orderWorkspaceStore } = await load(
       "features/orders/orderWorkspaceStore.js",
@@ -250,10 +263,10 @@ test("service flow connects drafts, provider discovery, recommendations, package
     );
     assert.equal(created.ok, true);
     const id = created.service.id;
-    assert.doesNotMatch(render("/services"), /Integration service offer/);
+    assert.doesNotMatch(catalogue(), /Integration service offer/);
     assert.doesNotMatch(render("/freelancers"), /Integration Provider/);
     assert.equal(serviceStore.transition(id, provider, "publish").ok, true);
-    assert.match(render("/services"), /Integration service offer/);
+    assert.match(catalogue(), /Integration service offer/);
     assert.match(render("/freelancers"), /Integration Provider/);
     assert.ok(
       recommendMarketplace(
@@ -296,7 +309,7 @@ test("service flow connects drafts, provider discovery, recommendations, package
     );
     assert.equal(serviceStore.transition(id, provider, "remove").ok, false);
     assert.equal(serviceStore.transition(id, provider, "pause").ok, true);
-    assert.doesNotMatch(render("/services"), /Integration service offer/);
+    assert.doesNotMatch(catalogue(), /Integration service offer/);
     assert.doesNotMatch(render("/freelancers"), /Integration Provider/);
     assert.ok(
       !recommendMarketplace(
