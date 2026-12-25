@@ -120,7 +120,9 @@ AI development agents should also read [AGENTS.md](AGENTS.md).
 
 ## Collaboration
 
-The project is developed by a five-member university team.
+The active development team has four members as of 25 December 2026: Mina Samaan Zakaria (founder and team lead), Carol Adel, Marina Ashraf and Marina Hanna. Mina maintains both Member 2 and Member 4 responsibilities. Sama Mohamed contributed to the project before leaving the team.
+
+See the [Phase 1 work distribution](docs/05-DEVELOPMENT/PHASE1_WORK_DISTRIBUTION.md) and [Phase 2 work distribution](docs/05-DEVELOPMENT/PHASE2_WORK_DISTRIBUTION.md) for current ownership.
 
 Development practices include:
 - Feature ownership

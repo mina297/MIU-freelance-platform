@@ -1,6 +1,6 @@
 # Phase 2 — Backend and integrations
 
-**Proposed team plan · Five members · Team lead — Mina (Member 2)**
+**Proposed team plan · Five roles, four active members · Team lead — Mina (Member 2)**
 
 The first working demo should let a client publish a project, a student submit a proposal and the client accept it. Both accounts should see the same order after restarting the server. A second demo should create an order from a service package and extras. Both paths use the same order lifecycle.
 
@@ -15,7 +15,7 @@ Following the [Phase 1 distribution](PHASE1_WORK_DISTRIBUTION.md), Members 1–3
 | 1 | Heavy · 30% | Foundation, accounts, verification, profiles and communication | `feat/m1-backend-foundation` |
 | 2 — Mina | Heavy · 30% | Both marketplaces, orders, reviews and integration | `feat/m2-projects-api` |
 | 3 | Heavy · 30% | Super Admin, Client and Student dashboards, payments and support | `feat/m3-dashboard-api` |
-| 4 | Very light · 5% | Public help content | `feat/m4-public-help` |
+| 4 — Mina (from 25 December 2026) | Very light · 5% | Public help content | `feat/m4-public-help` |
 | 5 | Very light · 5% | Public student profile summary | `feat/m5-public-profile` |
 
 M1–M3 own all migrations, authorization, writes, external integrations and committee decisions. M1 supplies a sample GET route and test setup. M4 and M5 can start with fictional response examples while the core team builds persistence. Neither small task blocks the order demos.
@@ -54,7 +54,9 @@ M1–M3 own all migrations, authorization, writes, external integrations and com
 
 **Acceptance** — Only the Super Admin can create committee accounts. Reviewers can access only assigned, authorized cases. A repeated provider event creates one financial result. A failed payment cannot start funded work. Dashboard totals reconcile with the recorded transactions. A finance reviewer cannot change committee permissions.
 
-### Member 4 — Public help content
+### Member 4 — Mina, public help content
+
+**Ownership change, 25 December 2026** — Sama Mohamed implemented the Help Center work merged from `m4/public-help` and has since left the team. Mina is now responsible for its maintenance and any remaining Member 4 tasks in this plan.
 
 1. Use M1's example to serve existing approved Help Center entries through the proposed `GET /api/v1/help/articles`. Start with a small static list in the supported languages.
 2. Connect the existing Help Center list and handle an empty response. M3 owns ticket submission and staff tools.
@@ -94,7 +96,7 @@ M1–M3 own all migrations, authorization, writes, external integrations and com
 
 ## Definition of done
 
-M4 and M5 submit their endpoint, example response, two focused tests and a screen check in English and Arabic. Record the checks in the pull request. Their work ends after review fixes.
+M4 and M5 submit their endpoint, example response, two focused tests and a screen check in English and Arabic. Record the checks in the pull request. The initial delivery ends after review fixes. Mina owns ongoing Member 4 maintenance and follow-up work.
 
 For M1–M3, use the following checklist.
 

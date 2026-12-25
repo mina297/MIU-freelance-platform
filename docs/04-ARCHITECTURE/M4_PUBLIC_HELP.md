@@ -1,6 +1,8 @@
 # Member 4 — Public Help Center API (M4-01)
 
 Requirements: FR-V01, FR-V05. Assignment: [Phase 2 work distribution](../05-DEVELOPMENT/PHASE2_WORK_DISTRIBUTION.md), Member 4.
+
+**Current maintainer (25 December 2026):** Mina Samaan Zakaria. Sama Mohamed delivered the original Help Center implementation. Mina owns ongoing maintenance, review follow-up and outstanding Member 4 work. Member 3 remains the endpoint reviewer.
 Serve the existing approved Help Center articles through `GET /api/v1/help/articles`, connect the Help Center screens, and handle an empty list. No database tables, accounts or editing tools.
 
 ## Endpoint

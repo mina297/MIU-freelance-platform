@@ -10,7 +10,7 @@ tags: [MIU, Git, GitHub]
 
 ## 1. Objective
 
-Allow five team members to develop features without overwriting or conflicting with one another unnecessarily.
+Allow the four active team members to develop features across the five assignment roles without overwriting or conflicting with one another unnecessarily.
 
 ## 2. Repository
 

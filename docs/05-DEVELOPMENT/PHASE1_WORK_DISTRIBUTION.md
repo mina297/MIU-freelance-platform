@@ -5,7 +5,7 @@
 **Project:** MIU Freelance Platform  
 **University:** Misr International University (MIU)  
 **Phase:** Phase 1 — Frontend Development  
-**Team Size:** 5 Members  
+**Team Size:** 4 active members covering 5 assignment roles<br>
 **Document Status:** Team Work Distribution Plan
 
 ---
@@ -63,10 +63,10 @@ All financial values use **Egyptian Pounds (EGP)**.
 | Member 1 | Frontend Foundation & Authentication | Application setup, routing, authentication, verification, role-based navigation, chatbot, notifications |
 | Member 2 | Freelancing Marketplace | Projects, proposals, services, orders, freelancer search, AI skills matching |
 | Member 3 | Dashboards & Administration | Student/client dashboards, payment interfaces, escrow, Super Admin, five committee dashboards |
-| Member 4 | Public Website & UI Components | Landing/public pages, navigation, reusable UI components, loading states, visual consistency |
+| Member 4 — Mina | Public Website & UI Components | Landing/public pages, navigation, reusable UI components, loading states, visual consistency |
 | Member 5 | Profiles, Reviews & Support | Student/client profiles, portfolios, ratings, reviews, Help Center, support forms |
 
-Each member has primary ownership of their assigned modules.
+Each assignment has a primary owner. Effective 25 December 2026, Mina Samaan Zakaria assumes all Member 4 maintenance, outstanding tasks and future responsibilities following Sama Mohamed’s departure. Existing Member 1, 3 and 5 integration responsibilities are retained.
 
 Shared components and data structures must follow agreed interfaces so that all modules integrate into one application.
 
@@ -381,7 +381,7 @@ The five committee dashboards should share consistent layouts and reusable compo
 
 ---
 
-### Member 4 — Public Website & UI Components
+### Member 4 — Public Website & UI Components (Mina)
 
 #### Responsibilities
 
@@ -566,7 +566,7 @@ Support ticket assignment, dispute decisions, and committee actions remain under
 
 ## 4. Shared Responsibilities and Integration
 
-All five members contribute to the quality and consistency of the final application.
+All four active members contribute to the quality and consistency of the final application.
 
 ### Shared Rules
 
@@ -590,7 +590,7 @@ All five members contribute to the quality and consistency of the final applicat
 | Application routing and session contracts | Member 1 |
 | Marketplace data and order contracts | Member 2 |
 | Dashboard, finance, and governance state | Member 3 |
-| Shared UI components and visual presentation | Member 4 |
+| Shared UI components and visual presentation | Member 4 — Mina |
 | Profile, portfolio, review, and help components | Member 5 |
 
 A member may use another member's components without duplicating them.

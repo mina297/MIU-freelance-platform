@@ -30,6 +30,8 @@ tags:
 - Marina Hanna — ID: 2024/05238
 - Sama Mohamed — ID: 2024/00293
 
+**Team status (25 December 2026):** The list above records the October 2026 SRS authors. The active development team is Mina Samaan Zakaria (team lead), Carol Adel, Marina Ashraf and Marina Hanna. Sama Mohamed has left the team and transferred Member 4 responsibilities to Mina. See the [current work distribution](../05-DEVELOPMENT/PHASE2_WORK_DISTRIBUTION.md).
+
 **Submitted to:** Dr. Mohamed Mahmoud Youssef Shalaby
 
 **Date:** October 2026

@@ -182,7 +182,7 @@ The exact structure may be adjusted to the existing repository after inspection.
 | Foundation, routing, authentication, verification | Member 1 |
 | Projects, proposals, services, orders, skills matching | Member 2 |
 | Dashboards, payments, escrow, governance | Member 3 |
-| Public pages and shared visual components | Member 4 |
+| Public pages and shared visual components | Member 4 — Mina |
 | Profiles, portfolio, reviews, help presentation | Member 5 |
 
 Full responsibilities are recorded in the work distribution document.

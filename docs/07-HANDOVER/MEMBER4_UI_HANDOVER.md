@@ -8,7 +8,7 @@ remain available. `/m4-pages-preview.html` now defaults to About. Run `npm test`
 inside `frontend` for the current automated checks.
 
 **Historical source snapshot:** 23 October 2026, baseline `b22f35f`.
-**Owner:** Member 4 — public pages, shared UI presentation and visual consistency.
+**Current maintainer (25 December 2026):** Mina Samaan Zakaria — all Member 4 public pages, shared UI presentation, visual consistency and outstanding acceptance work. The original Member 4 handover remains historical. Member 1 retains routing and landing integration ownership.
 **Status:** independently implementable UI is available; application integration,
 approved content and final acceptance remain pending. This document does not
 declare the whole assignment, any routed workflow or an SRS requirement complete.
