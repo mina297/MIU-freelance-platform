@@ -125,7 +125,7 @@ export default function ServiceDetails({
               </p>
               <p>
                 {starting
-                  ? `${starting.deliveryDays}-day delivery estimate for ${starting.name}`
+                  ? t("{days}-day delivery estimate for {name}", { days: starting.deliveryDays, name: starting.name })
                   : t("No valid package available")}
               </p>
               {starting && (

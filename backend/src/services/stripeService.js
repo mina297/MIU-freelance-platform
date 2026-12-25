@@ -21,10 +21,19 @@ function createStripeService({ prisma, payments, env = process.env, clientFactor
     if (!Number.isSafeInteger(minor) || minor < 50 || currency.toLowerCase() !== "egp") {
       throw new AppError(400, "INVALID_AMOUNT", "The payment must be at least EGP 0.50 and use EGP.");
     }
-    return client().paymentIntents.create({ amount: minor, currency: "egp", payment_method_types: ["card"],
-      metadata: { ...metadata, platform: "MIU_FREELANCE" }, ...(receiptEmail ? { receipt_email: receiptEmail } : {}) }, { idempotencyKey: metadata.paymentId });
+    return callStripe(() => client().paymentIntents.create({ amount: minor, currency: "egp", payment_method_types: ["card"],
+      metadata: { ...metadata, platform: "MIU_FREELANCE" }, ...(receiptEmail ? { receipt_email: receiptEmail } : {}) }, { idempotencyKey: metadata.paymentId }));
   }
-  const retrievePaymentIntent = id => client().paymentIntents.retrieve(id, { expand: ["latest_charge"] });
+  // Provider failures are a clear, retryable 502 instead of an unexplained 500.
+  async function callStripe(request) {
+    try { return await request(); }
+    catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error(`Stripe request failed: ${error.type || error.name}`);
+      throw new AppError(502, "PROVIDER_UNAVAILABLE", "The payment provider is unavailable. Try again later.");
+    }
+  }
+  const retrievePaymentIntent = id => callStripe(() => client().paymentIntents.retrieve(id, { expand: ["latest_charge"] }));
   function constructWebhookEvent(rawBody, signature) {
     if (!signature || !env.STRIPE_WEBHOOK_SECRET) throw new Error("Missing webhook configuration or signature");
     return client().webhooks.constructEvent(rawBody, signature, env.STRIPE_WEBHOOK_SECRET);
@@ -83,7 +92,9 @@ function createStripeService({ prisma, payments, env = process.env, clientFactor
       const open = await tx.payment.findFirst({ where: { orderId: order.id, installment: due.installment, status: { in: ["PENDING", "FAILED", "SUCCEEDED"] } }, orderBy: { createdAt: "desc" } });
       if (open?.provider === "STRIPE_TEST" && open.status !== "SUCCEEDED") return open;
       if (open && open.status !== "FAILED") throw new AppError(409, "PAYMENT_IN_PROGRESS", "A payment is already in progress.");
-      if (due.amountPiastres < 50) throw new AppError(400, "INVALID_AMOUNT", "The instalment must be at least EGP 0.50.");
+      // Check the smaller half too: otherwise the first half could be paid and the second never.
+      const { remainingPiastres } = splitInstallments(order.agreedAmountPiastres);
+      if (Math.min(due.amountPiastres, remainingPiastres) < 50) throw new AppError(400, "INVALID_AMOUNT", "Each instalment must be at least EGP 0.50.");
       const id = randomUUID();
       return tx.payment.create({ data: { id, orderId: order.id, clientId: user.id, amountPiastres: due.amountPiastres,
         installment: due.installment, idempotencyKey: `stripe:${id}`, provider: "STRIPE_TEST", providerRef: `stripe-pending:${id}` } });
@@ -103,7 +114,7 @@ function createStripeService({ prisma, payments, env = process.env, clientFactor
   async function refundOrder(tx, orderId) {
     const paid = await tx.payment.findMany({ where: { orderId, provider: "STRIPE_TEST", status: "SUCCEEDED" } });
     for (const payment of paid) {
-      const refund = await client().refunds.create({ payment_intent: payment.providerRef }, { idempotencyKey: `refund:${payment.id}` });
+      const refund = await callStripe(() => client().refunds.create({ payment_intent: payment.providerRef }, { idempotencyKey: `refund:${payment.id}` }));
       if (refund.status !== "succeeded") throw new AppError(503, "REFUND_PENDING", "The Stripe test refund is not complete. Retry this action later.");
     }
   }

@@ -5,8 +5,14 @@ export const LOGIN_NOTICE =
   "Sign in with your saved account. Your session uses a protected cookie.";
 const roles = { STUDENT: "student", CLIENT: "client", ADMIN: "super_admin" };
 // A committee account signs in as its committee. Only the Verification Committee has a
-// workspace so far; other committees stay unsupported, as before.
-const committeeRoles = { VERIFICATION: "verification_committee" };
+// workspace so far; the others open their labelled "planned feature" page.
+const committeeRoles = {
+  VERIFICATION: "verification_committee",
+  MARKETPLACE_OPERATIONS: "marketplace_operations_committee",
+  FINANCE: "finance_committee",
+  SUPPORT_DISPUTES: "support_disputes_committee",
+  AI_QUALITY: "ai_quality_committee",
+};
 const accountRole = (user) =>
   user.role === "COMMITTEE" && typeof user.committee === "string"
     ? Object.hasOwn(committeeRoles, user.committee) ? committeeRoles[user.committee] : undefined

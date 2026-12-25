@@ -32,7 +32,7 @@ function orderFailureMessage(result) {
 }
 
 function OrderingForm({ details }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, count } = useLanguage();
 
   const navigate = useNavigate();
   const serviceId = details.service.id;
@@ -139,7 +139,7 @@ function OrderingForm({ details }) {
                 }}
                 options={details.packages.map((pack) => ({
                   value: pack.id,
-                  label: `${pack.name} — ${formatEGP(pack.priceEGP, locale)} · ${pack.deliveryDays} days`,
+                  label: `${pack.name} — ${formatEGP(pack.priceEGP, locale)} · ${count("day", pack.deliveryDays)}`,
                 }))}
               />
               {details.packages.map((pack) => (

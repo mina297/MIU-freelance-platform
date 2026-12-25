@@ -129,10 +129,16 @@ test("every English phrase in the verification screens has an Arabic translation
   assert.deepEqual(missing, []);
 });
 
-test("a committee account signs in as the Verification Committee and other committees stay unsupported", () => {
+test("each committee account signs in as its own committee; an unknown committee is refused", () => {
   const base = { id: "u1", displayName: "Fictional Reviewer", accountStatus: "ACTIVE", verificationStatus: "PENDING", email: "rev@example.test" };
   assert.equal(serverAccount({ ...base, role: "COMMITTEE", committee: "VERIFICATION" })?.role, "verification_committee");
-  assert.equal(serverAccount({ ...base, role: "COMMITTEE", committee: "FINANCE" }), null);
+  for (const [committee, role] of [
+    ["MARKETPLACE_OPERATIONS", "marketplace_operations_committee"],
+    ["FINANCE", "finance_committee"],
+    ["SUPPORT_DISPUTES", "support_disputes_committee"],
+    ["AI_QUALITY", "ai_quality_committee"],
+  ]) assert.equal(serverAccount({ ...base, role: "COMMITTEE", committee })?.role, role);
+  assert.equal(serverAccount({ ...base, role: "COMMITTEE", committee: "OTHER" }), null);
   assert.equal(serverAccount({ ...base, role: "COMMITTEE", committee: null }), null);
   assert.equal(serverAccount({ ...base, role: "COMMITTEE" }), null);
   assert.equal(serverAccount({ ...base, role: "STUDENT", committee: null })?.role, "student");

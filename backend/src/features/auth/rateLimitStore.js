@@ -6,12 +6,24 @@
 // database is remote. The write only lands if the stored events are still exactly the
 // ones the decision was based on; otherwise the decision is recomputed, so two
 // concurrent requests can never both consume the last slot.
+//
+// Only one writer wins each round, so many people signing in from one address (a campus
+// network) would exhaust the attempts and fail. Updates of the same key therefore queue
+// inside this process; the retries are left for other backend instances.
 const MAX_ATTEMPTS = 8;
 
 function createPostgresRateLimitStore(getPrisma) {
   let lastCleanup = 0;
+  const tails = new Map();
+  async function inTurn(key, task) {
+    const result = (tails.get(key) ?? Promise.resolve()).then(task);
+    const tail = result.catch(() => {}); // a failed update must not block the next one
+    tails.set(key, tail);
+    try { return await result; }
+    finally { if (tails.get(key) === tail) tails.delete(key); }
+  }
   return {
-    async transact(key, operation) {
+    transact: (key, operation) => inTurn(key, async () => {
       const prisma = getPrisma();
       if (Date.now() - lastCleanup > 60000) {
         lastCleanup = Date.now();
@@ -33,7 +45,7 @@ function createPostgresRateLimitStore(getPrisma) {
         if (written.length) return changed.result;
       }
       throw new Error("Rate limit store is busy.");
-    },
+    }),
   };
 }
 module.exports = { createPostgresRateLimitStore };

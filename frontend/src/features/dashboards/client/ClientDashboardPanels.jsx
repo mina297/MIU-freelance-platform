@@ -30,20 +30,20 @@ export function JobsTable({ jobs, filtered }) {
           {jobs.map((job) => (
             <article className="cd-job-row" key={job.id}>
               <div className="cd-job-title">
-                <h3>{job.title}</h3>
+                <h3>{job.title || t("Untitled project")}</h3>
               </div>
               <div className="cd-job-status">
                 <Badge status={job.status} />
               </div>
               <div className="cd-job-applicants">
                 <small className="cd-mobile-label">{t("Budget")}</small>
-                <b>{formatEGP(job.budgetEGP, locale)}</b>
+                <b>{job.budgetEGP === null ? t("Not set") : formatEGP(job.budgetEGP, locale)}</b>
               </div>
               <div className="cd-job-deadline">
                 <small className="cd-mobile-label">{t("Last updated")}</small>
-                <time dateTime={job.updatedAt}>{shortDate(job.updatedAt)}</time>
+                <time dateTime={job.updatedAt}>{shortDate(job.updatedAt, locale)}</time>
               </div>
-              <Link className="sd-more" to={`/projects/${job.id}`} aria-label={t("View job: {value0}", { value0: job.title })}>
+              <Link className="sd-more" to={`/projects/${job.id}`} aria-label={t("View job: {value0}", { value0: job.title || t("Untitled project") })}>
                 {t("View")}
               </Link>
             </article>

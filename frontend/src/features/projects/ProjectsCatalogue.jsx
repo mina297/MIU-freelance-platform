@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import miuLogo from "../../assets/figma/miu-anniversary-logo.png";
 import { PROJECT_STATUS } from "../marketplace/constants.js";
+import { useTaxonomy } from "../marketplace/taxonomy.js";
 import { findProjects } from "../marketplace/selectors.js";
 import {
   budgetOptions,
@@ -44,6 +45,7 @@ export default function ProjectsCatalogue({
   const applicationShell = useContext(ApplicationShellContext);
   const { t, count } = useLanguage();
 
+  useTaxonomy(); // cards and filter chips show the server's category and skill names
   const remote = useRemoteData(suppliedProjects, loadOpenProjects, "open-projects");
   const openProjects = useMemo(
     () =>

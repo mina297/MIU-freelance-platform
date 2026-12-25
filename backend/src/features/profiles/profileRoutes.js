@@ -55,12 +55,18 @@ function validateProfile(input) {
 }
 const accountSelect = { id: true, firstName: true, lastName: true, role: true, accountStatus: true, verificationStatus: true };
 function present(user, record, own) {
-  const { preferences, settings, ...publicData } = record?.data ?? {};
+  const data = { ...record?.data };
+  // Seeded profiles stored the rate as text; the validator and the pages expect a number.
+  if (typeof data.rateEGP === "string") {
+    const rate = Number(data.rateEGP);
+    data.rateEGP = data.rateEGP.trim() && Number.isFinite(rate) ? rate : null;
+  }
+  const { preferences, settings, ...publicData } = data;
   if (settings?.privacy?.showRate === false) delete publicData.rateEGP;
   if (settings?.privacy?.showOnline === false) delete publicData.availability;
   if (settings?.privacy?.showContact === false) delete publicData.links;
   return { id: user.id, displayName: `${user.firstName} ${user.lastName}`, role: user.role,
-    verified: user.verificationStatus === "APPROVED", data: own ? record?.data ?? {} : publicData,
+    verified: user.verificationStatus === "APPROVED", data: own ? data : publicData,
     ...publicPolicy({ ...user, profile: record }),
     ...(own ? { version: record?.version ?? 0, isPublic: record?.isPublic ?? false } : {}) };
 }

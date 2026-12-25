@@ -1,4 +1,5 @@
 const { AppError } = require("../../shared/errors");
+const { literalSearch } = require("../../shared/databaseErrors");
 const { piastresToEgp } = require("../../shared/money");
 const { validationError } = require("../projects/projects.validation");
 const { assertPublishable, parseListQuery, parseServiceInput } = require("./services.validation");
@@ -207,7 +208,7 @@ function createServicesService({ prisma, now = () => new Date(), canPublish = ()
         status: "PUBLISHED",
         ...(query.category ? { categoryId: query.category } : {}),
         ...(query.skill ? { skills: { some: { id: query.skill } } } : {}),
-        ...(query.q ? { OR: [{ title: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] } : {}),
+        ...(query.q ? { OR: [{ title: { contains: literalSearch(query.q), mode: "insensitive" } }, { description: { contains: literalSearch(query.q), mode: "insensitive" } }] } : {}),
         ...(query.price.min !== undefined || query.price.max !== undefined
           ? { startingPricePiastres: { ...(query.price.min !== undefined ? { gte: query.price.min } : {}), ...(query.price.max !== undefined ? { lte: query.price.max } : {}) } }
           : {}),

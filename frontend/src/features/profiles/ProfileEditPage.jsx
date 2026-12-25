@@ -689,7 +689,7 @@ function ProfileEditor({
                   ? [
                       {
                         id: "profile-photo",
-                        name: "Profile photo",
+                        name: t("Profile photo"),
                         previewUrl: photoPreview,
                       },
                     ]

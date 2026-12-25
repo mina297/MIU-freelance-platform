@@ -1,7 +1,4 @@
-import {
-  marketplaceCategories,
-  marketplaceSkills,
-} from "../../data/fixtures/marketplace.js";
+import { getTaxonomy } from "../marketplace/taxonomy.js";
 import { isActiveUser, ROLES } from "../auth/session.js";
 
 export const EMPTY_PROJECT = Object.freeze({
@@ -45,14 +42,14 @@ export function validateProject(values, today = localDate()) {
     else if (values[name].length > limit)
       errors[name] = `${label} must be ${limit} characters or fewer.`;
   }
-  if (!marketplaceCategories.some(({ id }) => id === values.categoryId))
+  if (!getTaxonomy().categories.some(({ id }) => id === values.categoryId))
     errors.categoryId = "Choose a listed category.";
   if (
     !Array.isArray(values.requiredSkillIds) ||
     !values.requiredSkillIds.length ||
     new Set(values.requiredSkillIds).size !== values.requiredSkillIds.length ||
     values.requiredSkillIds.some(
-      (id) => !marketplaceSkills.some((skill) => skill.id === id),
+      (id) => !getTaxonomy().skills.some((skill) => skill.id === id),
     )
   )
     errors.requiredSkillIds =
@@ -113,14 +110,14 @@ export function validateProjectDraft(values) {
   }
   if (
     values.categoryId &&
-    !marketplaceCategories.some(({ id }) => id === values.categoryId)
+    !getTaxonomy().categories.some(({ id }) => id === values.categoryId)
   )
     errors.categoryId = "Choose a listed category.";
   if (
     !Array.isArray(values.requiredSkillIds) ||
     new Set(values.requiredSkillIds).size !== values.requiredSkillIds.length ||
     values.requiredSkillIds.some(
-      (id) => !marketplaceSkills.some((skill) => skill.id === id),
+      (id) => !getTaxonomy().skills.some((skill) => skill.id === id),
     )
   )
     errors.requiredSkillIds = "Choose listed skills without duplicates.";

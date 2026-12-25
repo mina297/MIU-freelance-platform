@@ -5,7 +5,7 @@ import Card from "../../components/ui/Card.jsx";
 import { formatEGP } from "../../utils/formatEGP.js";
 
 export default function FreelancerCard({ person }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, count } = useLanguage();
 
   const initials = person.displayName
     .split(" ")
@@ -73,7 +73,7 @@ export default function FreelancerCard({ person }) {
               </Link>
               <p>
                 {pack
-                  ? `${formatEGP(pack.priceEGP, locale)} · ${pack.deliveryDays} days estimated`
+                  ? t("{price} · {days} estimated", { price: formatEGP(pack.priceEGP, locale), days: count("day", pack.deliveryDays) })
                   : t("Starting package unavailable")}
               </p>
             </li>

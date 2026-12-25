@@ -404,6 +404,10 @@ This is an illustrative response, not an approved production schema.
 
 ## 5. Suggested Error Response
 
+Implemented statuses for unusable input and outages: `400 INVALID_REQUEST` (null character
+or malformed URL), `415 UNSUPPORTED_MEDIA_TYPE` (charset or encoding), `422 QUOTE_TOO_LARGE`
+(delivery total too large) and `502 PROVIDER_UNAVAILABLE` (payment provider failure).
+
 ```json
 {
   "error": {

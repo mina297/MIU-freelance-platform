@@ -57,6 +57,13 @@ test("open project shows a distinct scope, deliverables, EGP budget, and proposa
   assert.match(html, /Students can send one proposal for this project/);
 });
 
+test("an incomplete draft renders for its owner instead of crashing", () => {
+  const draft = { ...marketplaceProjects[0], status: "draft", title: "", budgetEGP: null, deadline: null, requiredSkillIds: [], deliverables: [] };
+  const html = renderToStaticMarkup(createElement(ProjectDetails, { projectId: draft.id, project: draft, onBack: () => {} }));
+  assert.match(html, /Untitled project/);
+  assert.equal(html.match(/Not set/g).length, 4);
+});
+
 test("selected project clearly says it is unavailable for proposals", () => {
   const html = renderProject("project_002");
 

@@ -25,7 +25,7 @@ function setup() {
   const payments = createPaymentsService({ prisma, orders });
   const env = { STRIPE_SECRET_KEY: "sk_test_fictional", STRIPE_PUBLISHABLE_KEY: "pk_test_fictional", STRIPE_WEBHOOK_SECRET: "whsec_fictional" };
   const service = createStripeService({ prisma, payments, env, clientFactory: () => provider });
-  return { prisma, service, env, user, orderId, refunds, get pi() { return pi; }, get creates() { return creates; } };
+  return { prisma, provider, service, env, user, orderId, refunds, get pi() { return pi; }, get creates() { return creates; } };
 }
 
 test("Stripe is lazy, disabled without a key, and refuses live keys/non-EGP", () => {
@@ -147,6 +147,62 @@ test("funded cancellation asks Stripe for a payment-specific idempotent test ref
   assert.equal(c.refunds[0].data.payment_intent, c.pi.id);
   assert.match(c.refunds[0].options.idempotencyKey, /^refund:/);
   assert.equal([...c.prisma.t.escrow.values()][0].status, "REFUNDED");
+});
+async function funded() {
+  const c = setup();
+  await c.service.intent(c.user, { orderId: c.orderId });
+  c.pi.status = "succeeded";
+  await c.service.markOrderPaid(c.pi);
+  c.escrow = createEscrowService({ prisma: c.prisma, orders, cases: { open: async () => {}, resolveSubject: async () => {} }, refundOrder: c.service.refundOrder });
+  return c;
+}
+test("a delivery that lands during a cancellation stops it before any provider refund", async () => {
+  const c = await funded();
+  // The freelancer delivers right after the cancellation checked for deliveries.
+  c.prisma.delivery.count = async () => { c.prisma.t.order.get(c.orderId).status = "DELIVERED"; return 0; };
+  await assert.rejects(c.escrow.cancel(c.user, c.orderId), { code: "CONFLICT" });
+  assert.equal(c.refunds.length, 0);
+  assert.equal([...c.prisma.t.escrow.values()][0].status, "HELD");
+});
+test("a dispute already released by another decision is never refunded at the provider", async () => {
+  const c = await funded();
+  const row = [...c.prisma.t.escrow.values()][0];
+  const read = c.prisma.escrowRecord.findUnique;
+  c.prisma.escrowRecord.findUnique = async args => ({ ...(await read(args)), status: "DISPUTED" });
+  row.status = "RELEASED";
+  await assert.rejects(c.escrow.resolve({ id: randomUUID() }, c.orderId, { decision: "REFUND", reason: "Fictional decision" }), { code: "CONFLICT" });
+  assert.equal(c.refunds.length, 0);
+});
+test("a provider outage is a clear 502, rolls the cancellation back, and a retry completes it", async t => {
+  t.mock.method(console, "error", () => {});
+  const c = await funded();
+  const create = c.provider.refunds.create;
+  c.provider.refunds.create = async () => { throw new Error("socket hang up"); };
+  await assert.rejects(c.escrow.cancel(c.user, c.orderId), { status: 502, code: "PROVIDER_UNAVAILABLE" });
+  assert.equal([...c.prisma.t.escrow.values()][0].status, "HELD");
+  assert.equal(c.prisma.t.order.get(c.orderId).status, "IN_PROGRESS");
+  c.provider.refunds.create = create;
+  assert.equal((await c.escrow.cancel(c.user, c.orderId)).escrowStatus, "REFUNDED");
+});
+test("an order whose second half is below the card minimum is refused before the first half is paid", async () => {
+  const c = setup();
+  c.prisma.t.order.get(c.orderId).agreedAmountPiastres = 99;
+  await assert.rejects(c.service.intent(c.user, { orderId: c.orderId }), { code: "INVALID_AMOUNT" });
+  assert.equal(c.creates, 0);
+  c.prisma.t.order.get(c.orderId).agreedAmountPiastres = 100;
+  assert.equal((await c.service.intent(c.user, { orderId: c.orderId })).amount, 50);
+});
+test("an opened or declined Stripe attempt can be resumed but not cancelled, as the API enforces", async () => {
+  const c = setup();
+  const escrow = createEscrowService({ prisma: c.prisma, orders, refundOrder: c.service.refundOrder });
+  await c.service.intent(c.user, { orderId: c.orderId });
+  for (const decline of [false, true]) {
+    if (decline) await c.service.markOrderFailed(c.orderId, "card_declined", c.pi);
+    const { actions } = await escrow.view(c.user, c.orderId);
+    assert.equal(actions.canPay, true);
+    assert.equal(actions.canCancel, false);
+    await assert.rejects(escrow.cancel(c.user, c.orderId), { code: "PAYMENT_IN_PROGRESS" });
+  }
 });
 test("actual app webhook is reachable before JSON parsing: valid 200, bad/missing signature 400, handler error 500", async () => {
   const c = setup();

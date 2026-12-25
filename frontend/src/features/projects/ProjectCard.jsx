@@ -26,7 +26,7 @@ export default function ProjectCard({
   const { t, locale } = useLanguage();
 
   const [expanded, setExpanded] = useState(false);
-  const clientName = clientNames.get(project.clientId) ?? "Client";
+  const clientName = clientNames.get(project.clientId) ?? t("Client");
   const clientInitials = clientName
     .split(" ")
     .map((word) => word[0])
@@ -59,7 +59,7 @@ export default function ProjectCard({
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[color:var(--theme-muted-text,#79656d)]">
-                {categoryNames.get(project.categoryId)}
+                {t(categoryNames.get(project.categoryId) ?? "")}
               </p>
               <p className="mt-1 text-xs text-[color:var(--theme-muted-text,#766e73)]">
                 {t("Posted")} {formatDate(project.createdAt, locale)}
@@ -97,7 +97,7 @@ export default function ProjectCard({
                 key={id}
                 className="rounded-md border border-[color:var(--theme-border,#d4c4cc)] bg-[color:var(--theme-subtle-surface,#f3edf0)] px-2.5 py-1.5 text-xs font-medium text-[color:var(--theme-muted-text,#655b61)]"
               >
-                {skillNames.get(id)}
+                {t(skillNames.get(id) ?? id)}
               </span>
             ))}
           </div>
@@ -179,7 +179,7 @@ export default function ProjectCard({
                 {t("Skills to bring")}
               </span>
               {project.requiredSkillIds
-                .map((id) => skillNames.get(id))
+                .map((id) => t(skillNames.get(id) ?? id))
                 .join(", ")}
             </p>
             <p>

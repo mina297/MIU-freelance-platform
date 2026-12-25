@@ -7,6 +7,8 @@ const { parseDispute, parseResolve, parseEscrowQuery, MINE_STATUSES } = require(
 const notFound = () => new AppError(404, "NOT_FOUND", "Order not found.");
 const conflict = () => new AppError(409, "CONFLICT", "The escrow changed. Reload and try again.");
 const OPEN_ESCROW = ["HELD", "RELEASE_PENDING"];
+// A refund waits for the payment provider (10 s per attempt, one retry) inside the transaction.
+const REFUND_TRANSACTION = { timeout: 30000 };
 const egp = piastresToEgp;
 
 // What happens to an order's money after it is funded: the escrow view, cancellation with
@@ -40,7 +42,11 @@ function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
     const { initialPiastres, remainingPiastres } = splitInstallments(total);
     const held = escrow ? escrow.amountPiastres : 0;
     const next = nextInstallment({ order, escrow });
-    const open = payments.some((p) => p.status === "PENDING");
+    // A Stripe attempt that was opened or declined keeps its intent: the client can always
+    // return to it, but the order stays reserved and cannot be cancelled meanwhile.
+    const isStripe = (p) => p.provider === "STRIPE_TEST";
+    const blocksPayment = payments.some((p) => p.status === "PENDING" && !isStripe(p));
+    const reserved = payments.some((p) => p.status === "PENDING" || (p.status === "FAILED" && isStripe(p)));
     const released = escrow?.status === "RELEASED";
     const isClient = order.clientId === user.id;
     const isParticipant = isClient || order.studentId === user.id;
@@ -66,9 +72,9 @@ function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
       payments: payments.map((p) => ({ id: p.id, installment: p.installment, amountEGP: egp(p.amountPiastres), status: p.status, createdAt: p.createdAt })),
       events: events.map((e) => ({ type: e.type, amountEGP: egp(e.amountPiastres), note: e.note, createdAt: e.createdAt })),
       actions: {
-        canPay: isClient && Boolean(next) && !open,
+        canPay: isClient && Boolean(next) && !blocksPayment,
         canCancel: isClient && (order.status === "AWAITING_PAYMENT"
-          ? !escrow && !open
+          ? !escrow && !reserved
           : order.status === "IN_PROGRESS" && status === "HELD"),
         canDispute: isParticipant && OPEN_ESCROW.includes(status),
       },
@@ -104,12 +110,16 @@ function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
           throw new AppError(409, "CANCEL_NOT_ALLOWED", "Work has been delivered or the escrow has moved on. Open a dispute instead.");
         }
         assertTransition("HELD", "REFUNDED");
-        if (refundOrder) await refundOrder(tx, orderId);
+        // The guarded writes come first: they lock the order and escrow rows, so a delivery
+        // or another decision cannot slip in while the provider is refunding.
         const { count } = await tx.escrowRecord.updateMany({ where: { orderId, status: "HELD" }, data: { status: "REFUNDED", refundedPiastres: escrow.amountPiastres } });
         if (count !== 1 || (await orders.cancelByClient(tx, orderId, user.id, ["IN_PROGRESS"])) !== 1) throw conflict();
         await addEvent(tx, { orderId, type: "REFUNDED", actorId: user.id, amountPiastres: escrow.amountPiastres, note: "Cancelled before delivery." });
         await record(tx, { actorId: user.id, action: "escrow.refunded", orderId, reason: "Cancelled before delivery." });
-      });
+        // Last step: if the provider fails, every write above rolls back. A retry reuses the
+        // refund's idempotency key, so it can never refund twice.
+        if (refundOrder) await refundOrder(tx, orderId);
+      }, REFUND_TRANSACTION);
       return view(user, orderId);
     },
 
@@ -171,8 +181,9 @@ function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
         if (escrow.status === target && escrow.disputedAt) return; // the same decision again changes nothing
         if (escrow.status !== "DISPUTED") throw new AppError(409, "NOT_DISPUTED", "Only a disputed escrow needs a decision.");
         assertTransition("DISPUTED", target);
-        if (decision === "REFUND" && refundOrder) await refundOrder(tx, orderId);
 
+        // The guarded writes come first: they lock the order and escrow rows, so a delivery
+        // or another decision cannot slip in while the provider is refunding.
         const data = decision === "RELEASE"
           ? { status: "RELEASED", ...releaseAmounts(escrow.amountPiastres), releasedAt: new Date() }
           : { status: "REFUNDED", refundedPiastres: escrow.amountPiastres };
@@ -192,7 +203,10 @@ function createEscrowService({ prisma, orders, cases, audit, refundOrder }) {
           outcome: decision === "REFUND" ? "ISSUE_CONFIRMED" : "NO_ACTION_REQUIRED",
           reason,
         });
-      });
+        // Last step: if the provider fails, every write above rolls back. A retry reuses the
+        // refund's idempotency key, so it can never refund twice.
+        if (decision === "REFUND" && refundOrder) await refundOrder(tx, orderId);
+      }, REFUND_TRANSACTION);
       return view(admin, orderId);
     },
 

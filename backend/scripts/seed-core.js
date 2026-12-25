@@ -19,12 +19,12 @@ const PEOPLE = [
   ["support", "Omar", "Galal", "COMMITTEE", "SUPPORT_DISPUTES"],
   ["aiquality", "Nour", "Hamdy", "COMMITTEE", "AI_QUALITY"],
   ["salma", "Salma", "Farid", "STUDENT", null, {
-    headline: "UI/UX designer · Figma and design systems", location: "Cairo, Egypt", rateEGP: "350",
+    headline: "UI/UX designer · Figma and design systems", location: "Cairo, Egypt", rateEGP: 350,
     shortBio: "Third-year MIU computer science student designing clean, accessible interfaces.",
     about: "I turn ideas into clickable Figma prototypes and tidy design systems for startups and student clubs.",
     skills: ["Figma", "UI Design", "Responsive Design"], languages: ["Arabic", "English"] }],
   ["youssef", "Youssef", "Adel", "STUDENT", null, {
-    headline: "Full-stack web developer · React and Node.js", location: "Giza, Egypt", rateEGP: "450",
+    headline: "Full-stack web developer · React and Node.js", location: "Giza, Egypt", rateEGP: 450,
     shortBio: "Fourth-year MIU student building fast React front ends and Node.js APIs.",
     about: "I build responsive websites and dashboards end to end, with clean, tested code.",
     skills: ["React", "Node.js", "Responsive Design"], languages: ["Arabic", "English"] }],

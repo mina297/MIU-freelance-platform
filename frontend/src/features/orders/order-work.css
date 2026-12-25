@@ -26,7 +26,7 @@
 }
 
 .order-work__list small {
-  color: var(--theme-muted, rgb(0 0 0 / 0.6));
+  color: var(--theme-muted-text);
 }
 
 .order-work__revision {

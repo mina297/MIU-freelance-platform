@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  fetchStudentReviews,
   fetchStudentSummary,
   isStudentSummary,
   studentSummaryUrl,
@@ -32,6 +33,17 @@ test("requests the encoded summary URL without credentials", async () => {
   await run(reply(200, { data: summary }));
   assert.equal(reply.last.url, `/api/v1/students/${summary.id}/summary`);
   assert.equal(reply.last.options.credentials, "omit");
+});
+
+test("published reviews become review cards; unreadable lists are an error", async () => {
+  const row = { id: "r1", orderId: "o1", rating: 5, comment: "Great", createdAt: "2026-12-01T10:00:00.000Z", reviewer: "Nadia F." };
+  const get = (fetchImpl) => fetchStudentReviews(summary.id, { fetchImpl });
+  assert.deepEqual(await get(reply(200, { data: [row] })), {
+    status: "ready",
+    data: [{ id: "r1", reviewerName: "Nadia F.", rating: 5, createdAt: row.createdAt, body: "Great" }],
+  });
+  assert.equal(reply.last.url, `/api/v1/students/${summary.id}/reviews?pageSize=50`);
+  assert.deepEqual(await get(reply(200, { data: [{ id: "r1" }] })), { status: "error" });
 });
 
 test("maps responses to ready, not_found and error", async () => {

@@ -1,4 +1,5 @@
 const { AppError } = require("../../shared/errors");
+const { literalSearch } = require("../../shared/databaseErrors");
 const { piastresToEgp } = require("../../shared/money");
 const {
   assertPublishable,
@@ -218,7 +219,7 @@ function createProjectsService({ prisma, now = () => new Date(), commitments }) 
         ...(query.category ? { categoryId: query.category } : {}),
         ...(query.skill ? { skills: { some: { id: query.skill } } } : {}),
         ...(query.q
-          ? { OR: [{ title: { contains: query.q, mode: "insensitive" } }, { description: { contains: query.q, mode: "insensitive" } }] }
+          ? { OR: [{ title: { contains: literalSearch(query.q), mode: "insensitive" } }, { description: { contains: literalSearch(query.q), mode: "insensitive" } }] }
           : {}),
         ...(query.budget.min !== undefined || query.budget.max !== undefined
           ? { budgetPiastres: { ...(query.budget.min !== undefined ? { gte: query.budget.min } : {}), ...(query.budget.max !== undefined ? { lte: query.budget.max } : {}) } }

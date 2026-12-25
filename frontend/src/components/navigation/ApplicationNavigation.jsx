@@ -93,6 +93,9 @@ function iconFor(path) {
   if (path.includes("proposal")) return FileText;
   return BriefcaseBusiness;
 }
+// These pages rely on the layout for their main landmark; the others render their own.
+const LAYOUT_MAIN = /^\/(services|services\/(?!new$)[^/]+|freelancers|help(\/[^/]+)?|profile\/edit|reviews\/new)\/?$/;
+
 export default function ApplicationNavigation({ children }) {
   const notifications = useNotifications();
   const { session, logout } = useAuth();
@@ -444,6 +447,7 @@ export default function ApplicationNavigation({ children }) {
         )}
         <div
           id={active ? "application-route-content" : undefined}
+          role={active && LAYOUT_MAIN.test(location.pathname) ? "main" : undefined}
           tabIndex={active ? -1 : undefined}
           className={active ? "application-shell__content" : undefined}
         >

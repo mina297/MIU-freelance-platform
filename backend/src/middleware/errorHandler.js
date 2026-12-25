@@ -1,4 +1,5 @@
 const { AppError } = require("../shared/errors");
+const { isInvalidTextError } = require("../shared/databaseErrors");
 
 function notFoundHandler(req, res, next) {
   next(new AppError(404, "NOT_FOUND", "Resource not found."));
@@ -18,6 +19,14 @@ function errorHandler(error, req, res, next) {
       status = 413;
       code = "PAYLOAD_TOO_LARGE";
       message = "Request body is too large.";
+    } else if (error.type === "charset.unsupported" || error.type === "encoding.unsupported") {
+      status = 415;
+      code = "UNSUPPORTED_MEDIA_TYPE";
+      message = "Send uncompressed UTF-8 JSON.";
+    } else if (error instanceof URIError || isInvalidTextError(error)) {
+      status = 400;
+      code = "INVALID_REQUEST";
+      message = "The request contains characters that are not supported.";
     } else {
       // Never expose internals or request data for unexpected failures.
       console.error(`Unhandled error: ${error.name}`);

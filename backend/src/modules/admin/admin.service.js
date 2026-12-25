@@ -1,5 +1,6 @@
 const { randomBytes } = require("node:crypto");
 const { AppError } = require("../../shared/errors");
+const { literalSearch } = require("../../shared/databaseErrors");
 const { UUID, parseCreateInput, parseUpdateInput, parseCommitteeListQuery, parseUserListQuery, parseUserStatusInput, parseAuditQuery } = require("./admin.validation");
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Committee account not found.");
@@ -115,9 +116,9 @@ function createAdminService({ prisma, audit }) {
         ...(q.status && { accountStatus: q.status }),
         ...(q.search && {
           OR: [
-            { firstName: { contains: q.search, mode: "insensitive" } },
-            { lastName: { contains: q.search, mode: "insensitive" } },
-            { email: { contains: q.search, mode: "insensitive" } },
+            { firstName: { contains: literalSearch(q.search), mode: "insensitive" } },
+            { lastName: { contains: literalSearch(q.search), mode: "insensitive" } },
+            { email: { contains: literalSearch(q.search), mode: "insensitive" } },
           ],
         }),
       };

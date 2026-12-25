@@ -4,5 +4,5 @@ export function Icon({ name }) {
   return <img className="sd-icon" src={asset(name)} alt="" />;
 }
 export function Badge({ status }) {
-  return <DashboardBadge status={status} variant="client" translate={false} />;
+  return <DashboardBadge status={status} variant="client" />;
 }

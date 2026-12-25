@@ -82,6 +82,7 @@ This documentation is intended for:
 | [Maintenance Guide](07-HANDOVER/MAINTENANCE_GUIDE.md)      | Long-term development guidance                                                         |
 | [Database Access](07-HANDOVER/DATABASE_ACCESS.md)        | Shared Supabase connection setup (no secrets)                                          |
 | [Known Issues](07-HANDOVER/KNOWN_ISSUES.md)                | Open questions, issues, and limitations                                                |
+| [Final QA Report](07-HANDOVER/QA_REPORT_2026-12-25.md)     | Test results, fixed defects, traceability and demo readiness                           |
 | [Member 4 UI Handover](07-HANDOVER/MEMBER4_UI_HANDOVER.md) | Public/shared UI inventory, integration owners, verified checks and pending acceptance |
 
 ## Recommended Reading Order

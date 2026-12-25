@@ -4,6 +4,7 @@ const { once } = require("node:events");
 const { createAuthLimits } = require("../src/features/auth/authLimits");
 const { trustedProxySetting } = require("../src/features/auth/trustedProxy");
 const { createApp, createMemoryRateLimitStore } = require("./helpers/testApp");
+const { createPostgresRateLimitStore } = require("../src/features/auth/rateLimitStore");
 const secret = "policy-test-only-shared-secret-0000000000";
 
 test("five rolling failures are scoped to email/IP; success clears failures and other IPs are not locked out", async () => {
@@ -111,4 +112,24 @@ test("the application fails closed if its shared rate-limit storage is unavailab
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     assert.equal(response.status, 500); assert.ok(!(await response.text()).includes("private"));
   } finally { await new Promise(resolve => server.close(resolve)); }
+});
+
+test("a burst of sign-ins from one address is admitted up to the limit and never fails", async () => {
+  // Compare-and-swap table with a network delay: only one stale-free write lands per round.
+  const rows = new Map();
+  const prisma = {
+    $executeRaw: async () => 0,
+    $queryRaw: async (sql, key, events, expiresAt, before) => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      if (sql[0].startsWith("SELECT")) return [{ events: JSON.parse(rows.get(key) ?? "[]"), now: new Date() }];
+      if (rows.has(key) && rows.get(key) !== before) return [];
+      rows.set(key, events);
+      return [{ key }];
+    },
+  };
+  const store = createPostgresRateLimitStore(() => prisma);
+  const limits = createAuthLimits({ store, secret: "s".repeat(32), loginLimit: { maxAttempts: 30 } });
+  const results = await Promise.all(Array.from({ length: 40 }, () => limits.admitLoginIP("203.0.113.7")));
+  assert.equal(results.filter(result => result.allowed).length, 30);
+  assert.equal(results.filter(result => !result.allowed).length, 10);
 });

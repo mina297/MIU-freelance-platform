@@ -110,6 +110,22 @@ const rejects = (promise, status, code) => assert.rejects(promise, (e) => e.stat
 const subject = { committee: "FINANCE", subjectType: "Payment", subjectId: uuid(8), summary: "Provider event arrived late." };
 const actions = (prisma) => prisma.t.audit.map((a) => a.action);
 
+describe("what Finance sees about a dispute", () => {
+  test("a dispute case shows the disputed order's paid instalment and escrow (FR-FC03)", async () => {
+    const paid = { id: uuid(2), orderId: uuid(8), status: "SUCCEEDED", amountPiastres: 50000, providerRef: "test_ref", createdAt: new Date() };
+    const related = createFinanceRelated({
+      payment: { findFirst: async ({ where }) => (where.orderId === paid.orderId && where.status === "SUCCEEDED" ? paid : null) },
+      paymentTransaction: { findUnique: async () => null },
+      escrowRecord: { findUnique: async () => ({ status: "DISPUTED" }) },
+    });
+    const view = await related({ subjectType: "Escrow", subjectId: paid.orderId });
+    assert.equal(view.orderId, paid.orderId);
+    assert.equal(view.escrowStatus, "DISPUTED");
+    assert.equal(view.payment.amountEGP, 500);
+    assert.equal(await related({ subjectType: "Escrow", subjectId: uuid(9) }), null);
+  });
+});
+
 describe("opening and assigning cases", () => {
   let ctx;
   beforeEach(() => { ctx = setup(); });

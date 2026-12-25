@@ -62,8 +62,11 @@ export default function AdminWorkspaceHeader({
           value={searchValue}
           placeholder={t("Search users, jobs, and audit logs")}
           autoComplete="off"
-          aria-controls={`${searchId}-results`}
-          aria-expanded={openPanel === "search" && searchResults.length > 0}
+          aria-controls={
+            openPanel === "search" && searchResults.length > 0
+              ? `${searchId}-results`
+              : undefined
+          }
           onFocus={() => setOpenPanel("search")}
           onChange={(event) => {
             onSearchChange(event.target.value);

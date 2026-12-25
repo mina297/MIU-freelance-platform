@@ -164,3 +164,18 @@ test("private HTTP download sends audited attachment bytes and forces octet-stre
     assert.equal((await fetch(url, { headers: { Cookie: `miu_session=${token}` } })).status, 404);
   } finally { await new Promise(resolve => listener.close(resolve)); }
 });
+
+test("a seeded text rate is returned as a number so the profile can be saved again", async () => {
+  for (const [stored, expected] of [["350", 350], ["", null], ["abc", null]]) {
+    const db = database();
+    await db.prisma.profile.create({ data: { userId: id, isPublic: true, version: 0, data: { headline: "Seeded", rateEGP: stored } } });
+    await server(db, async request => {
+      const profile = (await (await request("/users/me/profile", { headers: { Cookie: `miu_session=${token}` } })).json()).profile;
+      assert.equal(profile.data.rateEGP, expected);
+      const saved = await request("/users/me/profile", save({ version: profile.version, isPublic: true,
+        data: { ...profile.data, preferences: { language: "ar", appearance: "dark" } } }));
+      assert.equal(saved.status, 200);
+      assert.equal(db.getProfile().data.preferences.appearance, "dark");
+    });
+  }
+});

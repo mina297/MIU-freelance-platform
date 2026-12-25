@@ -25,10 +25,10 @@ export function isStudentSummary(value) {
   );
 }
 
-export async function fetchStudentSummary(studentId, { signal, fetchImpl = globalThis.fetch } = {}) {
+async function fetchPublic(url, read, { signal, fetchImpl = globalThis.fetch }) {
   let response;
   try {
-    response = await fetchImpl(studentSummaryUrl(studentId), {
+    response = await fetchImpl(url, {
       signal,
       credentials: "omit",
       headers: { Accept: "application/json" },
@@ -39,9 +39,39 @@ export async function fetchStudentSummary(studentId, { signal, fetchImpl = globa
   }
   if (response.status === 404) return { status: "not_found" };
   if (!response.ok) return { status: "error" };
-  const body = await response.json().catch(() => null);
-  return isStudentSummary(body?.data) ? { status: "ready", data: body.data } : { status: "error" };
+  const data = read(await response.json().catch(() => null));
+  return data ? { status: "ready", data } : { status: "error" };
 }
+
+export const fetchStudentSummary = (studentId, options = {}) =>
+  fetchPublic(
+    studentSummaryUrl(studentId),
+    (body) => (isStudentSummary(body?.data) ? body.data : null),
+    options,
+  );
+
+const isReview = (value) =>
+  typeof value?.id === "string" &&
+  typeof value.reviewer === "string" &&
+  Number.isInteger(value.rating) &&
+  !Number.isNaN(Date.parse(value.createdAt));
+
+/** The student's latest published reviews (up to 50), in the review card's shape. */
+export const fetchStudentReviews = (studentId, options = {}) =>
+  fetchPublic(
+    `/api/v1/students/${encodeURIComponent(studentId)}/reviews?pageSize=50`,
+    (body) =>
+      Array.isArray(body?.data) && body.data.every(isReview)
+        ? body.data.map(({ id, reviewer, rating, createdAt, comment }) => ({
+            id,
+            reviewerName: reviewer,
+            rating,
+            createdAt,
+            body: comment ?? "",
+          }))
+        : null,
+    options,
+  );
 
 /** The API rating summary in the profile page's shape ({ average, count, distribution }). */
 export function toProfileRatingSummary({ count, averageRating, breakdown }) {

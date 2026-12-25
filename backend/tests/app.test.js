@@ -3,6 +3,7 @@ const { after, before, test } = require("node:test");
 const express = require("express");
 const app = require("../src/app");
 const { AppError } = require("../src/shared/errors");
+const { literalSearch } = require("../src/shared/databaseErrors");
 const { notFoundHandler, errorHandler } = require("../src/middleware/errorHandler");
 
 let appServer;
@@ -25,6 +26,11 @@ before(async () => {
     next(new AppError(409, "CONFLICT", "Already exists.", [{ field: "email" }])),
   );
   probe.post("/echo", (req, res) => res.json(req.body));
+  probe.get("/item/:id", (req, res) => res.json({ id: req.params.id }));
+  // The shape Prisma's pg adapter reports when text contains a NUL character.
+  probe.get("/nul", () => {
+    throw Object.assign(new Error("db"), { code: "P2039", meta: { driverAdapterError: { cause: { originalCode: "22021" } } } });
+  });
   probe.get("/crash", () => {
     throw new Error("secret internal detail");
   });
@@ -82,4 +88,30 @@ test("unexpected errors never leak internals", async (t) => {
   assert.equal(res.status, 500);
   assert.ok(!text.includes("secret internal detail"));
   assert.equal(JSON.parse(text).error.code, "INTERNAL_ERROR");
+});
+
+test("unusable input is a client error, not a 500", async () => {
+  const post = (headers) => fetch(`${probeUrl}/echo`, { method: "POST", headers, body: "{}" });
+  const charset = await post({ "content-type": "application/json; charset=utf-99" });
+  assert.equal(charset.status, 415);
+  assert.equal((await charset.json()).error.code, "UNSUPPORTED_MEDIA_TYPE");
+  assert.equal((await post({ "content-type": "application/json", "content-encoding": "zzz" })).status, 415);
+  for (const path of ["/item/%ZZ", "/nul"]) {
+    const res = await fetch(`${probeUrl}${path}`);
+    assert.equal(res.status, 400, path);
+    assert.equal((await res.json()).error.code, "INVALID_REQUEST");
+  }
+});
+
+test("every response forbids content sniffing and hides the framework", async () => {
+  for (const path of ["/api/v1/health", "/api/v1/nope"]) {
+    const res = await fetch(`${appUrl}${path}`);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("x-powered-by"), null);
+  }
+});
+
+test("search text is literal: LIKE wildcards are escaped", () => {
+  assert.equal(literalSearch("100%_a\\b"), "100\\%\\_a\\\\b");
+  assert.equal(literalSearch("تصميم logo"), "تصميم logo");
 });

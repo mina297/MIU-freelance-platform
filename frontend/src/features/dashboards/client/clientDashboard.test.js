@@ -1,5 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { createServer } from "vite";
 import {
   clientMetrics,
   clientProjectRows,
@@ -48,4 +53,22 @@ test("breakdowns list every status and spending shows the backend's money only",
 test("dates are shown as calendar days and bad values are blank", () => {
   assert.equal(shortDate("2026-10-08T10:00:00.000Z"), "08 Oct 2026");
   assert.equal(shortDate("not a date"), "");
+});
+
+test("a draft without a title or budget is listed instead of blanking the dashboard", async () => {
+  const vite = await createServer({
+    root: fileURLToPath(new URL("../../../../", import.meta.url)),
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+    logLevel: "silent",
+  });
+  try {
+    const { JobsTable } = await vite.ssrLoadModule("/src/features/dashboards/client/ClientDashboardPanels.jsx");
+    const jobs = clientProjectRows({ recentProjects: [{ id: "p3", title: "", status: "DRAFT", budgetEGP: null, updatedAt: "2026-12-01T10:00:00.000Z" }] });
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(JobsTable, { jobs })));
+    assert.match(html, /Untitled project/);
+    assert.match(html, /Not set/);
+  } finally {
+    await vite.close();
+  }
 });

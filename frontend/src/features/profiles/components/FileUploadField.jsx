@@ -283,7 +283,7 @@ export default function FileUploadField({
                   alt=""
                   className="aspect-square w-full object-cover"
                   placeholderClassName="flex aspect-square items-center justify-center bg-surface-muted text-xs text-ink-secondary"
-                  placeholderLabel="File"
+                  placeholderLabel={t("File")}
                 />
               ) : (
                 <div className="flex aspect-square items-center justify-center text-xs text-ink-secondary">

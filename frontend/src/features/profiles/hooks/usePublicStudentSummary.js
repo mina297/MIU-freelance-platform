@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchStudentSummary } from "../api/studentSummaryApi.js";
 
 /**
- * Loads a public student summary. Statuses: idle (disabled), loading, ready,
+ * Loads a public student summary, or another public record through `fetcher`. Statuses: idle (disabled), loading, ready,
  * not_found, error. A result for another student is never returned.
  */
 export function usePublicStudentSummary(studentId, { enabled = true, fetcher = fetchStudentSummary } = {}) {

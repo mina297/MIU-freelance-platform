@@ -18,6 +18,7 @@ import { getProject } from "../../api/projectsApi.js";
 import LoadingState from "../../components/feedback/LoadingState.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
 import { categoryNames, clientNames, skillNames } from "./catalogueModel.js";
+import { useTaxonomy } from "../marketplace/taxonomy.js";
 
 function BackButton({ onBack }) {
   const { t } = useLanguage();
@@ -62,6 +63,7 @@ export default function ProjectDetails({ projectId, onBack, onPropose, project: 
 
 function ProjectDetailsView({ project, onBack, onPropose }) {
   const { t, locale } = useLanguage();
+  useTaxonomy(); // names below come from the server's lists
 
   if (!project) {
     return (
@@ -91,12 +93,14 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
   }
 
   const clientProfile = getClientProfileById(project.clientId);
-  const clientName = clientProfile?.profile.displayName ?? clientNames.get(project.clientId) ?? "Client";
+  const clientName = clientProfile?.profile.displayName ?? clientNames.get(project.clientId) ?? t("Client");
   const initials = clientName
     .split(" ")
     .map((part) => part[0])
     .slice(0, 2)
     .join("");
+  // The owner can open an incomplete draft, whose budget and deadline are still empty.
+  const deadline = project.deadline ? formatDate(project.deadline, locale) : t("Not set");
   const isOpen = project.status === PROJECT_STATUS.OPEN;
   const hasDetailedBrief = Boolean(
     project.scope || project.deliverables?.length,
@@ -120,7 +124,7 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
             </button>
             <div className="mt-8 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
-                {categoryNames.get(project.categoryId)}
+                {t(categoryNames.get(project.categoryId) ?? "")}
               </span>
               <span
                 className={`rounded-full px-3 py-1.5 text-xs font-semibold ${isOpen ? "bg-[color:var(--theme-success-surface,#ddf5e4)] text-[color:var(--theme-success-text,#206b40)]" : "bg-white/15 text-white"}`}
@@ -139,7 +143,7 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
               tabIndex={-1}
               className="mt-5 max-w-3xl text-4xl font-bold leading-[1.14] tracking-[-0.045em] sm:text-5xl"
             >
-              {project.title}
+              {project.title || t("Untitled project")}
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-[#eedde2]">
               {project.description}
@@ -151,7 +155,7 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
               </span>
               <span className="flex items-center gap-2">
                 <CalendarDays size={16} aria-hidden="true" /> {t("Due")}{" "}
-                {formatDate(project.deadline, locale)}
+                {deadline}
               </span>
             </div>
           </div>
@@ -220,7 +224,7 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
                       key={id}
                       className="rounded-lg border border-[color:var(--theme-border,#cdbac3)] bg-[color:var(--theme-accent-surface,#f6eef2)] px-3 py-2 text-sm font-medium text-[color:var(--theme-muted-text,#634757)]"
                     >
-                      {skillNames.get(id) ?? id}
+                      {t(skillNames.get(id) ?? id)}
                     </span>
                   ))}
                 </div>
@@ -247,7 +251,7 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
                     {t("Delivery deadline")}
                   </p>
                   <p className="mt-2 font-bold">
-                    {formatDate(project.deadline, locale)}
+                    {deadline}
                   </p>
                 </div>
               </div>
@@ -264,14 +268,14 @@ function ProjectDetailsView({ project, onBack, onPropose }) {
                   {t("Project budget")}
                 </p>
                 <p className="mt-1 text-3xl font-bold tracking-[-0.04em] text-[color:var(--theme-accent,#341e2a)]">
-                  {formatEGP(project.budgetEGP, locale)}
+                  {typeof project.budgetEGP === "number" ? formatEGP(project.budgetEGP, locale) : t("Not set")}
                 </p>
               </div>
               <div className="px-6 py-5">
                 <p className="flex items-center gap-2 text-sm text-[color:var(--theme-muted-text,#62545c)]">
                   <CalendarDays size={17} aria-hidden="true" /> {t("Deadline:")}{" "}
                   <strong className="text-[color:var(--theme-text,#342a2f)]">
-                    {formatDate(project.deadline, locale)}
+                    {deadline}
                   </strong>
                 </p>
                 <div className="mt-5 rounded-xl border border-[color:var(--theme-border,#dfc4ce)] bg-[color:var(--theme-accent-surface,#fff7f9)] p-4 text-sm leading-6 text-[color:var(--theme-muted-text,#694c5b)]">

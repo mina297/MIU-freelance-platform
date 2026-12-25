@@ -1,6 +1,8 @@
 const { AppError } = require("../../shared/errors");
 const { MAX_PIASTRES, piastresToEgp } = require("../../shared/money");
 
+const MAX_DAYS = 2147483647; // PostgreSQL INTEGER upper bound.
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_EXTRAS = 50;
 
@@ -41,6 +43,7 @@ function calculateQuote(service, selection) {
   const totalPiastres = pkg.pricePiastres + extras.reduce((sum, e) => sum + e.additionalPricePiastres, 0);
   if (totalPiastres > MAX_PIASTRES) throw new AppError(422, "QUOTE_TOO_LARGE", "The selected terms exceed the supported total.");
   const deliveryDays = pkg.deliveryDays + extras.reduce((sum, e) => sum + e.additionalDays, 0);
+  if (deliveryDays > MAX_DAYS) throw new AppError(422, "QUOTE_TOO_LARGE", "The selected terms exceed the supported delivery time.");
 
   return { serviceId: service.id, providerId: service.studentId, package: pkg, extras, totalPiastres, deliveryDays };
 }

@@ -7,6 +7,19 @@ tags: [MIU, issues, decisions]
 
 # MIU Freelance Platform — Known Issues and Open Decisions
 
+## Final QA audit — 25 December 2026 — current
+
+See the [QA report](QA_REPORT_2026-12-25.md): 28 defects were found, fixed and retested.
+Still open:
+
+- BR-06 is not enforced: unverified accounts can use marketplace actions.
+- Four committee pages are placeholders. Admin committees, permissions, review queue,
+  audit log and settings are a local preview; case assignment is available only by API.
+- Support tickets and AI/Quality cases have no backend.
+- Real Stripe checkout needs test keys, and Google sign-in needs its allowed origin.
+- `backend/.env` must point `sslrootcert` to an existing certificate; use
+  `certs/supabase-ca.crt` when running from `backend/`.
+
 ## Member 1 provider/policy follow-up — current
 
 Groq chatbot/participant translation integration is implemented but awaits the

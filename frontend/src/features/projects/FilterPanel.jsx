@@ -5,7 +5,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { marketplaceData } from "../../data/fixtures/marketplace.js";
+import { useTaxonomy } from "../marketplace/taxonomy.js";
 import { budgetOptions } from "./catalogueModel.js";
 
 export default function FilterPanel({
@@ -19,6 +19,7 @@ export default function FilterPanel({
   savedCount,
 }) {
   const { t } = useLanguage();
+  const taxonomy = useTaxonomy();
 
   return (
     <aside
@@ -84,7 +85,7 @@ export default function FilterPanel({
             className="h-11 w-full appearance-none rounded-xl border border-[color:var(--theme-border,#a994a0)] bg-[var(--theme-surface,#fff)] px-3.5 pe-9 text-sm text-[color:var(--theme-text,#4c4548)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-miu-red"
           >
             <option value="">{t("All skills")}</option>
-            {marketplaceData.skills.map(({ id, label }) => (
+            {taxonomy.skills.map(({ id, label }) => (
               <option key={id} value={id}>
                 {t(label)}
               </option>

@@ -104,7 +104,12 @@ export function StudentProfileRoute({ own = false }) {
           navigate(`/students/${encodeURIComponent(studentId)}?view=public`)
         }
         onLeaveReview={() =>
-          navigate(`/reviews/new?studentId=${encodeURIComponent(studentId)}`)
+          // Real reviews are written on the completed order itself.
+          navigate(
+            isServerProfileId(studentId)
+              ? "/client/orders"
+              : `/reviews/new?studentId=${encodeURIComponent(studentId)}`,
+          )
         }
       />
     </>

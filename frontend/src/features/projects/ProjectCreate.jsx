@@ -15,9 +15,10 @@ import Select from "../../components/ui/Select.jsx";
 import Checkbox from "../../components/ui/Checkbox.jsx";
 import Button from "../../components/ui/Button.jsx";
 import {
-  marketplaceCategories,
-  marketplaceSkills,
-} from "../../data/fixtures/marketplace.js";
+  categoryNames,
+  skillNames,
+  useTaxonomy,
+} from "../marketplace/taxonomy.js";
 import { formatEGP } from "../../utils/formatEGP.js";
 import { formatDate } from "../../utils/formatDate.js";
 import {
@@ -59,7 +60,7 @@ function ProjectBrief({ values }) {
   return (
     <div className="project-create__brief">
       <span className="project-create__eyebrow">
-        {marketplaceCategories.find(({ id }) => id === brief.categoryId)?.label}
+        {t(categoryNames.get(brief.categoryId) ?? "")}
       </span>
       <h2>{brief.title}</h2>
       <p className="project-create__prose">{brief.description}</p>
@@ -84,9 +85,7 @@ function ProjectBrief({ values }) {
       <h3>{t("Required skills")}</h3>
       <div className="project-create__skills">
         {brief.requiredSkillIds.map((id) => (
-          <span key={id}>
-            {marketplaceSkills.find((skill) => skill.id === id)?.label}
-          </span>
+          <span key={id}>{t(skillNames.get(id) ?? id)}</span>
         ))}
       </div>
     </div>
@@ -95,6 +94,7 @@ function ProjectBrief({ values }) {
 
 function ProjectCreateForm({ record }) {
   const { t } = useLanguage();
+  const taxonomy = useTaxonomy();
 
   const { session } = useAuth();
   const [values, setValues] = useState(() =>
@@ -304,7 +304,7 @@ function ProjectCreateForm({ record }) {
                     />
                     <Select {...fields("categoryId", "Project category")}>
                       <option value="">{t("Choose a category")}</option>
-                      {marketplaceCategories.map(({ id, label }) => (
+                      {taxonomy.categories.map(({ id, label }) => (
                         <option key={id} value={id}>
                           {t(label)}
                         </option>
@@ -323,7 +323,7 @@ function ProjectCreateForm({ record }) {
                         {t("Select the skills your project needs.")}
                       </p>
                       <div>
-                        {marketplaceSkills.map(({ id, label }) => (
+                        {taxonomy.skills.map(({ id, label }) => (
                           <Checkbox
                             key={id}
                             name="requiredSkillIds"

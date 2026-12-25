@@ -211,6 +211,8 @@ test("submission rules: role/document match, strict body, authentication and acc
     assert.equal((await http.call(reviewer, "POST", "/verification/cases", studentSubmission)).status, 403);
     assert.equal((await http.call(student, "POST", "/verification/cases", clientSubmission)).body.error.code, "DOCUMENT_TYPE_NOT_ALLOWED");
     assert.equal((await http.call(client, "POST", "/verification/cases", studentSubmission)).body.error.code, "DOCUMENT_TYPE_NOT_ALLOWED");
+    const miuClient = await http.call(client, "POST", "/verification/cases", { ...clientSubmission, clientAffiliation: "MIU" });
+    assert.match(miuClient.body.error.message, /MIU_ID/, "the message names the document this client must present");
     assert.equal((await http.call(student, "POST", "/verification/cases", { ...studentSubmission, consentAccepted: false })).status, 400);
     assert.equal((await http.call(student, "POST", "/verification/cases", { ...studentSubmission, image: "data:image/png;base64,AAAA" })).status, 400);
     assert.equal((await http.call(student, "POST", "/verification/cases", { ...studentSubmission, capture: { faceAndDocumentInFrame: false } })).body.error.code, "CAPTURE_INCOMPLETE");

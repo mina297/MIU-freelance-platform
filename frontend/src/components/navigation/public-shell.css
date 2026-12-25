@@ -22,6 +22,10 @@
   min-width: 0;
   scroll-margin-block-start: 130px;
 }
+/* Focus moves here after navigation; it is a landmark, not a control. */
+.miu-public-main:focus {
+  outline: none;
+}
 
 .miu-public-skip-link {
   position: fixed;

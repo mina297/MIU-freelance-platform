@@ -11,7 +11,7 @@ const categoryIcons = {
 };
 
 export default function ServiceCard({ service, starting, data }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, count } = useLanguage();
 
   const category =
     data.categories.find(({ id }) => id === service.categoryId)?.label ??
@@ -76,7 +76,7 @@ export default function ServiceCard({ service, starting, data }) {
               <Clock3 size={13} aria-hidden="true" /> {t("Delivery estimate")}
             </dt>
             <dd>
-              {starting ? `${starting.deliveryDays} days` : t("Unavailable")}
+              {starting ? count("day", starting.deliveryDays) : t("Unavailable")}
             </dd>
           </div>
         </dl>

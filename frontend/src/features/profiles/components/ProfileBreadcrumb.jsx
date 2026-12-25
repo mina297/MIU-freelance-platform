@@ -15,7 +15,7 @@ export default function ProfileBreadcrumb({
   const backContent = (
     <>
       <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-      <span>{backLabel}</span>
+      <span>{t(backLabel)}</span>
     </>
   );
 
@@ -44,7 +44,7 @@ export default function ProfileBreadcrumb({
         /
       </span>
       <span className="text-miu-black" aria-current="page">
-        {currentLabel}
+        {t(currentLabel)}
       </span>
     </nav>
   );

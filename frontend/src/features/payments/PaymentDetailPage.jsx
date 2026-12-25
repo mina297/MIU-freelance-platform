@@ -216,5 +216,5 @@ function Details({ escrow, isClient, money, notice, onPaid, onCancelled, onDispu
 
 function formatDate(value, locale) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" });
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale === "ar-EG" ? "ar-EG" : "en-GB", { dateStyle: "medium" });
 }

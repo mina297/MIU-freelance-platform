@@ -74,6 +74,9 @@ describe("quote calculation", () => {
     const service = stored();
     service.packages[0].pricePiastres = 2147483647;
     assert.throws(() => calculateQuote(service, { packageId: BASIC, extraIds: [RUSH] }), (e) => e.status === 422 && e.code === "QUOTE_TOO_LARGE");
+    const slow = stored();
+    slow.packages[0].deliveryDays = 2147483647;
+    assert.throws(() => calculateQuote(slow, { packageId: BASIC, extraIds: [LOGO] }), (e) => e.status === 422 && e.code === "QUOTE_TOO_LARGE");
   });
 });
 

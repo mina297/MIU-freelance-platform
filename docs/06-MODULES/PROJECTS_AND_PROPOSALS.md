@@ -34,7 +34,7 @@ These screens now call the backend through `frontend/src/api/projectsApi.js` (bu
 | `/client/projects/new`, `/client/projects/:projectId/edit` | `GET /projects/:id` (owner); "Save draft" is `POST /projects` the first time, then `PATCH /projects/:id`; publishing saves the draft, then `POST /projects/:id/publish`. Editing an open project is `PATCH /projects/:id` |
 | `/client/projects/:projectId/proposals` | `GET /projects/:id` and `GET /projects/:id/proposals` (student display names come from the API); `POST /proposals/:id/shortlist`, `/unshortlist`, `/reject`; accepting is `POST /proposals/:id/accept` with one `Idempotency-Key` per confirmation, then the client goes to the new order at `/orders/:orderId` |
 
-Every page has loading, error (with retry) and ready states through the shared `frontend/src/hooks/useRemoteData.js` (moved from the services feature; `useRemoteServiceData` remains as an alias). Categories and skills still come from the shared fixture list, whose IDs match the backend taxonomy seed (`backend/prisma/taxonomy.js`).
+Every page has loading, error (with retry) and ready states through the shared `frontend/src/hooks/useRemoteData.js` (moved from the services feature; `useRemoteServiceData` remains as an alias). Categories and skills come from `GET /categories` and `GET /skills` through `frontend/src/features/marketplace/taxonomy.js`; the fixture list is only a fallback when they cannot be loaded.
 
 What changed from the Phase 1 demonstration:
 

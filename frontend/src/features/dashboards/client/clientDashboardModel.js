@@ -16,9 +16,9 @@ export const PROJECT_FILTERS = ["All", ...Object.values(PROJECT_LABELS)];
 export const projectStatusLabel = (status) => PROJECT_LABELS[status] ?? status;
 
 /** A calendar day for a server timestamp, or an empty string when it is not a date. */
-export function shortDate(value) {
+export function shortDate(value, locale = "en-GB") {
   try {
-    return formatDate(String(value), "en-GB");
+    return formatDate(String(value), locale);
   } catch {
     return "";
   }

@@ -18,6 +18,7 @@ const { createAssistantRouter } = require("./modules/assistant/routes");
 const routes = require("./routes");
 const { createStripeRouter, createStripeWebhookRouter } = require("./modules/payments/stripe.routes");
 const { notFoundHandler, errorHandler: moduleErrorHandler } = require("./middleware/errorHandler");
+const { isInvalidTextError } = require("./shared/databaseErrors");
 
 function createApp({
   getPrisma = () => require("./config/prisma"),
@@ -42,6 +43,8 @@ function createApp({
   stripePayments = require("./modules/payments").stripe,
 } = {}) {
   const app = express();
+  app.disable("x-powered-by");
+  app.use((req, res, next) => { res.set("X-Content-Type-Options", "nosniff"); next(); });
   // Stripe verifies the original bytes. Keep this before every JSON parser/session router.
   const paymentRoutes = createStripeWebhookRouter(stripePayments);
   app.use(paymentRoutes);
@@ -91,7 +94,8 @@ function createApp({
       "encoding.unsupported": [415, "Use an uncompressed JSON request."],
       "charset.unsupported": [415, "Use UTF-8 JSON."],
     };
-    const known = Object.hasOwn(knownErrors, error.type) ? knownErrors[error.type] : undefined;
+    const known = Object.hasOwn(knownErrors, error.type) ? knownErrors[error.type]
+      : isInvalidTextError(error) || error instanceof URIError ? [400, "The request contains characters that are not supported."] : undefined;
     const [status, message] = known ||
       [500, "Unable to complete the request. Try again later."];
     // Never echo the parser body, database error, credentials or stack trace.

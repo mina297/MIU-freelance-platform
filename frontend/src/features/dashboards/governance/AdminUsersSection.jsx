@@ -31,7 +31,7 @@ const DIALOG_NOTES = {
 const SEARCH_DELAY = 300;
 
 const shortDate = (value, locale) =>
-  value ? new Date(value).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB") : "—";
+  value ? new Date(value).toLocaleDateString(locale === "ar-EG" ? "ar-EG" : "en-GB") : "—";
 
 /** User directory: every account in the database, read-only. Search, role and status filters, paged. */
 export default function AdminUsersSection({ initialSearch = "" }) {

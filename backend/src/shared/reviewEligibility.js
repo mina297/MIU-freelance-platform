@@ -3,7 +3,8 @@ function canReviewOrder(order, escrow) {
   return order.status === "COMPLETED" &&
     escrow?.status === "RELEASED" &&
     escrow.amountPiastres === order.agreedAmountPiastres &&
-    escrow.refundedPiastres === 0;
+    // The column stays NULL until something is refunded.
+    !escrow.refundedPiastres;
 }
 
 module.exports = { canReviewOrder };

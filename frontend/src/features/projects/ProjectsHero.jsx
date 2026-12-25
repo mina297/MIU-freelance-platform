@@ -83,7 +83,7 @@ export default function ProjectsHero({ project }) {
                     key={id}
                     className="rounded-lg bg-[color:var(--theme-accent-surface,#f6f1f0)] px-2.5 py-1.5 text-xs text-[color:var(--theme-muted-text,#655a60)]"
                   >
-                    {skillNames.get(id)}
+                    {t(skillNames.get(id) ?? id)}
                   </span>
                 ))}
               </div>

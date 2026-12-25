@@ -1,4 +1,5 @@
 const { AppError } = require("../../shared/errors");
+const { literalSearch } = require("../../shared/databaseErrors");
 const { piastresToEgp } = require("../../shared/money");
 const { parseListQuery, parseProposalInput } = require("./proposals.validation");
 
@@ -144,7 +145,7 @@ function createProposalsService({ prisma, projects, users, canSubmit = () => tru
       const where = {
         projectId,
         ...(query.status ? { status: query.status } : {}),
-        ...(query.q ? { coverMessage: { contains: query.q, mode: "insensitive" } } : {}),
+        ...(query.q ? { coverMessage: { contains: literalSearch(query.q), mode: "insensitive" } } : {}),
       };
       const orderBy =
         query.sort === "price_asc" ? [{ pricePiastres: "asc" }, { id: "asc" }]
@@ -163,7 +164,7 @@ function createProposalsService({ prisma, projects, users, canSubmit = () => tru
       const where = {
         studentId: user.id,
         ...(query.status ? { status: query.status } : {}),
-        ...(query.q ? { coverMessage: { contains: query.q, mode: "insensitive" } } : {}),
+        ...(query.q ? { coverMessage: { contains: literalSearch(query.q), mode: "insensitive" } } : {}),
       };
       const [items, total] = await Promise.all([
         prisma.proposal.findMany({ where, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),

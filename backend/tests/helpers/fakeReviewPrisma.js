@@ -32,7 +32,7 @@ function createFakeReviewPrisma() {
   prisma.seedOrder = (fields) => {
     const row = { id: randomUUID(), status: "COMPLETED", agreedAmountPiastres: 200000, ...fields };
     orders.set(row.id, row);
-    escrows.set(row.id, { status: "RELEASED", amountPiastres: row.agreedAmountPiastres, refundedPiastres: 0 });
+    escrows.set(row.id, { status: "RELEASED", amountPiastres: row.agreedAmountPiastres, refundedPiastres: null });
     return row;
   };
   return prisma;

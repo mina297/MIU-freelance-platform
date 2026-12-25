@@ -8,6 +8,13 @@ tags: [MIU, testing, QA]
 
 # MIU Freelance Platform — Testing Strategy
 
+Final QA audit (25 December 2026): backend **480/480**, frontend **599/599**, isolated
+PostgreSQL integration **46/46**, QA API checks **1,404/1,404** and Chrome checks
+**50/50** passed; lint, build and Prisma validation passed. Stripe, Google, AI, email
+and storage were emulated. See the
+[QA report](../07-HANDOVER/QA_REPORT_2026-12-25.md). Do not run the frontend tests while
+driving the Vite development server: they share a cache and fail with React errors.
+
 Authentication policy verification (18 December): **88 backend tests**, **20 real
 PostgreSQL/HTTP integration tests**, **36 focused frontend/API/controller/language
 checks**, and **18 route/provider/registration regressions** passed (frontend groups

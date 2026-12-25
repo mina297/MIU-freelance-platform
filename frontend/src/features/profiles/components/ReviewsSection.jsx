@@ -7,6 +7,7 @@ import { ProfileEmptyState } from "./ProfileStates.jsx";
  * @param {{
  *   ratingSummary: object,
  *   reviews: object[],
+ *   status?: string, loading and error states of reviews read from the server
  *   isOwner?: boolean,
  *   onLeaveReview?: () => void,
  * }} props
@@ -14,6 +15,7 @@ import { ProfileEmptyState } from "./ProfileStates.jsx";
 export default function ReviewsSection({
   ratingSummary,
   reviews,
+  status = "ready",
   isOwner = false,
   onLeaveReview,
 }) {
@@ -36,7 +38,11 @@ export default function ReviewsSection({
 
       <RatingSummary ratingSummary={ratingSummary} />
 
-      {reviews.length === 0 ? (
+      {status === "loading" ? (
+        <p role="status">{t("Loading reviews…")}</p>
+      ) : status === "error" ? (
+        <p role="alert">{t("Reviews could not be loaded. Try again later.")}</p>
+      ) : reviews.length === 0 ? (
         <ProfileEmptyState message={t("No reviews yet for this profile.")} />
       ) : (
         <ul className="flex flex-col gap-4">

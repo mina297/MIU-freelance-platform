@@ -1,3 +1,4 @@
+import AppErrorBoundary from "../components/feedback/AppErrorBoundary.jsx";
 import StandaloneLayout from "../layouts/StandaloneLayout.jsx";
 import NavigationProvider from "../components/navigation/NavigationProvider.jsx";
 import ApplicationNavigation from "../components/navigation/ApplicationNavigation.jsx";
@@ -232,7 +233,7 @@ export default function AppRouter() {
                 caseSensitive={route.caseSensitive}
                 element={
                   <ProtectedRoute route={route}>
-                    {featurePages[route.path] ?? (
+                    <AppErrorBoundary>{featurePages[route.path] ?? (
                       <section className="premium-route-placeholder space-y-3">
                         <h1 className="text-2xl font-bold">{t(route.title)}</h1>
                         <p>
@@ -243,7 +244,7 @@ export default function AppRouter() {
                         </p>
                         <RouteRecovery path={route.path} />
                       </section>
-                    )}
+                    )}</AppErrorBoundary>
                   </ProtectedRoute>
                 }
               />

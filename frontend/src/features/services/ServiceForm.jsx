@@ -8,10 +8,7 @@ import {
   loadMyService,
   updateService,
 } from "../../api/servicesApi.js";
-import {
-  marketplaceCategories,
-  marketplaceSkills,
-} from "../../data/fixtures/marketplace.js";
+import { useTaxonomy } from "../marketplace/taxonomy.js";
 import LoadingState from "../../components/feedback/LoadingState.jsx";
 import ErrorState from "../../components/feedback/ErrorState.jsx";
 import {
@@ -459,6 +456,7 @@ function Editor({ service, data, session }) {
 
 export default function ServiceForm({ data: suppliedData }) {
   const { t } = useLanguage();
+  const taxonomy = useTaxonomy();
 
   const { serviceId } = useParams();
   const { session } = useAuth();
@@ -504,11 +502,10 @@ export default function ServiceForm({ data: suppliedData }) {
       key={`${session.user.id}:${serviceId ?? "new"}`}
       service={service}
       data={{
-        // Same IDs as the backend taxonomy (backend/prisma/taxonomy.js); the form
-        // validates against these lists too.
-        categories: marketplaceCategories,
-        skills: marketplaceSkills,
         ...remote.data,
+        // The form validates against these lists too.
+        categories: taxonomy.categories,
+        skills: taxonomy.skills,
       }}
       session={session}
     />

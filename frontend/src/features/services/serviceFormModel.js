@@ -1,8 +1,5 @@
 import { isActiveUser, ROLES } from "../auth/session.js";
-import {
-  marketplaceCategories,
-  marketplaceSkills,
-} from "../../data/fixtures/marketplace.js";
+import { getTaxonomy } from "../marketplace/taxonomy.js";
 
 export function studentServiceAccess(session, publishing = false) {
   if (
@@ -45,7 +42,7 @@ export function serviceFormValues(service, data) {
   return {
     title: service.title,
     description: service.description,
-    categoryId: service.categoryId,
+    categoryId: service.categoryId ?? "", // empty while the draft has no category
     skillIds: [...service.skillIds],
     packages: data.servicePackages
       .filter((pack) => pack.serviceId === service.id)
@@ -91,14 +88,14 @@ export function validateService(values) {
   }
   text(values.title, "title", "Service title", 120);
   text(values.description, "description", "Description", 3000);
-  if (!marketplaceCategories.some(({ id }) => id === values.categoryId))
+  if (!getTaxonomy().categories.some(({ id }) => id === values.categoryId))
     errors.categoryId = "Choose a listed category.";
   if (
     !Array.isArray(values.skillIds) ||
     !values.skillIds.length ||
     new Set(values.skillIds).size !== values.skillIds.length ||
     values.skillIds.some(
-      (id) => !marketplaceSkills.some((skill) => skill.id === id),
+      (id) => !getTaxonomy().skills.some((skill) => skill.id === id),
     )
   )
     errors.skillIds = "Choose at least one listed skill without duplicates.";

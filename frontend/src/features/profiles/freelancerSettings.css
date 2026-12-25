@@ -526,7 +526,7 @@
   border-radius: 50%;
   position: relative;
   background: var(--theme-accent-surface);
-  color: var(--theme-primary);
+  color: var(--theme-accent);
 }
 .account-photo-picker__image,
 .account-photo-picker__initials {

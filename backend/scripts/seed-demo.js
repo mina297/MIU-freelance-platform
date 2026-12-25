@@ -47,32 +47,32 @@ const PEOPLE = [
   P("support", "Omar", "Galal", "COMMITTEE", { committee: "SUPPORT_DISPUTES", verificationStatus: "APPROVED" }),
   P("aiquality", "Nour", "Hamdy", "COMMITTEE", { committee: "AI_QUALITY", verificationStatus: "APPROVED" }),
   P("salma", "Salma", "Farid", "STUDENT", { verificationStatus: "APPROVED", profile: {
-    headline: "UI/UX designer · Figma and design systems", location: "Cairo, Egypt", rateEGP: "350",
+    headline: "UI/UX designer · Figma and design systems", location: "Cairo, Egypt", rateEGP: 350,
     shortBio: "Third-year MIU computer science student who designs clean, accessible interfaces for startups and student clubs.",
     about: "I turn rough ideas into clickable Figma prototypes and tidy design systems. I have designed apps for three campus clubs and two local startups.",
     skills: ["Figma", "UI Design", "Responsive Design", "Branding"], languages: ["Arabic", "English"] } }),
   P("youssef", "Youssef", "Adel", "STUDENT", { verificationStatus: "APPROVED", profile: {
-    headline: "Full-stack web developer · React and Node.js", location: "Giza, Egypt", rateEGP: "450",
+    headline: "Full-stack web developer · React and Node.js", location: "Giza, Egypt", rateEGP: 450,
     shortBio: "Fourth-year MIU student building fast React front ends and Node.js APIs.",
     about: "I build responsive websites and dashboards end to end, from database to deployment, with clean, tested code.",
     skills: ["React", "Node.js", "Responsive Design"], languages: ["Arabic", "English"] } }),
   P("mariam", "Mariam", "Khaled", "STUDENT", { verificationStatus: "APPROVED", profile: {
-    headline: "Brand identity and illustration", location: "Cairo, Egypt", rateEGP: "300",
+    headline: "Brand identity and illustration", location: "Cairo, Egypt", rateEGP: 300,
     shortBio: "Graphic design student creating logos, brand kits and social media illustrations.",
     about: "Logos, colour palettes, packaging and Instagram templates that keep a brand consistent everywhere.",
     skills: ["Branding", "Adobe Illustrator", "Figma"], languages: ["Arabic", "English", "French"] } }),
   P("ahmed", "Ahmed", "Samir", "STUDENT", { verificationStatus: "APPROVED", profile: {
-    headline: "Data analyst · Python, Excel and dashboards", location: "Alexandria, Egypt", rateEGP: "400",
+    headline: "Data analyst · Python, Excel and dashboards", location: "Alexandria, Egypt", rateEGP: 400,
     shortBio: "Business informatics student who cleans data and builds clear dashboards.",
     about: "I analyse sales and survey data with Python and Excel and present the findings as simple charts.",
     skills: ["Python", "Excel", "Data Visualization"], languages: ["Arabic", "English"] } }),
   P("laila", "Laila", "Hassan", "STUDENT", { verificationStatus: "APPROVED", profile: {
-    headline: "Content writer and Arabic ↔ English translator", location: "Cairo, Egypt", rateEGP: "250",
+    headline: "Content writer and Arabic ↔ English translator", location: "Cairo, Egypt", rateEGP: 250,
     shortBio: "Mass communication student writing blog posts, SEO copy and accurate translations.",
     about: "Clear, friendly copy in English and Arabic, optimised for search and checked twice.",
     skills: ["Content Writing", "SEO", "Arabic ↔ English"], languages: ["Arabic", "English"] } }),
   P("omar.s", "Omar", "Tarek", "STUDENT", { verificationStatus: "PENDING", profile: {
-    headline: "Flutter mobile developer", location: "New Cairo, Egypt", rateEGP: "500",
+    headline: "Flutter mobile developer", location: "New Cairo, Egypt", rateEGP: 500,
     shortBio: "Builds cross-platform mobile apps with Flutter and Firebase.",
     about: "From wireframe to store-ready build: Flutter apps with clean architecture.",
     skills: ["Flutter", "UI Design"], languages: ["Arabic", "English"] } }),

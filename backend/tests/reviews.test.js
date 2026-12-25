@@ -63,6 +63,12 @@ describe("submitting a review", () => {
     assert.equal((await reviews.submit(client, order.id, { rating: 5 })).rating, 5);
   });
 
+  test("a released order with a refund on it cannot be reviewed", async () => {
+    const { reviews, order, prisma } = setup();
+    prisma.escrows.set(order.id, { status: "RELEASED", amountPiastres: 200000, refundedPiastres: 100 });
+    await rejects(reviews.submit(client, order.id, { rating: 5 }), 409, "ORDER_NOT_PAID");
+  });
+
   test("only the order's own client can review; strangers get 404, the student 403", async () => {
     const { reviews, order } = setup();
     await rejects(reviews.submit(student, order.id, { rating: 5 }), 403, "FORBIDDEN");

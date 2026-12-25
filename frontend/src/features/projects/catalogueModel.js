@@ -5,12 +5,7 @@ import { PROJECT_STATUS } from "../marketplace/constants.js";
 export const openProjects = marketplaceData.projects.filter(
   (project) => project.status === PROJECT_STATUS.OPEN,
 );
-export const categoryNames = new Map(
-  marketplaceData.categories.map(({ id, label }) => [id, label]),
-);
-export const skillNames = new Map(
-  marketplaceData.skills.map(({ id, label }) => [id, label]),
-);
+export { categoryNames, skillNames } from "../marketplace/taxonomy.js";
 export const clientNames = new Map(
   marketplaceData.participants.clients.map(({ id, displayName }) => [
     id,

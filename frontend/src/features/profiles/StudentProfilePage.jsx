@@ -32,7 +32,7 @@ import FreelancerSettings from "./FreelancerSettings.jsx";
 import { publicProfileVisibility } from "./freelancerSettingsModel.js";
 import { isServerProfileId } from "./utils/remoteStudentProfile.js";
 import { usePublicStudentSummary } from "./hooks/usePublicStudentSummary.js";
-import { toProfileRatingSummary } from "./api/studentSummaryApi.js";
+import { fetchStudentReviews, toProfileRatingSummary } from "./api/studentSummaryApi.js";
 import { useProfileRobots } from "./hooks/useProfileRobots.js";
 
 /** Student profile overview, portfolio, qualifications and review tabs. */
@@ -82,6 +82,10 @@ export default function StudentProfilePage({
   // profiles keep their local rating. Until it loads, the stored zero is shown.
   const summary = usePublicStudentSummary(studentId, {
     enabled: isServerProfileId(studentId),
+  });
+  const publicReviews = usePublicStudentSummary(studentId, {
+    enabled: isServerProfileId(studentId) && activeTabId === "reviews",
+    fetcher: fetchStudentReviews,
   });
   useProfileRobots(!isOwner && data?.profile?.searchIndexable === true);
   const settingsOpen = isOwner && Boolean(settingsSection);
@@ -308,7 +312,8 @@ export default function StudentProfilePage({
             >
               <ReviewsSection
                 ratingSummary={profile.ratingSummary}
-                reviews={reviews}
+                reviews={publicReviews.data ?? reviews}
+                status={publicReviews.status}
                 isOwner={isOwner}
                 onLeaveReview={
                   !isOwner && reviewClientAllowed(auth?.session)

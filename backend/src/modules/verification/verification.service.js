@@ -160,7 +160,7 @@ function createVerificationService({ prisma, audit, cases, provider = createMock
       const expected = user.role === "CLIENT" ? (input.clientAffiliation === "MIU" ? "MIU_ID" : "GOVERNMENT_ID") : DOCUMENT_BY_ROLE[user.role];
       if (user.role === "STUDENT" && input.clientAffiliation !== undefined) throw new AppError(422, "VALIDATION_ERROR", "Client affiliation is not accepted for students.");
       if (input.documentType !== expected) {
-        throw new AppError(422, "DOCUMENT_TYPE_NOT_ALLOWED", `This account must present ${DOCUMENT_BY_ROLE[user.role]}.`);
+        throw new AppError(422, "DOCUMENT_TYPE_NOT_ALLOWED", `This account must present ${expected}.`);
       }
       if (input.faceAndDocumentInFrame !== true) throw new AppError(422, "CAPTURE_INCOMPLETE", "Show your face and the document together in one view.");
       // Called before the transaction so no external call ever holds a database lock. A
